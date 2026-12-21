@@ -634,16 +634,22 @@ export function createPagesViews(ctx) {
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <article class="lg:col-span-8 bg-white border border-slate-300 rounded-lg shadow-panel p-5 sm:p-7 space-y-5">
-            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 leading-snug">${esc(item.judul)}</h1>
+          <article class="lg:col-span-8 bg-white border border-slate-300 rounded-lg shadow-panel p-6 sm:p-8 space-y-6">
+            <header class="pb-4 border-b border-slate-200">
+              <h1 class="font-serif text-2xl sm:text-[30px] font-bold text-slate-950 leading-tight tracking-[-0.015em]">${esc(item.judul)}</h1>
+              ${item.subJudul ? `<p class="mt-2 text-sm text-slate-600 leading-relaxed">${esc(item.subJudul)}</p>` : ""}
+              <div class="mt-3 text-xs text-slate-500 tabular-nums">
+                ${esc(formatDateFull(item.tanggal))}, ${esc(item.waktu)} WIB &middot; ${esc(item.lokasi)}
+              </div>
+            </header>
 
             ${thumbUrl ? `
               <figure class="space-y-2">
-                <a href="${esc(thumbUrl)}" target="_blank" rel="noopener noreferrer" class="block w-full rounded-lg border border-slate-200 bg-slate-100 p-2 overflow-hidden hover:border-parliament-400 transition-colors" title="Buka foto ukuran penuh di tab baru">
-                  <img src="${esc(thumbUrl)}" alt="${esc(item.judul)}" class="w-full max-h-[420px] object-contain mx-auto rounded" />
+                <a href="${esc(thumbUrl)}" target="_blank" rel="noopener noreferrer" class="block w-full rounded-[2px] border border-slate-200/80 bg-slate-50 overflow-hidden hover:border-slate-300 transition-colors" title="Buka foto ukuran penuh di tab baru">
+                  <img src="${esc(thumbUrl)}" alt="${esc(item.judul)}" class="w-full max-h-[440px] object-contain mx-auto" />
                 </a>
-                <figcaption class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                  <span class="italic">${esc(item.thumbnailCaption || "")}</span>
+                <figcaption class="flex flex-wrap items-baseline justify-between gap-2 text-xs text-slate-500">
+                  <span>${esc(item.thumbnailCaption || "")}</span>
                   <div class="flex items-center gap-3 shrink-0">
                     <button type="button" id="detail-download-photo" class="inline-flex items-center gap-1 text-parliament-900 font-semibold hover:underline">
                       ${icon("download", "w-3.5 h-3.5")}
@@ -658,19 +664,25 @@ export function createPagesViews(ctx) {
               </figure>
             ` : ""}
 
-            ${item.ringkasan || item.catatan ? `
+            ${cleanBodyHtml ? `
+              <div class="article-prose">
+                ${cleanBodyHtml}
+              </div>
+            ` : item.ringkasan || item.catatan ? `
               <div class="rounded-lg bg-slate-50 border border-slate-200 p-4">
                 <h2 class="text-xs font-semibold text-slate-600 mb-1.5">${item.ringkasan ? "Ringkasan Berita" : "Catatan Penugasan"}</h2>
                 <p class="text-sm text-slate-800 leading-relaxed">${esc(item.ringkasan || item.catatan)}</p>
               </div>
             ` : ""}
 
-            ${cleanBodyHtml ? `
-              <div class="pt-4 border-t border-slate-200">
-                <div class="article-prose">
-                  ${cleanBodyHtml}
+            ${item.penulis || item.editor || item.publisher || item.status === "Publikasi" ? `
+              <footer class="pt-5 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span>Penulis: <strong class="font-semibold text-slate-800">${esc(item.penulis || item.pic || "—")}</strong></span>
+                  <span>Editor: <strong class="font-semibold text-slate-800">${esc(item.editor || "—")}</strong></span>
                 </div>
-              </div>
+                <div>${esc(item.publisher || "Humas Sekretariat DPRD Kabupaten Brebes")}</div>
+              </footer>
             ` : ""}
           </article>
 
@@ -694,22 +706,6 @@ export function createPagesViews(ctx) {
                   <dt class="text-xs font-medium text-slate-500">Tim Peliput (PIC)</dt>
                   <dd class="mt-0.5 font-medium text-slate-800">${esc(item.pic || "—")}</dd>
                 </div>
-                ${item.penulis ? `
-                  <div>
-                    <dt class="text-xs font-medium text-slate-500">Penulis Berita</dt>
-                    <dd class="mt-0.5 font-medium text-slate-800">${esc(item.penulis)}</dd>
-                  </div>
-                ` : ""}
-                ${item.editor || item.publisher ? `
-                  <div>
-                    <dt class="text-xs font-medium text-slate-500">Editor</dt>
-                    <dd class="mt-0.5 font-medium text-slate-800">${esc(item.editor || "—")}</dd>
-                  </div>
-                  <div>
-                    <dt class="text-xs font-medium text-slate-500">Publisher</dt>
-                    <dd class="mt-0.5 font-medium text-slate-800">${esc(item.publisher || "Humas Sekretariat DPRD Kabupaten Brebes")}</dd>
-                  </div>
-                ` : ""}
                 ${item.dresscode ? `
                   <div class="pt-2.5 border-t border-slate-200">
                     <dt class="text-xs font-medium text-slate-500">Dresscode / Pakaian</dt>

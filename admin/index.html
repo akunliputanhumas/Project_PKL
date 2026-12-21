@@ -32,9 +32,9 @@
       aria-label="Navigasi Utama"
       class="fixed inset-y-0 left-0 z-40 w-60 bg-[#0B1F3A] text-slate-100 flex flex-col border-r border-[#071426] transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out"
     >
-      <div class="h-14 px-4 flex items-center justify-between border-b border-[#C99D44]/30 shrink-0">
+      <div class="h-16 px-4 flex items-center justify-between border-b border-white/10 shrink-0">
         <a href="#dashboard" data-nav="dashboard" class="flex items-center gap-2.5 min-w-0">
-          <div id="brand-logo-wrap" class="w-8 h-8 rounded-md bg-[#071426] text-[#DFB864] border border-[#C99D44]/60 flex items-center justify-center shrink-0 overflow-hidden">
+          <div id="brand-logo-wrap" class="w-8 h-8 rounded-md bg-[#071426] text-[#DFB864] border border-white/15 flex items-center justify-center shrink-0 overflow-hidden">
             <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M3 21h18" />
               <path d="M5 21V9" />
@@ -46,8 +46,7 @@
             </svg>
           </div>
           <div class="min-w-0 leading-tight">
-            <span id="brand-title" class="block text-[13.5px] font-semibold tracking-tight text-white truncate">Humas DPRD</span>
-            <span id="brand-subtitle" class="block text-[11px] font-medium text-slate-400 truncate">Kabupaten Brebes</span>
+            <span id="brand-title" class="block text-[14px] font-semibold tracking-tight text-white truncate">Panel Humas</span>
           </div>
         </a>
         <button
@@ -119,7 +118,7 @@
         </div>
       </nav>
 
-      <div class="p-2.5 border-t border-white/10 space-y-1 shrink-0">
+      <div class="p-2.5 border-t border-white/10 space-y-2 shrink-0">
         <button
           id="btn-data-backup"
           type="button"
@@ -129,18 +128,22 @@
           <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
           </svg>
-          <span class="flex-1 text-left truncate">Ekspor Cadangan</span>
+          <span class="flex-1 text-left truncate">Pengaturan &amp; Cadangan</span>
         </button>
+        <div class="px-3 pb-1 text-[11px] leading-snug text-slate-400">
+          <div id="brand-org-footer" class="font-medium text-slate-300 truncate">DPRD Kabupaten Brebes</div>
+          <div id="brand-subtitle" class="truncate text-slate-400/90">Sekretariat DPRD</div>
+        </div>
       </div>
     </aside>
 
     <div id="main-column" class="flex-1 flex flex-col min-w-0 lg:pl-60 bg-canvas">
-      <header id="topbar" class="sticky top-0 z-20 h-14 bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 sm:gap-4">
-        <div class="flex items-center gap-2 min-w-0">
+      <header id="topbar" class="sticky top-0 z-20 h-16 bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 sm:gap-4">
+        <div class="flex items-center gap-3 flex-1 min-w-0">
           <button
             id="sidebar-open-btn"
             type="button"
-            class="lg:hidden p-1.5 -ml-1 rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 min-w-[36px] min-h-[36px] flex items-center justify-center"
+            class="lg:hidden p-1.5 -ml-1 rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 min-w-[36px] min-h-[36px] flex items-center justify-center shrink-0"
             aria-label="Buka menu navigasi"
           >
             <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -148,83 +151,62 @@
             </svg>
           </button>
 
-          <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-[13px] min-w-0">
-            <span id="topbar-brand-crumb" class="hidden sm:inline text-slate-500">Humas DPRD</span>
-            <span class="hidden sm:inline text-slate-500" aria-hidden="true">/</span>
-            <span id="topbar-breadcrumb" class="font-semibold text-slate-900 truncate">Dashboard</span>
-          </nav>
-        </div>
-
-        <div class="flex items-center gap-2 sm:gap-3 flex-1 justify-end max-w-xl">
-          <div class="relative flex-1 max-w-[190px] sm:max-w-xs">
+          <div class="relative flex-1 max-w-2xl">
             <label for="global-search-input" class="sr-only">Pencarian cepat</label>
-            <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
             </svg>
             <input
               id="global-search-input"
               type="text"
               autocomplete="off"
-              placeholder="Cari..."
-              class="w-full h-[34px] pl-8 pr-7 py-1 rounded-md border border-slate-300 bg-slate-50 focus:bg-white text-[13px] text-slate-900 placeholder:text-slate-500 transition-colors focus:border-parliament-900 focus:ring-2 focus:ring-parliament-900/15 focus:outline-none"
+              placeholder="Cari jadwal liputan, berita, lokasi, atau anggota dewan..."
+              class="w-full h-10 pl-10 pr-10 py-2 rounded-lg border border-slate-300 bg-slate-50/90 focus:bg-white text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-parliament-900 focus:ring-2 focus:ring-parliament-900/15 focus:outline-none"
             />
+            <span id="global-search-shortcut" class="hidden sm:inline-flex items-center justify-center px-1.5 h-5 rounded border border-slate-200 bg-white text-[11px] font-medium text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">/</span>
             <button
               id="global-search-clear"
               type="button"
-              class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded text-slate-500 hover:text-slate-900"
+              class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-slate-400 hover:text-slate-900 hover:bg-slate-100"
               aria-label="Hapus pencarian"
             >
-              <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M18 6 6 18" /><path d="m6 6 12 12" />
               </svg>
             </button>
 
             <div
               id="global-search-popover"
-              class="hidden fixed sm:absolute left-4 right-4 sm:left-0 sm:right-0 top-[60px] sm:top-full sm:mt-1.5 bg-white border border-slate-300 rounded-lg shadow-elevated z-40 overflow-hidden"
+              class="hidden fixed sm:absolute left-4 right-4 sm:left-0 sm:right-0 top-[68px] sm:top-full sm:mt-1.5 bg-white border border-slate-300 rounded-lg shadow-elevated z-40 overflow-hidden"
               role="region"
               aria-label="Hasil pencarian cepat"
             ></div>
           </div>
+        </div>
 
+        <div class="flex items-center gap-1.5 shrink-0">
           <button
-            id="topbar-sync-btn"
+            id="btn-org-settings"
             type="button"
-            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200/70 transition-colors shrink-0"
-            data-tip="Status sinkronisasi data dengan server cloud. Klik untuk menyegarkan."
-            role="status"
+            class="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-slate-100 transition-colors text-left"
+            data-tip="Pengaturan Instansi, URL Portal Publik, Cadangan JSON & Otomatisasi WA (GOWA)."
           >
-            <span id="topbar-sync-dot" class="w-2 h-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true"></span>
-            <span id="topbar-sync-label">Menyinkronkan...</span>
+            <div id="topbar-profile-avatar" class="w-7 h-7 rounded-md bg-parliament-100 text-parliament-900 border border-parliament-900/20 flex items-center justify-center text-[11px] font-bold tracking-tight overflow-hidden shrink-0" aria-hidden="true">
+              HD
+            </div>
+            <span id="topbar-profile-role" class="hidden md:inline text-xs font-medium text-slate-700 max-w-[180px] truncate">Pengaturan</span>
           </button>
-
-          <div class="flex items-center gap-1 pl-2 border-l border-slate-300 shrink-0">
-            <button
-              id="btn-org-settings"
-              type="button"
-              class="flex items-center gap-2 px-1.5 py-1 rounded-md hover:bg-slate-100 transition-colors text-left"
-              data-tip="Pengaturan Instansi, URL Portal Publik, Cadangan JSON & Otomatisasi WA (GOWA)."
-            >
-              <div id="topbar-profile-avatar" class="w-7 h-7 rounded-md bg-parliament-100 text-parliament-900 border border-parliament-900/20 flex items-center justify-center text-[11px] font-bold tracking-tight overflow-hidden shrink-0" aria-hidden="true">
-                HD
-              </div>
-              <div class="hidden md:block leading-tight">
-                <div id="topbar-profile-name" class="text-xs font-semibold text-slate-900">Humas DPRD</div>
-                <div id="topbar-profile-role" class="text-[11px] text-slate-500">Admin Sekretariat</div>
-              </div>
-            </button>
-            <button
-              id="topbar-logout-btn"
-              type="button"
-              class="p-1.5 rounded-md text-slate-500 hover:text-red-700 hover:bg-red-50 transition-colors"
-              data-tip="Keluar dari sesi admin saat ini."
-              aria-label="Keluar dari akun admin"
-            >
-              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>
-              </svg>
-            </button>
-          </div>
+          <button
+            id="topbar-logout-btn"
+            type="button"
+            class="p-2 rounded-md text-slate-500 hover:text-red-700 hover:bg-red-50 transition-colors"
+            data-tip="Keluar dari sesi admin saat ini."
+            aria-label="Keluar dari akun admin"
+          >
+            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>
+            </svg>
+          </button>
         </div>
       </header>
 

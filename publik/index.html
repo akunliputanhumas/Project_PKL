@@ -18,90 +18,58 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 </head>
 <body class="bg-canvas text-slate-900 min-h-screen flex flex-col">
-  <div class="bg-[#071426] text-slate-300 text-[11px] border-b border-[#C99D44]/40">
-    <div class="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="inline-block w-1.5 h-1.5 rounded-full bg-[#C99D44] shrink-0" aria-hidden="true"></span>
-        <span class="truncate uppercase tracking-[0.08em] font-medium text-slate-200">Portal Resmi Sekretariat DPRD Kabupaten Brebes</span>
-      </div>
-      <div class="flex items-center gap-3 shrink-0">
-        <span id="topbar-today-date" class="font-mono text-[11px] text-[#E8C97E]"></span>
-      </div>
-    </div>
-  </div>
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-slate-200">
+    <div class="h-[3px] w-full bg-[#0B1F3A]" aria-hidden="true"></div>
+    <div class="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="h-16 flex items-center justify-between gap-4">
+        <a href="#berita" class="flex items-center gap-2.5 min-w-0 group shrink-0">
+          <img id="public-brand-logo" src="./favicon.svg" alt="Lambang DPRD" class="w-9 h-9 rounded-md object-contain shrink-0" />
+          <span id="public-brand-name" class="font-serif text-[19px] sm:text-[21px] font-bold tracking-[-0.015em] text-[#0B1F3A] group-hover:text-[#8C1D24] transition-colors truncate">Warta Parlemen</span>
+        </a>
 
-  <div class="bg-white border-b border-slate-200">
-    <div class="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-      <a href="#berita" class="flex items-center gap-3.5 min-w-0 group">
-        <img id="public-brand-logo" src="./favicon.svg" alt="Lambang DPRD Kabupaten Brebes" class="w-12 h-12 sm:w-14 sm:h-14 rounded-lg object-contain shrink-0" />
-        <div class="min-w-0">
-          <div class="text-[10px] sm:text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#8C1D24]">Dewan Perwakilan Rakyat Daerah</div>
-          <div id="public-brand-name" class="font-serif text-[22px] sm:text-[27px] font-bold tracking-[-0.02em] text-[#0B1F3A] group-hover:text-[#1C3F70] transition-colors leading-[1.08] truncate">DPRD Kabupaten Brebes</div>
-          <div id="public-brand-subtitle" class="text-[11.5px] font-medium text-slate-500 truncate mt-0.5">Portal Berita, Agenda &amp; Daftar Hadir Dewan</div>
-        </div>
-      </a>
-
-      <div class="flex items-center gap-2 shrink-0">
-        <span id="public-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-600">
-          <span id="public-sync-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="public-sync-label">Memuat...</span>
-        </span>
-      </div>
-    </div>
-  </div>
-
-  <header class="sticky top-0 z-40 bg-[#0B1F3A] text-white border-b-2 border-[#C99D44] shadow-sm">
-    <div class="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex items-center justify-between gap-4">
-        <nav class="flex items-stretch overflow-x-auto no-scrollbar" aria-label="Navigasi Portal Publik">
+        <nav class="flex items-stretch h-full overflow-x-auto no-scrollbar gap-1 sm:gap-2" aria-label="Navigasi Portal Publik">
           <button type="button" data-nav="berita" class="nav-tab is-active">
-            Berita DPRD
+            Berita
           </button>
           <button type="button" data-nav="kehadiran" class="nav-tab">
-            Daftar Hadir Dewan
+            Daftar Hadir
           </button>
           <button type="button" data-nav="agenda" class="nav-tab">
-            Jadwal Agenda
+            Agenda
           </button>
         </nav>
-
-        <div class="hidden lg:flex items-center gap-2 text-[11px] text-slate-300 shrink-0">
-          <span class="uppercase tracking-[0.1em] text-[#E8C97E] font-semibold">Sekretariat DPRD</span>
-          <span class="text-slate-500">&middot;</span>
-          <span>Kabupaten Brebes</span>
-        </div>
       </div>
     </div>
   </header>
 
-  <main id="public-app" class="flex-1 w-full max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-14">
+  <main id="public-app" class="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-7 pb-16">
     <div class="py-12 text-center text-sm text-slate-500">
-      Memuat informasi resmi DPRD Kabupaten Brebes...
+      Memuat informasi...
     </div>
   </main>
 
-  <footer class="mt-auto bg-[#0B1F3A] text-slate-300 border-t-[3px] border-[#C99D44]">
-    <div class="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
+  <footer class="mt-auto bg-[#F8F8F6] text-slate-600 border-t border-slate-200">
+    <div class="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col md:flex-row md:items-center justify-between gap-5">
       <div class="flex items-center gap-3 min-w-0">
-        <img src="./favicon.svg" alt="Lambang DPRD" class="w-9 h-9 rounded-md shrink-0" />
+        <img src="./favicon.svg" alt="Lambang DPRD Kabupaten Brebes" class="w-9 h-9 rounded-md shrink-0" />
         <div class="min-w-0">
-          <div class="font-serif text-[16px] font-bold text-white leading-tight truncate">DPRD Kabupaten Brebes</div>
-          <div class="text-[11.5px] text-slate-400 truncate">Portal Publikasi Resmi Sekretariat DPRD Kabupaten Brebes</div>
+          <div class="font-serif text-[16px] font-bold text-[#0B1F3A] leading-tight truncate">DPRD Kabupaten Brebes</div>
+          <div id="public-brand-subtitle" class="text-xs text-slate-500 truncate">Portal Publikasi Resmi Sekretariat DPRD Kabupaten Brebes</div>
         </div>
       </div>
 
       <nav class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium" aria-label="Navigasi Footer">
-        <button type="button" data-nav="berita" class="text-slate-200 hover:text-[#E8C97E] transition-colors">Berita DPRD</button>
-        <button type="button" data-nav="kehadiran" class="text-slate-200 hover:text-[#E8C97E] transition-colors">Daftar Hadir Dewan</button>
-        <button type="button" data-nav="agenda" class="text-slate-200 hover:text-[#E8C97E] transition-colors">Jadwal Agenda</button>
-        <button type="button" data-nav="signage" class="text-slate-200 hover:text-[#E8C97E] transition-colors">Layar TV</button>
+        <button type="button" data-nav="berita" class="text-slate-600 hover:text-[#0B1F3A] transition-colors">Berita</button>
+        <button type="button" data-nav="kehadiran" class="text-slate-600 hover:text-[#0B1F3A] transition-colors">Daftar Hadir</button>
+        <button type="button" data-nav="agenda" class="text-slate-600 hover:text-[#0B1F3A] transition-colors">Agenda</button>
+        <button type="button" data-nav="signage" class="text-slate-600 hover:text-[#0B1F3A] transition-colors">Layar TV</button>
       </nav>
     </div>
 
-    <div class="bg-[#071426] border-t border-white/10">
-      <div class="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11.5px] text-slate-400">
+    <div class="border-t border-slate-200">
+      <div class="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
         <div>&copy; 2026 Sekretariat DPRD Kabupaten Brebes</div>
-        <div id="footer-updated-at" class="font-mono text-[11px] text-slate-400">Data tersinkron otomatis</div>
+        <div id="footer-updated-at" class="text-slate-400 tabular-nums"></div>
       </div>
     </div>
   </footer>

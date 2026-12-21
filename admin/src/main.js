@@ -160,6 +160,7 @@ const { STAGES } = CONSTANTS;
     sidebarCloseBtn: document.getElementById("sidebar-close-btn"),
     breadcrumb: document.getElementById("topbar-breadcrumb"),
     globalSearch: document.getElementById("global-search-input"),
+    globalSearchShortcut: document.getElementById("global-search-shortcut"),
     globalSearchClear: document.getElementById("global-search-clear"),
     globalSearchPopover: document.getElementById("global-search-popover"),
     main: document.getElementById("main-content"),
@@ -177,6 +178,7 @@ const { STAGES } = CONSTANTS;
     brandCrumb: document.getElementById("topbar-brand-crumb"),
     brandLogoWrap: document.getElementById("brand-logo-wrap"),
     brandTitle: document.getElementById("brand-title"),
+    brandOrgFooter: document.getElementById("brand-org-footer"),
     brandSubtitle: document.getElementById("brand-subtitle"),
     orgSettingsBtn: document.getElementById("btn-org-settings"),
     profileAvatar: document.getElementById("topbar-profile-avatar"),
@@ -465,7 +467,7 @@ const { STAGES } = CONSTANTS;
       else btn.removeAttribute("aria-current");
     });
 
-    dom.breadcrumb.textContent = VIEW_META[state.view]?.label || "Dashboard";
+    if (dom.breadcrumb) dom.breadcrumb.textContent = VIEW_META[state.view]?.label || "Dashboard";
     dom.badgeJadwal.textContent = String(stats.total);
     dom.badgeProduksi.textContent = String(stats.total - stats.publikasi);
     dom.badgeArsip.textContent = String(stats.publikasi);
@@ -554,9 +556,10 @@ const { STAGES } = CONSTANTS;
 
   function applyBrandingUI(branding = store.getBranding()) {
     const cloud = store.getCloudStatus();
-    if (dom.brandTitle) dom.brandTitle.textContent = branding.orgName;
+    if (dom.brandTitle) dom.brandTitle.textContent = "Panel Humas";
+    if (dom.brandOrgFooter) dom.brandOrgFooter.textContent = branding.orgName || "DPRD Kabupaten Brebes";
     if (dom.brandCrumb) dom.brandCrumb.textContent = branding.orgName;
-    if (dom.brandSubtitle) dom.brandSubtitle.textContent = branding.subtitle;
+    if (dom.brandSubtitle) dom.brandSubtitle.textContent = branding.subtitle || "Sekretariat DPRD";
     if (dom.profileName) dom.profileName.textContent = branding.orgName;
     if (dom.profileRole) dom.profileRole.textContent = cloud.operatorEmail || branding.roleLabel;
     if (dom.authLockHeading) dom.authLockHeading.textContent = branding.orgName;
@@ -945,8 +948,13 @@ const { STAGES } = CONSTANTS;
       }
     });
 
+    const toggleSearchHint = () => {
+      if (!dom.globalSearchShortcut || !dom.globalSearch) return;
+      dom.globalSearchShortcut.classList.toggle("hidden", dom.globalSearch.value.trim().length > 0);
+    };
     dom.globalSearch?.addEventListener("input", (e) => {
       if (e.target.value.length > 120) e.target.value = e.target.value.slice(0, 120);
+      toggleSearchHint();
       handleGlobalSearchInput(e.target.value, { forceOpen: true });
     });
     dom.globalSearch?.addEventListener("focus", (e) => {
@@ -958,6 +966,7 @@ const { STAGES } = CONSTANTS;
     dom.globalSearchClear?.addEventListener("click", (e) => {
       e.stopPropagation();
       dom.globalSearch.value = "";
+      toggleSearchHint();
       handleGlobalSearchInput("", { forceOpen: true });
       dom.globalSearch.focus();
     });
@@ -1073,8 +1082,8 @@ const { STAGES } = CONSTANTS;
       state.globalScope = isDewanContext ? "dewan" : "jadwal";
       if (dom.globalSearch) {
         dom.globalSearch.placeholder = isDewanContext
-          ? "Cari anggota dewan..."
-          : "Cari jadwal liputan...";
+          ? "Cari anggota dewan, fraksi, komisi, atau dapil..."
+          : "Cari jadwal liputan, berita, lokasi, atau tim peliput...";
       }
     };
 

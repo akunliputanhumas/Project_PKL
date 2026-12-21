@@ -315,12 +315,12 @@ export function renderNewsComposerPage({
 
         <aside class="xl:col-span-4 space-y-4 xl:sticky xl:top-[68px] min-w-0">
           <section class="bg-white border border-slate-300/90 rounded-lg shadow-panel overflow-hidden">
-            <div class="info-hint-dark-wrap bg-[#0B1F3A] text-white px-4 py-2.5 border-b-2 border-[#C99D44] flex items-center justify-between gap-2">
+            <div class="bg-slate-50 text-slate-900 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2">
               <div class="flex items-center gap-1.5">
-                <h2 class="text-[11px] font-bold uppercase tracking-[0.1em]">Kelengkapan Publikasi</h2>
+                <h2 class="text-xs font-semibold text-slate-900">Kelengkapan Publikasi</h2>
                 ${renderInfoHint("Daftar 4 syarat wajib sebelum berita dapat diterbitkan. Klik salah satu item untuk langsung melompat ke kolomnya.", "Penjelasan Kelengkapan Publikasi")}
               </div>
-              <span id="nc-check-ratio" class="font-mono text-[11px] text-[#E8C97E] tabular-nums">0/4</span>
+              <span id="nc-check-ratio" class="text-xs font-semibold text-slate-600 tabular-nums">0/4</span>
             </div>
             <ul class="divide-y divide-slate-100 text-xs">
               <li>
@@ -875,64 +875,45 @@ export function renderNewsComposerPage({
   const renderPreview = (data) => {
     const thumb = safeHttpsUrl(data.thumbnailUrl);
     const cleanHtml = sanitizeRichHtml(data.isiBeritaHtml) || `<p>${esc(data.ringkasan || "Belum ada isi naskah.")}</p>`;
-    const mins = estimateMinutes(data.isiBeritaHtml);
 
     previewArticleEl.innerHTML = `
-      <div class="bg-[#0B1F3A] border-b-2 border-[#C99D44] text-white px-5 py-2.5 flex items-center justify-between text-[11px]">
-        <span class="font-bold tracking-[0.1em]">SEKRETARIAT DPRD KABUPATEN BREBES</span>
-        <span class="font-mono text-[#E8C97E] tabular-nums">${esc(formatDateLong(data.tanggal))}</span>
-      </div>
-
-      <div class="p-6 sm:p-10 max-w-[780px] mx-auto">
-        <div class="text-xs text-slate-500 flex flex-wrap items-center gap-1.5 pb-4 border-b border-slate-200">
-          <span>Beranda</span><span class="text-slate-300">&rsaquo;</span><span>Berita DPRD</span><span class="text-slate-300">&rsaquo;</span>
-          <span class="font-bold text-[#8C1D24]">${esc(data.kategori)}</span>
-        </div>
-
-        <header class="mt-5">
-          <div class="flex flex-wrap items-center gap-2.5 text-xs">
-            <span class="inline-flex items-center px-2 py-0.5 rounded-[2px] bg-[#8C1D24] text-white text-[10.5px] font-bold uppercase tracking-[0.09em]">${esc(data.kategori)}</span>
-            ${data.subJudul ? `<span class="font-semibold text-slate-600 break-words">${esc(data.subJudul)}</span>` : ""}
-            <span class="font-mono text-[11px] text-slate-500 ml-auto">${mins} menit baca</span>
-          </div>
-          <h2 class="mt-3.5 font-serif text-[28px] sm:text-[36px] font-bold text-[#0B1F3A] leading-[1.14] tracking-[-0.02em] break-words">
+      <div class="px-6 py-8 sm:px-10 sm:py-10 max-w-[740px] mx-auto">
+        <header class="pb-5 border-b border-slate-200">
+          <h2 class="font-serif text-[28px] sm:text-[36px] font-bold text-slate-950 leading-[1.15] tracking-[-0.02em] break-words">
             ${esc(data.judul)}
           </h2>
-          ${data.ringkasan ? `<p class="mt-3.5 font-serif italic text-[17px] text-slate-600 leading-[1.6] break-words">${esc(data.ringkasan)}</p>` : ""}
-
-          <div class="mt-5 bg-[#FAF8F4] border-y border-slate-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600">
-            <div class="space-y-0.5">
-              <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span>Penulis <strong class="font-bold text-[#0B1F3A]">${esc(data.penulis || data.pic || "—")}</strong></span>
-                <span class="text-slate-300">&middot;</span>
-                <span>Editor <strong class="font-bold text-[#0B1F3A]">${esc(data.editor || "—")}</strong></span>
-              </div>
-              <div class="text-[11px] text-slate-500">${esc(data.publisher || DEFAULT_PUBLISHER)}</div>
-            </div>
-            <div class="sm:text-right shrink-0 space-y-0.5">
-              <div class="font-mono text-[11.5px] font-medium text-[#0B1F3A] tabular-nums">
-                ${esc(formatDateLong(data.tanggal))} &middot; ${esc(data.waktu)} WIB
-              </div>
-              <div class="text-[11.5px] text-slate-500">${esc(data.lokasi)}</div>
-            </div>
+          ${data.subJudul ? `<p class="mt-2.5 text-[16px] text-slate-600 leading-relaxed break-words">${esc(data.subJudul)}</p>` : ""}
+          <div class="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-slate-500">
+            <span class="font-semibold text-[#8C1D24]">${esc(data.kategori)}</span>
+            <span aria-hidden="true">&middot;</span>
+            <time class="tabular-nums">${esc(formatDateLong(data.tanggal))}, ${esc(data.waktu)} WIB</time>
+            ${data.lokasi ? `<span aria-hidden="true">&middot;</span><span>${esc(data.lokasi)}</span>` : ""}
           </div>
         </header>
 
         ${
           thumb
-            ? `<figure class="mt-6 mb-8 rounded-[4px] overflow-hidden border border-slate-200">
-                <a href="${esc(thumb)}" target="_blank" rel="noopener noreferrer" class="block bg-[#0E1622]" title="Buka gambar asli di tab baru">
+            ? `<figure class="mt-6 mb-8">
+                <a href="${esc(thumb)}" target="_blank" rel="noopener noreferrer" class="block bg-slate-50 rounded-[2px] border border-slate-200/80 overflow-hidden" title="Buka gambar asli di tab baru">
                   <img src="${esc(thumb)}" alt="${esc(data.judul)}" class="w-full h-auto max-h-[520px] object-contain mx-auto" />
                 </a>
-                <figcaption class="bg-[#FAF8F4] border-t border-slate-200 px-4 py-2.5 flex items-center justify-between gap-2 text-xs text-slate-600">
-                  <span class="italic">${esc(data.thumbnailCaption || "Dokumentasi Humas Sekretariat DPRD Kabupaten Brebes")}</span>
-                  <a href="${esc(thumb)}" target="_blank" rel="noopener noreferrer" class="text-[#0B1F3A] font-bold hover:text-[#8C1D24] shrink-0">Lihat Penuh &nearr;</a>
+                <figcaption class="mt-2.5 flex flex-wrap items-baseline justify-between gap-2 text-xs text-slate-500">
+                  <span>${esc(data.thumbnailCaption || "Dokumentasi Humas Sekretariat DPRD Kabupaten Brebes")}</span>
+                  <a href="${esc(thumb)}" target="_blank" rel="noopener noreferrer" class="text-slate-700 font-medium hover:text-[#0B1F3A] hover:underline shrink-0">Lihat ukuran penuh</a>
                 </figcaption>
               </figure>`
             : `<div class="mt-6"></div>`
         }
 
-        <div class="article-prose pt-1">${cleanHtml}</div>
+        <div class="article-prose">${cleanHtml}</div>
+
+        <footer class="mt-9 pt-5 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-slate-500">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span>Penulis: <strong class="font-semibold text-slate-800">${esc(data.penulis || data.pic || "—")}</strong></span>
+            <span>Editor: <strong class="font-semibold text-slate-800">${esc(data.editor || "—")}</strong></span>
+          </div>
+          <div>${esc(data.publisher || DEFAULT_PUBLISHER)}</div>
+        </footer>
       </div>
     `;
   };
