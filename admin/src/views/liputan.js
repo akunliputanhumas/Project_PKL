@@ -21,6 +21,7 @@ import {
   renderCategoryBadge,
   renderStageBadge,
   renderPeliputStatusBadge,
+  renderInfoHint,
   ensureValidCategoryFilter,
   paginateRows,
   renderPaginationFooter,
@@ -60,6 +61,7 @@ export function createLiputanViews(ctx) {
   const { store, state, dom } = ctx;
   const navigate = (...a) => ctx.navigate(...a);
   const requestLeaveForm = (...a) => ctx.requestLeaveForm(...a);
+  const setInlineNotice = (...a) => ctx.setInlineNotice(...a);
   const bindCommonItemButtons = (...a) => ctx.bindCommonItemButtons(...a);
   const openDetailPage = (...a) => ctx.openDetailPage(...a);
   const openScheduleFormPage = (...a) => ctx.openScheduleFormPage(...a);
@@ -130,28 +132,28 @@ export function createLiputanViews(ctx) {
         </div>
 
         <section aria-label="Statistik Operasional" class="border border-slate-200 rounded-lg overflow-hidden bg-white">
-          <div class="grid grid-cols-2 xl:grid-cols-4">
-            <button type="button" data-kpi-nav="jadwal" data-kpi-status="Terjadwal" class="px-5 py-4 text-left hover:bg-slate-50 transition-colors border-b border-r xl:border-b-0 border-slate-200">
+          <div class="grid grid-cols-2 xl:grid-cols-4" data-motion-stagger>
+            <button type="button" data-kpi-nav="jadwal" data-kpi-status="Terjadwal" data-tip="Klik untuk melihat seluruh agenda liputan yang masih menunggu publikasi berita." class="px-5 py-4 text-left hover:bg-slate-50 transition-colors border-b border-r xl:border-b-0 border-slate-200">
               <div class="text-xs font-medium text-slate-500">Terjadwal</div>
-              <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums">${stats.terjadwal}</div>
+              <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums" data-motion-count="${stats.terjadwal}">${stats.terjadwal}</div>
               <p class="mt-1.5 text-xs text-slate-500">Menunggu publikasi berita</p>
             </button>
 
-            <button type="button" data-kpi-nav="arsip" class="px-5 py-4 text-left hover:bg-slate-50 transition-colors border-b xl:border-b-0 xl:border-r border-slate-200">
+            <button type="button" data-kpi-nav="arsip" data-tip="Klik untuk mengelola berita yang sudah tayang di Portal Publik." class="px-5 py-4 text-left hover:bg-slate-50 transition-colors border-b xl:border-b-0 xl:border-r border-slate-200">
               <div class="text-xs font-medium text-slate-500">Berita Terbit</div>
-              <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums">${stats.publikasi}</div>
+              <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums" data-motion-count="${stats.publikasi}">${stats.publikasi}</div>
               <p class="mt-1.5 text-xs text-slate-500">Tayang di portal publik</p>
             </button>
 
-            <button type="button" data-kpi-nav="produksi" class="px-5 py-4 text-left hover:bg-slate-50 transition-colors border-r border-slate-200">
+            <button type="button" data-kpi-nav="produksi" data-tip="Klik untuk membuka papan Kanban Produksi Konten (Terjadwal → Publikasi)." class="px-5 py-4 text-left hover:bg-slate-50 transition-colors border-r border-slate-200">
               <div class="text-xs font-medium text-slate-500">Total Agenda</div>
-              <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums">${stats.total}</div>
+              <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums" data-motion-count="${stats.total}">${stats.total}</div>
               <p class="mt-1.5 text-xs text-slate-500 tabular-nums">${stats.total > 0 ? Math.round((stats.publikasi / stats.total) * 100) : 0}% terpublikasi</p>
             </button>
 
-            <button type="button" data-kpi-nav="dewan" class="px-5 py-4 text-left hover:bg-slate-50 transition-colors">
+            <button type="button" data-kpi-nav="dewan" data-tip="Klik untuk mengelola agenda rapat dewan dan daftar hadir anggota DPRD." class="px-5 py-4 text-left hover:bg-slate-50 transition-colors">
               <div class="text-xs font-medium text-slate-500">Agenda Rapat Dewan</div>
-              <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums">${store.getRapat().length}</div>
+              <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums" data-motion-count="${store.getRapat().length}">${store.getRapat().length}</div>
               <p class="mt-1.5 text-xs text-slate-500 tabular-nums">${store.getDewan().length} anggota terdaftar</p>
             </button>
           </div>
@@ -185,7 +187,7 @@ export function createLiputanViews(ctx) {
                   ${icon("chevronRight", "w-4 h-4")}
                 </button>
               </div>
-              <button type="button" id="dash-wa-digest-btn" class="btn-secondary text-xs py-1.5 px-2.5 min-h-[32px] text-emerald-800 border-emerald-300 hover:bg-emerald-50">
+              <button type="button" id="dash-wa-digest-btn" data-tip="Susun rangkuman jadwal liputan hari ini untuk disalin atau dikirim ke Grup WA Tim Humas." class="btn-secondary text-xs py-1.5 px-2.5 min-h-[32px] text-emerald-800 border-emerald-300 hover:bg-emerald-50">
                 ${icon("message", "w-3.5 h-3.5")}
                 <span>Rekap WA Hari Ini</span>
               </button>
@@ -202,7 +204,7 @@ export function createLiputanViews(ctx) {
             <div class="flex flex-wrap items-center justify-between gap-2">
               <input id="dash-wa-digest-target" type="text" value="${esc(getGowaConfig().defaultGroupJid || "")}" placeholder="Nomor WA / JID Grup (@g.us) untuk GOWA..." class="field-input text-xs font-mono flex-1 min-w-[220px]" />
               <div class="flex flex-wrap items-center gap-2">
-                <button type="button" id="dash-wa-remind-btn" class="btn-secondary text-xs py-1.5 px-3 min-h-[34px] text-[#0B1F3A] border-[#B9CEE9] bg-[#F2F7FC] hover:bg-[#E6F0FA]">
+                <button type="button" id="dash-wa-remind-btn" data-tip="Siapkan atau kirim pesan pengingat liputan untuk agenda hari ini yang belum diingatkan." class="btn-secondary text-xs py-1.5 px-3 min-h-[34px] text-[#0B1F3A] border-[#B9CEE9] bg-[#F2F7FC] hover:bg-[#E6F0FA]">
                   ${icon("clock", "w-3.5 h-3.5")}
                   <span>Pengingat H-1 Jam</span>
                 </button>
@@ -566,7 +568,10 @@ export function createLiputanViews(ctx) {
     dom.main.innerHTML = `
       <div class="space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h1 class="text-xl font-semibold tracking-tight text-slate-900">Jadwal Liputan</h1>
+          <div>
+            <h1 class="text-xl font-semibold tracking-tight text-slate-900">Jadwal Liputan</h1>
+            <p class="mt-0.5 text-xs text-slate-500">Daftar penugasan liputan Humas, pengiriman Info WA, dan akses cepat ke penyusunan berita.</p>
+          </div>
           <div class="flex items-center gap-2 shrink-0">
             <button type="button" id="jadwal-to-peliput" class="btn-secondary">
               ${icon("users", "w-4 h-4")}
@@ -857,7 +862,9 @@ export function createLiputanViews(ctx) {
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-confirm-delete-item");
         state.jadwal.confirmDeleteId = null;
-        store.deleteItem(id);
+        if (store.deleteItem(id)) {
+          setInlineNotice("Jadwal liputan berhasil dihapus.", { tone: "info", autoHideMs: 3000 });
+        }
       });
     });
 
@@ -915,7 +922,10 @@ export function createLiputanViews(ctx) {
     dom.main.innerHTML = `
       <div class="space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h1 class="text-xl font-semibold tracking-tight text-slate-900">Produksi Konten</h1>
+          <div>
+            <h1 class="text-xl font-semibold tracking-tight text-slate-900">Produksi Konten</h1>
+            <p class="mt-0.5 text-xs text-slate-500">Seret kartu antar kolom atau klik tombol aksi untuk memproses liputan menjadi berita terbit.</p>
+          </div>
           <button type="button" id="kanban-add-btn" class="btn-primary shrink-0">
             ${icon("plus", "w-4 h-4")}
             <span>Tambah Jadwal</span>
@@ -1016,6 +1026,7 @@ export function createLiputanViews(ctx) {
                 <div class="flex items-center gap-2 min-w-0">
                   <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${sStyle.dot}" aria-hidden="true"></span>
                   <h2 class="text-sm font-semibold text-slate-900 truncate">${esc(stage)}</h2>
+                  ${renderInfoHint(sStyle.hint)}
                 </div>
                 <span class="tabular-nums text-xs font-semibold text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-full shrink-0">
                   ${stageItems.length}
@@ -1231,6 +1242,9 @@ export function createLiputanViews(ctx) {
 
     if (res.newlyPublished) {
       state.produksi.justPublishedId = id;
+      setInlineNotice(`"${res.item.judul}" berhasil dipublikasikan ke Portal Publik.`, { tone: "success", autoHideMs: 3600 });
+    } else {
+      setInlineNotice(`Status "${res.item.judul}" diperbarui ke ${targetStage}.`, { tone: "info", autoHideMs: 3000 });
     }
   }
 
@@ -1253,8 +1267,17 @@ export function createLiputanViews(ctx) {
       onDirtyChange: (dirty) => {
         state.dirtyForm = Boolean(dirty);
       },
-      onPublished: (savedItem) => {
+      onPublished: (savedItem, wasEdit) => {
         state.produksi.justPublishedId = savedItem.id;
+        setInlineNotice(
+          wasEdit
+            ? `Pembaruan berita "${savedItem.judul}" berhasil dipublikasikan ke Portal Publik.`
+            : `Berita "${savedItem.judul}" berhasil dipublikasikan ke Portal Publik.`,
+          { tone: "success", autoHideMs: 4200 }
+        );
+      },
+      onDraftSaved: (savedItem) => {
+        setInlineNotice(`Draf berita "${savedItem.judul}" tersimpan sementara di tahap Terjadwal.`, { tone: "success", autoHideMs: 3200 });
       },
       onBack: (skipGuard = false) => {
         const leave = () => navigate(state.editor.returnView || "arsip");

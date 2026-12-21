@@ -59,7 +59,10 @@ export function createPeliputViews(ctx) {
     dom.main.innerHTML = `
       <div class="space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-          <h1 class="text-xl font-semibold tracking-tight text-slate-900">Tim Peliput</h1>
+          <div>
+            <h1 class="text-xl font-semibold tracking-tight text-slate-900">Tim Peliput</h1>
+            <p class="mt-0.5 text-xs text-slate-500">Daftar petugas dokumentasi &amp; penulis lapangan untuk penugasan jadwal liputan dan info WhatsApp.</p>
+          </div>
           <button type="button" id="peliput-back-jadwal" class="btn-secondary shrink-0">
             ${icon("calendar", "w-4 h-4")}
             <span>Lihat Jadwal Liputan</span>
@@ -184,10 +187,12 @@ export function createPeliputViews(ctx) {
           const syncRes = await store.waitForLastSync();
           if (!syncRes.ok) return;
           state.peliput.editingId = null;
+          setInlineNotice(`Data peliput "${payload.nama}" berhasil diperbarui.`, { tone: "success", autoHideMs: 3000 });
         } else {
           store.addPeliput(payload);
           const syncRes = await store.waitForLastSync();
           if (!syncRes.ok) return;
+          setInlineNotice(`Peliput "${payload.nama}" berhasil ditambahkan.`, { tone: "success", autoHideMs: 3000 });
         }
         renderPeliputView();
       } finally {
@@ -308,9 +313,11 @@ export function createPeliputViews(ctx) {
     body.querySelectorAll("[data-peliput-confirm-del]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-peliput-confirm-del");
+        const target = store.getPeliputById(id);
         state.peliput.confirmDeleteId = null;
         if (state.peliput.editingId === id) state.peliput.editingId = null;
         store.deletePeliput(id);
+        if (target) setInlineNotice(`Peliput "${target.nama}" telah dihapus dari daftar.`, { tone: "info", autoHideMs: 3000 });
       });
     });
   }

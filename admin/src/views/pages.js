@@ -31,7 +31,8 @@ import {
   buildPublicArticleUrl,
   copyTextToClipboard,
   downloadCalendarIcs,
-  findScheduleConflicts
+  findScheduleConflicts,
+  renderInfoHint
 } from "../utils.js";
 import {
   bindLiveErrorClear,
@@ -122,7 +123,10 @@ export function createPagesViews(ctx) {
               ${icon("arrowLeft", "w-4 h-4")}
               <span>Kembali</span>
             </button>
-            <h1 class="text-xl font-semibold tracking-tight text-slate-900 truncate">${isEdit ? "Edit Jadwal Liputan" : "Tambah Jadwal Liputan"}</h1>
+            <div class="min-w-0">
+              <h1 class="text-xl font-semibold tracking-tight text-slate-900 truncate">${isEdit ? "Edit Jadwal Liputan" : "Tambah Jadwal Liputan"}</h1>
+              <p class="mt-0.5 text-xs text-slate-500">Isi detail kegiatan, waktu, dan tim peliput. Sistem otomatis mendeteksi bentrok jadwal PIC.</p>
+            </div>
           </div>
         </div>
 
@@ -339,6 +343,7 @@ export function createPagesViews(ctx) {
       picSelect.value = nama;
       quickInput.value = "";
       quickBox.classList.add("hidden");
+      setInlineNotice(`Peliput "${nama}" ditambahkan dan langsung dipilih.`, { tone: "success", autoHideMs: 2800 });
     };
 
     quickSaveBtn?.addEventListener("click", submitQuickPeliput);
@@ -427,6 +432,7 @@ export function createPagesViews(ctx) {
       if (dresscodeInput) dresscodeInput.value = res.entry.nama;
       if (quickDcInput) quickDcInput.value = "";
       refreshDresscodeUI();
+      setInlineNotice(`Pilihan dresscode "${res.entry.nama}" tersimpan.`, { tone: "success", autoHideMs: 2600 });
     };
 
     quickDcSaveBtn?.addEventListener("click", submitQuickDresscode);
@@ -492,12 +498,14 @@ export function createPagesViews(ctx) {
           store.updateItem(existing.id, payload);
           const syncRes = await store.waitForLastSync();
           if (!syncRes.ok) return;
+          setInlineNotice(`Perubahan jadwal "${payload.judul}" berhasil disimpan.`, { tone: "success", autoHideMs: 3200 });
           goBack(true);
         } else {
           const added = store.addItem(payload);
           const syncRes = await store.waitForLastSync();
           if (!syncRes.ok) return;
           const wantsAutoWa = Boolean(formEl.querySelector("#fld-gowa-auto")?.checked);
+          let sentWaFeedback = false;
           if (wantsAutoWa && added && isGowaReady()) {
             const gCfg = getGowaConfig();
             const matchedPic = store.findPeliputByName(added.pic);
@@ -526,7 +534,11 @@ export function createPagesViews(ctx) {
                   : "Jadwal tersimpan, tetapi pengiriman WA otomatis via GOWA gagal. Cek koneksi GOWA di Pengaturan.",
                 { tone: okCount > 0 ? "success" : "warning", autoHideMs: 5000 }
               );
+              sentWaFeedback = true;
             }
+          }
+          if (!sentWaFeedback) {
+            setInlineNotice(`Jadwal "${payload.judul}" berhasil ditambahkan.`, { tone: "success", autoHideMs: 3200 });
           }
           goBack(true);
         }
@@ -607,11 +619,11 @@ export function createPagesViews(ctx) {
                 ${icon("arrowRight", "w-3.5 h-3.5")}
               </button>
             ` : `
-              <button type="button" id="detail-copy-link-btn" class="btn-secondary text-xs py-2 px-3 min-h-[36px]">
+              <button type="button" id="detail-copy-link-btn" data-tip="Salin tautan artikel di Portal Publik untuk dibagikan." class="btn-secondary text-xs py-2 px-3 min-h-[36px]">
                 ${icon("link", "w-3.5 h-3.5")}
                 <span>Salin Link Publik</span>
               </button>
-              <button type="button" id="detail-unpublish-btn" class="btn-ghost text-xs py-2 px-2.5 text-amber-800 hover:bg-amber-50">
+              <button type="button" id="detail-unpublish-btn" data-tip="Tarik berita dari Portal Publik dan kembalikan ke tahap Terjadwal." class="btn-ghost text-xs py-2 px-2.5 text-amber-800 hover:bg-amber-50">
                 Tarik ke Terjadwal
               </button>
               <button type="button" id="detail-preview-btn" class="btn-primary text-xs py-2 px-3.5 min-h-[36px]">
@@ -714,7 +726,7 @@ export function createPagesViews(ctx) {
                   </div>
                 ` : ""}
                 <div class="pt-3 border-t border-slate-200">
-                  <button type="button" id="detail-download-ics-btn" class="w-full btn-secondary text-xs py-2 justify-center">
+                  <button type="button" id="detail-download-ics-btn" data-tip="Unduh berkas kalender (.ics) agar jadwal ini bisa ditambahkan ke Google Calendar atau Outlook." class="w-full btn-secondary text-xs py-2 justify-center">
                     ${icon("calendar", "w-3.5 h-3.5")}
                     <span>Simpan ke Kalender (.ics)</span>
                   </button>
@@ -725,7 +737,10 @@ export function createPagesViews(ctx) {
             ${item.status === "Terjadwal" ? `
               <div class="bg-white border border-slate-300 rounded-lg shadow-panel p-5 space-y-3">
                 <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
-                  <h2 class="text-sm font-bold text-slate-900">Konfirmasi Peliput</h2>
+                  <div class="flex items-center gap-1.5">
+                    <h2 class="text-sm font-bold text-slate-900">Konfirmasi Peliput</h2>
+                    ${renderInfoHint("Status kesiapan petugas liputan. Terisi otomatis saat peliput membalas pesan WA (SIAP/OTW/SELESAI/KENDALA), atau bisa diubah manual.", "Apa itu Konfirmasi Peliput")}
+                  </div>
                   ${item.peliputStatus
                     ? renderPeliputStatusBadge(item.peliputStatus)
                     : `<span class="text-[11px] font-medium text-slate-500">Menunggu balasan</span>`}
@@ -798,6 +813,7 @@ export function createPagesViews(ctx) {
     dom.main.querySelector("#detail-download-ics-btn")?.addEventListener("click", (e) => {
       if (downloadCalendarIcs(item)) {
         flashButtonLabel(e.currentTarget, "Tersimpan (.ics)");
+        setInlineNotice(`Agenda "${item.judul}" berhasil diunduh ke format kalender (.ics).`, { tone: "success", autoHideMs: 3000 });
       }
     });
     dom.main.querySelector("#detail-edit-btn")?.addEventListener("click", () => openScheduleFormPage(item.id));
@@ -809,6 +825,7 @@ export function createPagesViews(ctx) {
     });
     dom.main.querySelector("#detail-unpublish-btn")?.addEventListener("click", () => {
       store.moveStage(item.id, "Terjadwal");
+      setInlineNotice(`"${item.judul}" ditarik dari Portal Publik dan dikembalikan ke tahap Terjadwal.`, { tone: "info", autoHideMs: 3400 });
     });
     dom.main.querySelector("#detail-advance-btn")?.addEventListener("click", () => {
       handleMoveItemStage(item.id, nextStage);
@@ -817,6 +834,7 @@ export function createPagesViews(ctx) {
       btn.addEventListener("click", () => {
         const nextSt = btn.getAttribute("data-set-peliput-status") || "";
         store.setPeliputStatus(item.id, nextSt);
+        setInlineNotice(`Konfirmasi peliput diperbarui menjadi "${nextSt || "Menunggu"}".`, { tone: "success", autoHideMs: 2800 });
         renderDetailPageView();
       });
     });
@@ -857,7 +875,7 @@ export function createPagesViews(ctx) {
               <h1 class="text-xl font-semibold tracking-tight text-slate-900 truncate">Info Penugasan WhatsApp</h1>
             </div>
           </div>
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold border ${gowaReady ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-slate-100 border-slate-300 text-slate-600"}">
+          <span data-tip="${gowaReady ? "Pesan dikirim langsung dari server GOWA tanpa perlu membuka tab WhatsApp." : "GOWA belum aktif. Pengiriman membuka tautan wa.me atau Anda bisa menyalin teks pesan."}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold border ${gowaReady ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-slate-100 border-slate-300 text-slate-600"}">
             <span class="w-1.5 h-1.5 rounded-full ${gowaReady ? "bg-emerald-600" : "bg-slate-400"}"></span>
             ${gowaReady ? "GOWA Otomatis Aktif" : "Mode Manual (wa.me)"}
           </span>
@@ -1051,9 +1069,12 @@ export function createPagesViews(ctx) {
           document.execCommand("copy");
         }
         copyBtn.innerHTML = `${icon("check", "w-4 h-4 text-emerald-700")}<span>Tersalin</span>`;
+        copyBtn.classList.add("btn-success-flash");
+        setInlineNotice("Pesan penugasan WhatsApp berhasil disalin ke papan klip.", { tone: "success", autoHideMs: 2800 });
         setTimeout(() => {
           if (copyBtn.isConnected) {
             copyBtn.innerHTML = `${icon("copy", "w-4 h-4")}<span>Salin Teks</span>`;
+            copyBtn.classList.remove("btn-success-flash");
           }
         }, 1800);
       } catch {
@@ -1087,7 +1108,10 @@ export function createPagesViews(ctx) {
               ${icon("arrowLeft", "w-4 h-4")}
               <span>Kembali</span>
             </button>
-            <h1 class="text-xl font-semibold tracking-tight text-slate-900 truncate">Pengaturan Instansi &amp; Cadangan Data</h1>
+            <div class="min-w-0">
+              <h1 class="text-xl font-semibold tracking-tight text-slate-900 truncate">Pengaturan Instansi &amp; Cadangan Data</h1>
+              <p class="mt-0.5 text-xs text-slate-500">Atur identitas DPRD, tautan Portal Publik, cadangan data JSON, dan integrasi WhatsApp GOWA.</p>
+            </div>
           </div>
         </div>
 
@@ -1099,7 +1123,10 @@ export function createPagesViews(ctx) {
                   ? `<img src="${esc(branding.logoDataUrl)}" alt="Logo ${esc(branding.orgName)}" class="w-full h-full object-contain p-1 bg-white" />`
                   : DEFAULT_CREST_SVG}
               </div>
-              <h2 class="text-sm font-bold text-slate-900">Identitas &amp; Logo DPRD</h2>
+              <div class="flex items-center gap-1.5">
+                <h2 class="text-sm font-bold text-slate-900">Identitas &amp; Logo DPRD</h2>
+                ${renderInfoHint("Nama instansi, logo, dan domain Portal Publik dipakai pada header aplikasi, laporan PDF, serta tombol Salin Link berita.", "Penjelasan Identitas Instansi")}
+              </div>
             </div>
             <div class="flex items-center gap-2">
               <button type="button" id="btn-upload-logo" class="btn-secondary text-xs py-1.5 px-3 min-h-[34px]">
@@ -1140,14 +1167,17 @@ export function createPagesViews(ctx) {
 
         <section class="bg-white border border-slate-300 rounded-lg shadow-panel p-5 sm:p-6 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200">
-            <h2 class="text-sm font-bold text-slate-900">Cadangan &amp; Pemulihan Data (JSON)</h2>
+            <div class="flex items-center gap-1.5">
+              <h2 class="text-sm font-bold text-slate-900">Cadangan &amp; Pemulihan Data (JSON)</h2>
+              ${renderInfoHint("Unduh salinan lengkap seluruh jadwal, berita, dewan, dan rapat ke berkas .json untuk arsip keamanan, atau pulihkan kembali secara aman.", "Penjelasan Cadangan Data JSON")}
+            </div>
             <div class="flex flex-wrap items-center gap-2">
               <input id="page-import-json-file" type="file" accept="application/json,.json" class="hidden" />
-              <button type="button" id="page-import-json" class="btn-secondary text-xs py-2 px-3 min-h-[36px]">
+              <button type="button" id="page-import-json" data-tip="Impor berkas .json cadangan untuk memulihkan data tanpa menghapus data yang sudah ada." class="btn-secondary text-xs py-2 px-3 min-h-[36px]">
                 ${icon("upload", "w-4 h-4")}
                 <span>Pulihkan JSON</span>
               </button>
-              <button type="button" id="page-export-json" class="btn-primary text-xs py-2 px-3.5 min-h-[36px]">
+              <button type="button" id="page-export-json" data-tip="Unduh salinan cadangan seluruh database dalam format JSON." class="btn-primary text-xs py-2 px-3.5 min-h-[36px]">
                 ${icon("download", "w-4 h-4")}
                 <span>Unduh JSON</span>
               </button>
@@ -1157,22 +1187,22 @@ export function createPagesViews(ctx) {
           <div id="backup-inline-status" class="hidden rounded-md border px-3.5 py-2.5 text-xs font-medium" role="status"></div>
           <div id="backup-import-preview" class="hidden rounded-md border border-parliament-200 bg-parliament-50/70 p-4 space-y-3"></div>
 
-          <dl class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+          <dl data-motion-stagger class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
             <div class="rounded-md border border-slate-200 bg-slate-50 p-3">
               <dt class="text-xs text-slate-500">Jadwal &amp; Berita</dt>
-              <dd class="mt-1 text-lg font-bold text-slate-900 tabular-nums">${stats.total}</dd>
+              <dd data-motion-count="${stats.total}" class="mt-1 text-lg font-bold text-slate-900 tabular-nums">${stats.total}</dd>
             </div>
             <div class="rounded-md border border-slate-200 bg-slate-50 p-3">
               <dt class="text-xs text-slate-500">Tim Peliput</dt>
-              <dd class="mt-1 text-lg font-bold text-slate-900 tabular-nums">${peliputCount}</dd>
+              <dd data-motion-count="${peliputCount}" class="mt-1 text-lg font-bold text-slate-900 tabular-nums">${peliputCount}</dd>
             </div>
             <div class="rounded-md border border-slate-200 bg-slate-50 p-3">
               <dt class="text-xs text-slate-500">Anggota Dewan</dt>
-              <dd class="mt-1 text-lg font-bold text-slate-900 tabular-nums">${dewanCount}</dd>
+              <dd data-motion-count="${dewanCount}" class="mt-1 text-lg font-bold text-slate-900 tabular-nums">${dewanCount}</dd>
             </div>
             <div class="rounded-md border border-slate-200 bg-slate-50 p-3">
               <dt class="text-xs text-slate-500">Agenda Rapat</dt>
-              <dd class="mt-1 text-lg font-bold text-slate-900 tabular-nums">${rapatCount}</dd>
+              <dd data-motion-count="${rapatCount}" class="mt-1 text-lg font-bold text-slate-900 tabular-nums">${rapatCount}</dd>
             </div>
           </dl>
         </section>
@@ -1180,7 +1210,10 @@ export function createPagesViews(ctx) {
         <form id="gowa-settings-form" novalidate class="bg-white border border-slate-300 rounded-lg shadow-panel p-5 sm:p-6 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200">
             <div>
-              <h2 class="text-sm font-bold text-slate-900">Otomatisasi WhatsApp (GOWA)</h2>
+              <div class="flex items-center gap-1.5">
+                <h2 class="text-sm font-bold text-slate-900">Otomatisasi WhatsApp (GOWA)</h2>
+                ${renderInfoHint("Gateway WhatsApp mandiri (open-source) untuk kirim tugas peliput, pengingat H-1 jam, dan siaran berita ke Grup WA secara otomatis.", "Apa itu GOWA")}
+              </div>
               <p class="text-xs text-slate-500 mt-0.5">Hubungkan server GOWA (go-whatsapp-web-multidevice) untuk kirim penugasan &amp; siaran berita ke Grup WA otomatis.</p>
             </div>
             <label class="inline-flex items-center gap-2 text-xs font-semibold text-parliament-900 cursor-pointer">
@@ -1235,8 +1268,11 @@ export function createPagesViews(ctx) {
 
           <div class="rounded-md border border-slate-200 bg-[#FAF8F4] p-3.5 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-xs font-bold text-[#0B1F3A]">Bot WhatsApp 2-Arah &amp; Pengingat Otomatis</div>
-              <button type="button" id="gowa-copy-webhook-btn" class="text-xs font-semibold text-[#0B1F3A] hover:underline">Salin URL Webhook</button>
+              <div class="flex items-center gap-1.5">
+                <div class="text-xs font-bold text-[#0B1F3A]">Bot WhatsApp 2-Arah &amp; Pengingat Otomatis</div>
+                ${renderInfoHint("URL Webhook menerima balasan peliput dari WA (SIAP/OTW/SELESAI/KENDALA) untuk langsung mengupdate status liputan di dashboard.", "Cara kerja Bot WA 2-Arah")}
+              </div>
+              <button type="button" id="gowa-copy-webhook-btn" data-tip="Salin alamat endpoint webhook untuk ditempel di pengaturan server GOWA." class="text-xs font-semibold text-[#0B1F3A] hover:underline">Salin URL Webhook</button>
             </div>
             <div class="font-mono text-[11.5px] bg-white border border-slate-200 rounded px-2.5 py-1.5 text-slate-700 break-all" id="gowa-webhook-url-text">${esc(`${window.location.origin}/api/gowa-webhook`)}</div>
             <p class="text-[11.5px] text-slate-600 leading-relaxed">
@@ -1284,6 +1320,7 @@ export function createPagesViews(ctx) {
       const prevPath = store.getBranding().logoPath;
       if (prevPath) store.removeDewanPhoto(prevPath).catch(() => {});
       store.updateBranding({ logoDataUrl: "", logoUrl: "", logoPath: "" });
+      setInlineNotice("Logo khusus dihapus, kembali menggunakan lambang bawaan DPRD.", { tone: "info", autoHideMs: 3000 });
       renderOrgSettingsPageView();
     });
 
@@ -1310,6 +1347,7 @@ export function createPagesViews(ctx) {
       state.dirtyForm = false;
       store.updateBranding({ orgName, roleLabel, publicPortalUrl });
       flashButtonLabel(orgForm.querySelector('button[type="submit"]'), "Tersimpan");
+      setInlineNotice("Pengaturan identitas instansi & URL Portal Publik berhasil disimpan.", { tone: "success", autoHideMs: 3200 });
     });
 
     dom.main.querySelector("#page-export-json")?.addEventListener("click", (e) => {
@@ -1318,12 +1356,14 @@ export function createPagesViews(ctx) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `cadangan-humas-dprd-${toISODate(new Date())}.json`;
+      const filename = `cadangan-humas-dprd-${toISODate(new Date())}.json`;
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       flashButtonLabel(e.currentTarget, "Terunduh");
+      setInlineNotice(`Cadangan data berhasil diunduh (${filename}).`, { tone: "success", autoHideMs: 3200 });
     });
 
     const importFileInput = dom.main.querySelector("#page-import-json-file");
@@ -1482,6 +1522,7 @@ export function createPagesViews(ctx) {
       const url = `${window.location.origin}/api/gowa-webhook`;
       if (await copyTextToClipboard(url)) {
         flashButtonLabel(ev.currentTarget, "Tersalin");
+        setInlineNotice("URL Webhook GOWA berhasil disalin ke papan klip.", { tone: "success", autoHideMs: 2800 });
       }
     });
 
@@ -1548,6 +1589,7 @@ export function createPagesViews(ctx) {
       }
       saveGowaConfig(cfgNow);
       showGowaSettingsStatus("Konfigurasi GOWA tersimpan pada perangkat admin ini.", "success");
+      setInlineNotice("Konfigurasi otomatisasi WhatsApp (GOWA) berhasil disimpan.", { tone: "success", autoHideMs: 3200 });
       flashButtonLabel(gowaForm.querySelector('button[type="submit"]'), "Tersimpan");
     });
 

@@ -18,6 +18,7 @@ import {
   validateOnlineForAction
 } from "./validation.js";
 import { createSearchController } from "./search.js";
+import { initAdminTooltips, animateAdminView } from "./motion.js";
 import { createLiputanViews } from "./views/liputan.js";
 import { createArsipLaporanViews } from "./views/arsip-laporan.js";
 import { createPeliputViews } from "./views/peliput.js";
@@ -207,21 +208,41 @@ const { STAGES } = CONSTANTS;
   function setInlineNotice(message, { tone = "warning", autoHideMs = 0 } = {}) {
     clearTimeout(inlineNoticeTimer);
     if (!dom.inlineStatusBar || !message) return;
-    const isErr = tone === "error" || tone === "warning";
-    const bgCls = isErr
-      ? "bg-amber-50 border-amber-300 text-amber-950"
-      : "bg-parliament-50 border-[#B9CEE9] text-parliament-950";
-    dom.inlineStatusBar.className = `no-print border-b px-4 sm:px-6 lg:px-8 py-2.5 text-xs font-medium inline-bar-enter ${bgCls}`;
+    const tones = {
+      success: {
+        box: "bg-emerald-50 border-emerald-300 text-emerald-950",
+        bar: "bg-emerald-600/75",
+        ico: "checkCircle"
+      },
+      error: {
+        box: "bg-red-50 border-red-300 text-red-950",
+        bar: "bg-red-600/75",
+        ico: "alertTriangle"
+      },
+      warning: {
+        box: "bg-amber-50 border-amber-300 text-amber-950",
+        bar: "bg-amber-600/75",
+        ico: "alertTriangle"
+      },
+      info: {
+        box: "bg-parliament-50 border-[#B9CEE9] text-parliament-950",
+        bar: "bg-[#0B1F3A]/65",
+        ico: "info"
+      }
+    };
+    const t = tones[tone] || tones.info;
+    dom.inlineStatusBar.className = `no-print relative overflow-hidden border-b px-4 sm:px-6 lg:px-8 py-2.5 text-xs font-medium inline-bar-enter ${t.box}`;
     dom.inlineStatusBar.innerHTML = `
       <div class="max-w-[1440px] mx-auto flex items-center justify-between gap-3">
         <div class="flex items-center gap-2 min-w-0">
-          ${icon(isErr ? "alertTriangle" : "checkCircle", "w-4 h-4 shrink-0")}
+          ${icon(t.ico, "w-4 h-4 shrink-0")}
           <span class="leading-snug">${esc(message)}</span>
         </div>
         <button type="button" id="inline-notice-close" class="p-1 rounded hover:bg-black/5 shrink-0" aria-label="Tutup pemberitahuan">
           ${icon("x", "w-3.5 h-3.5")}
         </button>
       </div>
+      ${autoHideMs > 0 ? `<div class="notice-progress-track"><div class="notice-progress-bar ${t.bar}" style="--notice-ms:${autoHideMs}ms;"></div></div>` : ""}
     `;
     dom.inlineStatusBar.querySelector("#inline-notice-close")?.addEventListener("click", clearInlineNotice);
     if (autoHideMs > 0) {
@@ -235,10 +256,12 @@ const { STAGES } = CONSTANTS;
     const target = span || btn;
     if (!btn.dataset.origLabel) btn.dataset.origLabel = target.textContent;
     target.textContent = nextLabel;
+    btn.classList.add("btn-success-flash");
     clearTimeout(btn._flashTimer);
     btn._flashTimer = setTimeout(() => {
-      if (btn.isConnected && btn.dataset.origLabel) {
-        target.textContent = btn.dataset.origLabel;
+      if (btn.isConnected) {
+        btn.classList.remove("btn-success-flash");
+        if (btn.dataset.origLabel) target.textContent = btn.dataset.origLabel;
       }
     }, duration);
   }
@@ -376,9 +399,10 @@ const { STAGES } = CONSTANTS;
     if (!articleId) return;
     const url = buildPublicArticleUrl(articleId, store.getBranding().publicPortalUrl);
     const ok = await copyTextToClipboard(url);
-    if (ok && triggerBtn) {
-      flashButtonLabel(triggerBtn, "Tersalin");
-    } else if (!ok) {
+    if (ok) {
+      if (triggerBtn) flashButtonLabel(triggerBtn, "Tersalin");
+      setInlineNotice("Tautan berita Portal Publik berhasil disalin ke clipboard.", { tone: "success", autoHideMs: 2800 });
+    } else {
       setInlineNotice(`Salin tautan secara manual: ${url}`, { tone: "info", autoHideMs: 5000 });
     }
   }
@@ -519,7 +543,8 @@ const { STAGES } = CONSTANTS;
 
     if (dom.topbarSyncBtn && dom.topbarSyncDot && dom.topbarSyncLabel) {
       dom.topbarSyncBtn.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors shrink-0 ${pillCls}`;
-      dom.topbarSyncBtn.title = title;
+      dom.topbarSyncBtn.setAttribute("data-tip", title);
+      dom.topbarSyncBtn.removeAttribute("title");
       dom.topbarSyncDot.className = `w-2 h-2 rounded-full shrink-0 ${dotCls}`;
       dom.topbarSyncLabel.textContent = label;
     }
@@ -759,11 +784,13 @@ const { STAGES } = CONSTANTS;
       dom.main.classList.remove("view-enter");
       void dom.main.offsetWidth;
       dom.main.classList.add("view-enter");
+      animateAdminView(dom.main);
     }
   }
 
   function initApp() {
     initInspectProtection();
+    initAdminTooltips();
     dom.sidebarOpenBtn?.addEventListener("click", openSidebar);
     dom.sidebarCloseBtn?.addEventListener("click", closeSidebar);
     dom.sidebarOverlay?.addEventListener("click", closeSidebar);

@@ -1,5 +1,5 @@
 import { CONSTANTS } from "./store.js";
-import { buildPublicArticleUrl } from "./utils.js";
+import { buildPublicArticleUrl, renderInfoHint } from "./utils.js";
 import {
   getGowaConfig,
   isGowaReady,
@@ -80,6 +80,7 @@ export function renderNewsComposerPage({
   onBack,
   onDirtyChange,
   onPublished,
+  onDraftSaved,
   startInPreview = false
 }) {
   if (!container) return;
@@ -154,7 +155,7 @@ export function renderNewsComposerPage({
         </div>
 
         <div class="flex flex-wrap items-center gap-2 shrink-0">
-          <span id="nc-readiness-pill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11.5px] font-semibold border border-amber-300 bg-amber-50 text-amber-900 tabular-nums">
+          <span id="nc-readiness-pill" data-tip="4 syarat wajib sebelum berita dapat dipublikasikan: Judul, Foto Utama, Tim Redaksi, dan Isi Naskah." class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11.5px] font-semibold border border-amber-300 bg-amber-50 text-amber-900 tabular-nums">
             0/4 Siap Terbit
           </span>
 
@@ -167,10 +168,10 @@ export function renderNewsComposerPage({
             </button>
           </div>
 
-          <button type="button" id="nc-top-draft-btn" class="btn-secondary text-xs py-1.5 px-3 min-h-[34px]">
+          <button type="button" id="nc-top-draft-btn" data-tip="Simpan tulisan sebagai draf Terjadwal tanpa menayangkannya ke Portal Publik." class="btn-secondary text-xs py-1.5 px-3 min-h-[34px]">
             Simpan Sementara
           </button>
-          <button type="button" id="nc-top-primary-btn" class="btn-primary text-xs py-1.5 px-3.5 min-h-[34px]">
+          <button type="button" id="nc-top-primary-btn" data-tip="Lihat pratinjau tampilan akhir artikel di Portal Publik sebelum menerbitkannya." class="btn-primary text-xs py-1.5 px-3.5 min-h-[34px]">
             Pratinjau &rarr;
           </button>
         </div>
@@ -256,7 +257,7 @@ export function renderNewsComposerPage({
           <section class="bg-white border border-slate-300/90 rounded-lg shadow-panel p-4 sm:p-5 space-y-3 min-w-0">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <label class="text-xs font-bold uppercase tracking-[0.08em] text-[#0B1F3A]">Isi Naskah Berita <span class="text-red-700">*</span></label>
-              <button type="button" id="nc-toggle-copilot" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#C99D44] bg-[#FAF8F4] hover:bg-[#F3ECE0] text-[11.5px] font-bold text-[#0B1F3A] transition-colors">
+              <button type="button" id="nc-toggle-copilot" data-tip="Bantu susun draf awal berita piramida terbalik (5W+1H) dari poin fakta lapangan." class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#C99D44] bg-[#FAF8F4] hover:bg-[#F3ECE0] text-[11.5px] font-bold text-[#0B1F3A] transition-colors">
                 <span>Asisten Draf (5W+1H)</span>
               </button>
             </div>
@@ -314,8 +315,11 @@ export function renderNewsComposerPage({
 
         <aside class="xl:col-span-4 space-y-4 xl:sticky xl:top-[68px] min-w-0">
           <section class="bg-white border border-slate-300/90 rounded-lg shadow-panel overflow-hidden">
-            <div class="bg-[#0B1F3A] text-white px-4 py-2.5 border-b-2 border-[#C99D44] flex items-center justify-between gap-2">
-              <h2 class="text-[11px] font-bold uppercase tracking-[0.1em]">Kelengkapan Publikasi</h2>
+            <div class="info-hint-dark-wrap bg-[#0B1F3A] text-white px-4 py-2.5 border-b-2 border-[#C99D44] flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <h2 class="text-[11px] font-bold uppercase tracking-[0.1em]">Kelengkapan Publikasi</h2>
+                ${renderInfoHint("Daftar 4 syarat wajib sebelum berita dapat diterbitkan. Klik salah satu item untuk langsung melompat ke kolomnya.", "Penjelasan Kelengkapan Publikasi")}
+              </div>
               <span id="nc-check-ratio" class="font-mono text-[11px] text-[#E8C97E] tabular-nums">0/4</span>
             </div>
             <ul class="divide-y divide-slate-100 text-xs">
@@ -953,9 +957,11 @@ export function renderNewsComposerPage({
       if (isPrev) {
         topPrimaryBtn.className = "inline-flex items-center justify-center px-3.5 py-1.5 min-h-[34px] rounded-md text-xs font-semibold text-white bg-[#15803D] hover:bg-[#166534] transition-colors";
         topPrimaryBtn.textContent = "Publikasikan Berita";
+        topPrimaryBtn.setAttribute("data-tip", "Terbitkan artikel sekarang agar langsung tayang di Portal Publik.");
       } else {
         topPrimaryBtn.className = "btn-primary text-xs py-1.5 px-3.5 min-h-[34px]";
         topPrimaryBtn.textContent = "Pratinjau →";
+        topPrimaryBtn.setAttribute("data-tip", "Lihat pratinjau tampilan akhir artikel di Portal Publik sebelum menerbitkannya.");
       }
     }
   };
@@ -1030,6 +1036,8 @@ export function renderNewsComposerPage({
         if (typeof onPublished === "function") {
           onPublished(saved, isEdit);
         }
+      } else if (saved && typeof onDraftSaved === "function") {
+        onDraftSaved(saved, isEdit);
       }
       onBack?.(true);
     } finally {

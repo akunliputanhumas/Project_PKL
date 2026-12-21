@@ -209,11 +209,50 @@
   }
 
   .kanban-card {
-    @apply bg-white rounded-md border border-slate-200/95 shadow-sm p-3 transition-colors duration-150 cursor-grab active:cursor-grabbing;
+    @apply bg-white rounded-md border border-slate-200/95 shadow-sm p-3 cursor-grab active:cursor-grabbing;
+    transition: border-color 160ms var(--ease-ui), box-shadow 200ms var(--ease-ui), transform 180ms var(--ease-ui);
   }
 
   .kanban-card:hover {
-    @apply border-slate-400;
+    @apply border-slate-400 shadow-panel;
+    transform: translateY(-1px);
+  }
+
+  .card-elevate {
+    transition: border-color 170ms var(--ease-ui), box-shadow 210ms var(--ease-ui), transform 180ms var(--ease-ui);
+  }
+
+  .card-elevate:hover {
+    transform: translateY(-1.5px);
+    box-shadow: 0 6px 18px -8px rgba(11, 31, 58, 0.14);
+  }
+
+  .info-hint-btn {
+    @apply inline-flex items-center justify-center w-4 h-4 rounded-full border border-slate-300 bg-slate-100 text-[10px] font-bold text-slate-500 hover:bg-[#0B1F3A] hover:text-[#DFB864] hover:border-[#0B1F3A] shrink-0;
+    transition: background-color 140ms var(--ease-fast), color 140ms var(--ease-fast), border-color 140ms var(--ease-fast), transform 120ms var(--ease-fast);
+    line-height: 1;
+  }
+
+  .info-hint-btn:hover {
+    transform: scale(1.08);
+  }
+
+  .info-hint-dark-wrap .info-hint-btn {
+    border-color: rgba(201, 157, 68, 0.55);
+    background-color: rgba(255, 255, 255, 0.12);
+    color: #e8c97e;
+  }
+
+  .info-hint-dark-wrap .info-hint-btn:hover {
+    background-color: #c99d44;
+    border-color: #c99d44;
+    color: #0b1f3a;
+  }
+
+  .btn-success-flash {
+    border-color: #15803d !important;
+    background-color: #ecfdf5 !important;
+    color: #14532d !important;
   }
 
   .kanban-card.is-dragging {
@@ -404,6 +443,72 @@ textarea.field-input {
   }
 }
 
+@keyframes successRowPulse {
+  0% {
+    background-color: #dcfce7;
+    box-shadow: inset 3px 0 0 #15803d;
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 transparent;
+  }
+}
+
+@keyframes noticeShrink {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.pulse-success {
+  animation: successRowPulse 1.1s var(--ease-ui) 1;
+}
+
+.notice-progress-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(11, 31, 58, 0.08);
+  overflow: hidden;
+}
+
+.notice-progress-bar {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  animation: noticeShrink var(--notice-ms, 3500ms) linear forwards;
+}
+
+#admin-tooltip {
+  position: fixed;
+  z-index: 90;
+  max-width: 270px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background-color: #0b1f3a;
+  color: #f8fafc;
+  border: 1px solid rgba(201, 157, 68, 0.45);
+  border-top: 2px solid #c99d44;
+  box-shadow: 0 10px 26px -6px rgba(7, 20, 38, 0.45);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px) scale(0.985);
+  transition: opacity 150ms var(--ease-ui), transform 160ms var(--ease-ui);
+}
+
+#admin-tooltip.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
 .view-enter {
   animation: viewEnter 220ms var(--ease-ui);
 }
@@ -427,8 +532,16 @@ textarea.field-input {
   .inline-bar-enter,
   .field-error,
   .field-input.is-invalid,
+  .pulse-success,
+  .notice-progress-bar,
   .stagger-list > * {
     animation: none !important;
+  }
+
+  .card-elevate:hover,
+  .kanban-card:hover,
+  .info-hint-btn:hover {
+    transform: none !important;
   }
 
   .btn-primary:active:not(:disabled),
@@ -460,7 +573,8 @@ textarea.field-input {
   header,
   nav,
   .no-print,
-  #inline-status-bar {
+  #inline-status-bar,
+  #admin-tooltip {
     display: none !important;
   }
 
