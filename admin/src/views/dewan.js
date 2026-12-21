@@ -3,7 +3,9 @@ import { downloadAttendancePdfReport } from "../pdf.js";
 import {
   buildDewanQrPayload,
   parseDewanQrPayload,
-  openPrintableDewanQrCards,
+  generateQrSvg,
+  generateQrDataUrl,
+  downloadPrintableDewanQrHtml,
   isCameraQrSupported,
   startCameraQrScanner
 } from "../qr.js";
@@ -658,17 +660,12 @@ export function createDewanViews(ctx) {
       state.dewan.showQrPanel = !state.dewan.showQrPanel;
       renderDewanAbsensiTab();
     });
-    container.querySelector("#btn-print-qr-cards")?.addEventListener("click", async (ev) => {
-      const btn = ev.currentTarget;
-      btn.disabled = true;
-      try {
-        const ok = await openPrintableDewanQrCards(store.getDewan(), store.getBranding().orgName || "DPRD Kabupaten Brebes");
-        if (!ok) {
-          setInlineNotice("Popup browser diblokir atau belum ada anggota dewan aktif untuk dicetak.", { tone: "warning", autoHideMs: 4000 });
-        }
-      } finally {
-        btn.disabled = false;
+    container.querySelector("#btn-print-qr-cards")?.addEventListener("click", () => {
+      if (store.getDewan().length === 0) {
+        setInlineNotice("Belum ada anggota dewan aktif untuk dibuatkan Kartu QR.", { tone: "warning", autoHideMs: 4000 });
+        return;
       }
+      navigate("dewan-qr");
     });
 
     if (state.dewan.showQrPanel && activeMeeting) {
@@ -2085,6 +2082,202 @@ export function createDewanViews(ctx) {
   }
 
 
+  let qrCardsRenderSeq = 0;
+
+  function renderDewanQrCardsPageView() {
+    stopQrCamera();
+    const orgName = store.getBranding().orgName || "DPRD Kabupaten Brebes";
+    const filterOpts = store.getDewanFilterOptions();
+    const allActive = store.getDewan().filter((m) => m.aktif !== false);
+    const qrFilter = state.dewan.qrFilter || { search: "", komisi: "Semua", fraksi: "Semua" };
+    state.dewan.qrFilter = qrFilter;
+
+    dom.main.innerHTML = `
+      <div class="space-y-5">
+        <div class="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <button type="button" id="qr-cards-back" class="btn-secondary text-xs py-1.5 px-3 min-h-[36px] shrink-0">
+              ${icon("arrowLeft", "w-4 h-4")}
+              <span>Kembali</span>
+            </button>
+            <div class="min-w-0">
+              <h1 class="text-xl font-semibold tracking-tight text-slate-900 truncate">Kartu QR Check-in Anggota Dewan</h1>
+              <p class="text-xs text-slate-500">Siap dicetak (A4) atau diunduh per anggota untuk pemindaian QR Check-in rapat.</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" id="qr-cards-download-html" class="btn-secondary text-xs py-2 px-3" ${allActive.length === 0 ? "disabled" : ""}>
+              ${icon("download", "w-3.5 h-3.5")}
+              <span>Unduh Lembar Cetak</span>
+            </button>
+            <button type="button" id="qr-cards-print-btn" class="btn-primary text-xs py-2 px-3.5" ${allActive.length === 0 ? "disabled" : ""}>
+              ${icon("printer", "w-3.5 h-3.5")}
+              <span>Cetak / Simpan PDF</span>
+            </button>
+          </div>
+        </div>
+
+        <section class="no-print bg-white border border-slate-300 rounded-lg shadow-panel p-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-center">
+            <div class="relative">
+              ${icon("search", "w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none")}
+              <input id="qr-cards-search" type="text" value="${esc(qrFilter.search)}" placeholder="Cari nama anggota dewan..." class="field-input pl-9" />
+            </div>
+            <select id="qr-cards-komisi" class="field-input" aria-label="Filter Komisi">
+              <option value="Semua">Semua Komisi</option>
+              ${filterOpts.komisi.map((k) => `<option value="${esc(k)}" ${qrFilter.komisi === k ? "selected" : ""}>${esc(k)}</option>`).join("")}
+            </select>
+            <select id="qr-cards-fraksi" class="field-input" aria-label="Filter Fraksi">
+              <option value="Semua">Semua Fraksi</option>
+              ${filterOpts.fraksi.map((f) => `<option value="${esc(f)}" ${qrFilter.fraksi === f ? "selected" : ""}>${esc(f)}</option>`).join("")}
+            </select>
+            <div id="qr-cards-count" class="text-xs text-slate-600 lg:text-right tabular-nums"></div>
+          </div>
+        </section>
+
+        <div id="printable-qr-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+    `;
+
+    const getFilteredMembers = () => {
+      const q = String(qrFilter.search || "").trim().toLowerCase();
+      return allActive.filter((m) => {
+        if (qrFilter.komisi !== "Semua" && m.komisi !== qrFilter.komisi) return false;
+        if (qrFilter.fraksi !== "Semua" && m.fraksi !== qrFilter.fraksi) return false;
+        if (q) {
+          const hay = `${m.nama} ${m.jabatan} ${m.komisi} ${m.fraksi} ${m.dapil}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    };
+
+    const renderCards = async () => {
+      const seq = ++qrCardsRenderSeq;
+      const grid = document.getElementById("printable-qr-grid");
+      const countEl = document.getElementById("qr-cards-count");
+      if (!grid) return;
+
+      const list = getFilteredMembers();
+      if (countEl) {
+        countEl.innerHTML = `<strong class="text-slate-900">${list.length}</strong> dari ${allActive.length} kartu aktif`;
+      }
+
+      if (list.length === 0) {
+        grid.innerHTML = `
+          <div class="md:col-span-2 bg-white border border-slate-300 rounded-lg p-10 text-center text-sm text-slate-600">
+            ${allActive.length === 0 ? "Belum ada anggota dewan aktif terdaftar." : "Tidak ada anggota dewan yang cocok dengan filter pencarian."}
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = `<div class="md:col-span-2 py-8 text-center text-xs text-slate-500">Menyiapkan kode QR untuk ${list.length} anggota...</div>`;
+
+      const rendered = await Promise.all(
+        list.map(async (m) => {
+          const code = buildDewanQrPayload(m.id);
+          const svg = await generateQrSvg(code, 128);
+          return `
+            <article class="print-avoid-break bg-white border border-slate-300 rounded-lg overflow-hidden shadow-panel flex flex-col justify-between">
+              <div>
+                <div class="qr-card-header bg-[#0B1F3A] text-white px-3.5 py-2 border-b-2 border-[#C99D44] flex items-center justify-between gap-2">
+                  <span class="text-[10px] font-bold uppercase tracking-[0.09em] truncate">${esc(orgName)}</span>
+                  <span class="text-[9.5px] font-bold uppercase tracking-[0.08em] text-[#E8C97E] shrink-0">QR Check-in Rapat</span>
+                </div>
+                <div class="p-3.5 flex items-center gap-3.5">
+                  <div class="w-28 h-28 shrink-0 rounded border border-slate-200 bg-white p-1 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full">
+                    ${svg}
+                  </div>
+                  <div class="min-w-0 flex-1 space-y-0.5">
+                    <h2 class="text-sm font-bold text-[#0B1F3A] leading-snug">${esc(m.nama)}</h2>
+                    <div class="text-xs font-semibold text-[#8C1D24]">${esc(m.jabatan || "Anggota DPRD")}</div>
+                    ${m.komisi ? `<div class="text-[11px] text-slate-600 truncate">${esc(m.komisi)}</div>` : ""}
+                    ${m.fraksi ? `<div class="text-[11px] text-slate-600 truncate">${esc(m.fraksi)}</div>` : ""}
+                    ${m.dapil ? `<div class="text-[11px] text-slate-500 truncate">${esc(m.dapil)}</div>` : ""}
+                    <div class="pt-1.5 font-mono text-[10px] text-slate-500 break-all">${esc(code)}</div>
+                  </div>
+                </div>
+              </div>
+              <div class="no-print px-3.5 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+                <button type="button" data-copy-qr-code="${esc(code)}" class="btn-ghost text-[11.5px] py-1 px-2">
+                  ${icon("copy", "w-3.5 h-3.5")}
+                  <span>Salin Kode</span>
+                </button>
+                <button type="button" data-download-qr-png="${esc(code)}" data-download-qr-name="${esc(m.nama)}" class="btn-secondary text-[11.5px] py-1 px-2.5 min-h-[30px]">
+                  ${icon("download", "w-3.5 h-3.5")}
+                  <span>Unduh QR (.png)</span>
+                </button>
+              </div>
+            </article>
+          `;
+        })
+      );
+
+      if (seq !== qrCardsRenderSeq || !grid.isConnected) return;
+      grid.innerHTML = rendered.join("");
+
+      grid.querySelectorAll("[data-copy-qr-code]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const code = btn.getAttribute("data-copy-qr-code") || "";
+          if (await copyTextToClipboard(code)) {
+            flashButtonLabel(btn, "Tersalin");
+          }
+        });
+      });
+
+      grid.querySelectorAll("[data-download-qr-png]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const code = btn.getAttribute("data-download-qr-png") || "";
+          const name = btn.getAttribute("data-download-qr-name") || "dewan";
+          btn.disabled = true;
+          try {
+            const dataUrl = await generateQrDataUrl(code, 360);
+            const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "dewan";
+            const a = document.createElement("a");
+            a.href = dataUrl;
+            a.download = `qr-${slug}.png`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            flashButtonLabel(btn, "Terunduh");
+          } finally {
+            btn.disabled = false;
+          }
+        });
+      });
+    };
+
+    dom.main.querySelector("#qr-cards-back")?.addEventListener("click", () => navigate("dewan"));
+    dom.main.querySelector("#qr-cards-print-btn")?.addEventListener("click", () => window.print());
+    dom.main.querySelector("#qr-cards-download-html")?.addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      try {
+        const list = getFilteredMembers();
+        if (await downloadPrintableDewanQrHtml(list, orgName)) {
+          flashButtonLabel(btn, "Terunduh");
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    dom.main.querySelector("#qr-cards-search")?.addEventListener("input", (e) => {
+      qrFilter.search = e.target.value;
+      renderCards();
+    });
+    dom.main.querySelector("#qr-cards-komisi")?.addEventListener("change", (e) => {
+      qrFilter.komisi = e.target.value;
+      renderCards();
+    });
+    dom.main.querySelector("#qr-cards-fraksi")?.addEventListener("change", (e) => {
+      qrFilter.fraksi = e.target.value;
+      renderCards();
+    });
+
+    renderCards();
+  }
+
   return {
     renderDewanView,
     renderDewanAvatar,
@@ -2095,6 +2288,7 @@ export function createDewanViews(ctx) {
     renderDewanMasterListOnly,
     renderDewanReferensiTab,
     openDewanDetailPage,
-    renderDewanDetailPageView
+    renderDewanDetailPageView,
+    renderDewanQrCardsPageView
   };
 }

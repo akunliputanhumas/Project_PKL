@@ -470,6 +470,21 @@ textarea.field-input {
     max-width: 100% !important;
   }
 
+  #main-column {
+    padding-left: 0 !important;
+  }
+
+  #printable-qr-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+
+  .qr-card-header {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
   #printable-report {
     border: 0 !important;
     box-shadow: none !important;

@@ -22,9 +22,17 @@ export async function generateQrSvg(text, width = 148) {
   });
 }
 
-export async function openPrintableDewanQrCards(members, orgName = "DPRD Kabupaten Brebes") {
+export async function generateQrDataUrl(text, width = 320) {
+  return QRCode.toDataURL(String(text || ""), {
+    width,
+    margin: 2,
+    color: { dark: "#0B1F3A", light: "#FFFFFF" }
+  });
+}
+
+export async function buildPrintableDewanQrHtml(members, orgName = "DPRD Kabupaten Brebes") {
   const active = (members || []).filter((m) => m && m.aktif !== false);
-  if (!active.length) return false;
+  if (!active.length) return "";
 
   const esc = (s) => String(s || "")
     .replace(/&/g, "&amp;")
@@ -57,7 +65,7 @@ export async function openPrintableDewanQrCards(members, orgName = "DPRD Kabupat
     })
   );
 
-  const html = `<!doctype html>
+  return `<!doctype html>
 <html lang="id">
 <head>
 <meta charset="UTF-8" />
@@ -69,8 +77,8 @@ export async function openPrintableDewanQrCards(members, orgName = "DPRD Kabupat
   .toolbar h1 { margin: 0; font-size: 16px; }
   .toolbar button { background: #0b1f3a; color: #fff; border: 0; padding: 8px 16px; border-radius: 4px; font-weight: 600; cursor: pointer; }
   .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
-  .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden; page-break-inside: avoid; }
-  .top { background: #0b1f3a; color: #fff; padding: 7px 12px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #c99d44; }
+  .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
+  .top { background: #0b1f3a; color: #fff; padding: 7px 12px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #c99d44; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .org { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
   .badge { font-size: 9px; font-weight: 700; color: #e8c97e; letter-spacing: 0.06em; }
   .body { display: flex; gap: 12px; padding: 12px; align-items: center; }
@@ -95,13 +103,31 @@ export async function openPrintableDewanQrCards(members, orgName = "DPRD Kabupat
   <div class="grid">${cards.join("")}</div>
 </body>
 </html>`;
+}
 
-  const w = window.open("", "_blank", "noopener,noreferrer");
-  if (!w) return false;
-  w.document.open();
-  w.document.write(html);
-  w.document.close();
+export async function downloadPrintableDewanQrHtml(members, orgName = "DPRD Kabupaten Brebes") {
+  const html = await buildPrintableDewanQrHtml(members, orgName);
+  if (!html) return false;
+  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `kartu-qr-dewan-${new Date().toISOString().slice(0, 10)}.html`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
   return true;
+}
+
+export async function openPrintableDewanQrCards(members, orgName = "DPRD Kabupaten Brebes") {
+  const html = await buildPrintableDewanQrHtml(members, orgName);
+  if (!html) return false;
+  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const w = window.open(url, "_blank");
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return Boolean(w);
 }
 
 export function isCameraQrSupported() {

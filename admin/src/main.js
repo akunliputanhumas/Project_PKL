@@ -36,6 +36,7 @@ const { STAGES } = CONSTANTS;
     "jadwal-form": { title: "Form Jadwal Liputan", label: "Form Jadwal Liputan" },
     wa: { title: "Info Penugasan WhatsApp", label: "Info Penugasan WhatsApp" },
     "dewan-detail": { title: "Detail Anggota Dewan", label: "Detail Anggota Dewan" },
+    "dewan-qr": { title: "Kartu QR Anggota Dewan", label: "Kartu QR Dewan" },
     "rapat-form": { title: "Form Agenda Rapat", label: "Form Agenda Rapat" },
     pengaturan: { title: "Pengaturan & Cadangan", label: "Pengaturan & Cadangan" },
     laporan: { title: "Analitik & Laporan", label: "Analitik & Laporan" },
@@ -256,7 +257,7 @@ const { STAGES } = CONSTANTS;
   function resolvePrimaryNav(viewName, fallback = "dashboard") {
     if (PRIMARY_VIEWS.has(viewName)) return viewName;
     if (viewName === "editor") return "arsip";
-    if (viewName === "dewan-detail" || viewName === "rapat-form") return "dewan";
+    if (viewName === "dewan-detail" || viewName === "dewan-qr" || viewName === "rapat-form") return "dewan";
     if (viewName === "detail") return PRIMARY_VIEWS.has(state.detail.returnView) ? state.detail.returnView : "jadwal";
     if (viewName === "jadwal-form") {
       if (state.jadwalForm.returnView === "detail") return resolvePrimaryNav("detail", "jadwal");
@@ -334,7 +335,7 @@ const { STAGES } = CONSTANTS;
       state.view = "rapat-form";
       return;
     }
-    if (PRIMARY_VIEWS.has(head) || head === "pengaturan") {
+    if (PRIMARY_VIEWS.has(head) || head === "pengaturan" || head === "dewan-qr") {
       state.view = head;
       return;
     }
@@ -394,7 +395,7 @@ const { STAGES } = CONSTANTS;
     state.dewan.confirmBulkHadir = false;
     state.dewan.refEditing = null;
     state.dewan.refConfirmDelete = null;
-    const isDewanContext = viewName === "dewan" || viewName === "dewan-detail" || viewName === "rapat-form";
+    const isDewanContext = viewName === "dewan" || viewName === "dewan-detail" || viewName === "dewan-qr" || viewName === "rapat-form";
     state.globalScope = isDewanContext ? "dewan" : "jadwal";
     if (dom.globalSearch) {
       dom.globalSearch.placeholder = isDewanContext
@@ -685,7 +686,8 @@ const { STAGES } = CONSTANTS;
     renderDewanView,
     renderRapatFormPageView,
     renderDewanMasterListOnly,
-    renderDewanDetailPageView
+    renderDewanDetailPageView,
+    renderDewanQrCardsPageView
   } = dewanViews;
   const {
     openScheduleFormPage,
@@ -729,6 +731,9 @@ const { STAGES } = CONSTANTS;
         break;
       case "dewan-detail":
         renderDewanDetailPageView();
+        break;
+      case "dewan-qr":
+        renderDewanQrCardsPageView();
         break;
       case "rapat-form":
         renderRapatFormPageView();
