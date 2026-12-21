@@ -1,0 +1,14 @@
+node_modules/
+dist/
+worker/.dev.vars
+worker/.wrangler/
+worker/node_modules/
+workers/**/.dev.vars
+workers/**/.wrangler/
+gowa/.env
+gowa/*.exe
+gowa/storages/
+.agent/
+.agents/
+.gemini/
+.impeccable/

@@ -1,0 +1,699 @@
+import { initializeApp, getApps, deleteApp } from "firebase/app";
+import {
+  getFirestore,
+  collection,
+  doc,
+  getDocs,
+  setDoc,
+  deleteDoc,
+  onSnapshot
+} from "firebase/firestore";
+import {
+  getAuth,
+  setPersistence,
+  browserSessionPersistence,
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged
+} from "firebase/auth";
+
+const DEFAULT_SUPABASE_BUCKET = "foto-dewan";
+const TAB_SESSION_KEY = "dprd_admin_tab_session_v1";
+
+export function slugifyId(text, maxLen = 64) {
+  const clean = String(text || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-{2,}/g, "-");
+  return (clean || "data").slice(0, maxLen).replace(/-+$/g, "") || "data";
+}
+
+export function buildDewanPhotoPath({ komisi, fraksi, nama, ext = "jpg" }) {
+  const komSlug = slugifyId(komisi || "umum", 32);
+  const frkSlug = slugifyId(fraksi || "umum", 40);
+  const nameSlug = slugifyId(nama || "anggota", 56);
+  const cleanExt = String(ext || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+  return `dewan/${komSlug}/${frkSlug}/${nameSlug}.${cleanExt}`;
+}
+
+export function compressPhotoFile(file, { maxSide = 600, quality = 0.84 } = {}) {
+  return new Promise((resolve, reject) => {
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (!file || !file.type || !allowedTypes.includes(file.type)) {
+      reject(new Error("Berkas harus berupa gambar JPG, PNG, atau WebP."));
+      return;
+    }
+    if (typeof file.size !== "number" || file.size < 100) {
+      reject(new Error("Berkas foto kosong atau rusak."));
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      reject(new Error("Ukuran foto maksimal 5 MB."));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Gagal membaca berkas foto."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Format gambar rusak atau tidak dapat diproses browser."));
+      img.onload = () => {
+        if (!img.width || !img.height || img.width < 16 || img.height < 16) {
+          reject(new Error("Resolusi gambar terlalu kecil atau rusak (minimal 16×16 piksel)."));
+          return;
+        }
+        if (img.width * img.height > 40000000) {
+          reject(new Error("Resolusi gambar terlalu besar (maksimal 40 megapiksel). Perkecil foto terlebih dahulu."));
+          return;
+        }
+        const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("Browser tidak dapat memproses kanvas gambar."));
+          return;
+        }
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        canvas.toBlob(
+          (blob) => {
+            if (!blob || blob.size === 0) {
+              reject(new Error("Gagal mengompresi gambar."));
+              return;
+            }
+            resolve({ blob, dataUrl, width: w, height: h, ext: "jpg", contentType: "image/jpeg" });
+          },
+          "image/jpeg",
+          quality
+        );
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+class SupabaseStorageClient {
+  normalizeConfig(raw) {
+    const cfg = raw && typeof raw === "object" ? raw : {};
+    const cleanUrl = String(cfg.url || "")
+      .trim()
+      .replace(/\/(rest|storage)\/v1\/?$/i, "")
+      .replace(/\/+$/g, "");
+    return {
+      url: cleanUrl,
+      anonKey: String(cfg.anonKey || "").trim(),
+      bucket: slugifyId(cfg.bucket || DEFAULT_SUPABASE_BUCKET, 48) || DEFAULT_SUPABASE_BUCKET,
+      storageProxyUrl: String(cfg.storageProxyUrl || "").trim().replace(/\/+$/g, "")
+    };
+  }
+
+  isConfigured(raw) {
+    const cfg = this.normalizeConfig(raw);
+    return Boolean(cfg.url && cfg.bucket && (cfg.storageProxyUrl || cfg.anonKey));
+  }
+
+  buildPublicUrl(rawCfg, objectPath) {
+    const cfg = this.normalizeConfig(rawCfg);
+    const cleanPath = String(objectPath || "").replace(/^\/+/g, "");
+    if (!cfg.url || !cfg.bucket || !cleanPath) return "";
+    const encoded = cleanPath.split("/").map(encodeURIComponent).join("/");
+    return `${cfg.url}/storage/v1/object/public/${encodeURIComponent(cfg.bucket)}/${encoded}`;
+  }
+
+  extractObjectPathFromPublicUrl(rawCfg, publicUrl) {
+    const cfg = this.normalizeConfig(rawCfg);
+    const raw = String(publicUrl || "").trim();
+    if (!cfg.url || !cfg.bucket || !raw) return "";
+    const prefix = `${cfg.url}/storage/v1/object/public/${encodeURIComponent(cfg.bucket)}/`;
+    if (!raw.startsWith(prefix)) return "";
+    const withoutQuery = raw.slice(prefix.length).split(/[?#]/)[0];
+    if (!withoutQuery) return "";
+    try {
+      return withoutQuery.split("/").map(decodeURIComponent).join("/");
+    } catch {
+      return withoutQuery;
+    }
+  }
+
+  async _fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      throw new Error("Koneksi internet terputus. Periksa jaringan lalu coba lagi.");
+    }
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      return await fetch(url, controller ? { ...options, signal: controller.signal } : options);
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        throw new Error("Unggahan foto melebihi batas waktu (25 detik). Periksa koneksi lalu coba lagi.");
+      }
+      throw new Error("Gagal terhubung ke server penyimpanan foto. Periksa koneksi internet.");
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  async uploadDewanPhoto(rawCfg, blob, meta, { authToken = "" } = {}) {
+    const cfg = this.normalizeConfig(rawCfg);
+    if (!this.isConfigured(cfg)) {
+      throw new Error("Konfigurasi penyimpanan foto belum lengkap.");
+    }
+    if (!blob || blob.size === 0) {
+      throw new Error("Data foto kosong atau gagal diproses.");
+    }
+    const objectPath = buildDewanPhotoPath(meta);
+
+    if (cfg.storageProxyUrl) {
+      if (!authToken) {
+        throw new Error("Sesi autentikasi admin diperlukan untuk mengunggah foto.");
+      }
+      const proxyEndpoint = `${cfg.storageProxyUrl}?path=${encodeURIComponent(objectPath)}`;
+      const res = await this._fetchWithTimeout(proxyEndpoint, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+          "Content-Type": blob.type || "image/jpeg"
+        },
+        body: blob
+      });
+      if (!res.ok) {
+        let detail = `HTTP ${res.status}`;
+        try {
+          const body = await res.json();
+          detail = body.error || body.message || detail;
+        } catch {}
+        throw new Error(`Gagal mengunggah foto (${detail}).`);
+      }
+      const data = await res.json().catch(() => ({}));
+      return {
+        fotoPath: data.fotoPath || objectPath,
+        fotoUrl: data.fotoUrl || `${this.buildPublicUrl(cfg, objectPath)}?v=${Date.now()}`
+      };
+    }
+
+    const encodedPath = objectPath.split("/").map(encodeURIComponent).join("/");
+    const endpoint = `${cfg.url}/storage/v1/object/${encodeURIComponent(cfg.bucket)}/${encodedPath}`;
+
+    const res = await this._fetchWithTimeout(endpoint, {
+      method: "POST",
+      headers: {
+        apikey: cfg.anonKey,
+        Authorization: `Bearer ${cfg.anonKey}`,
+        "Content-Type": blob.type || "image/jpeg",
+        "x-upsert": "true",
+        "cache-control": "3600"
+      },
+      body: blob
+    });
+
+    if (!res.ok) {
+      let detail = `HTTP ${res.status}`;
+      try {
+        const body = await res.json();
+        detail = body.message || body.error || detail;
+      } catch {}
+      throw new Error(`Gagal mengunggah foto (${detail}).`);
+    }
+
+    return {
+      fotoPath: objectPath,
+      fotoUrl: `${this.buildPublicUrl(cfg, objectPath)}?v=${Date.now()}`
+    };
+  }
+
+  async deletePhoto(rawCfg, objectPath, { authToken = "" } = {}) {
+    const cfg = this.normalizeConfig(rawCfg);
+    const cleanPath = String(objectPath || "").replace(/^\/+/g, "");
+    if (!this.isConfigured(cfg) || !cleanPath) return false;
+
+    if (cfg.storageProxyUrl) {
+      if (!authToken) return false;
+      try {
+        const res = await fetch(`${cfg.storageProxyUrl}?path=${encodeURIComponent(cleanPath)}`, {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${authToken}`
+          }
+        });
+        return res.ok;
+      } catch {
+        return false;
+      }
+    }
+
+    const encodedPath = cleanPath.split("/").map(encodeURIComponent).join("/");
+    const endpoint = `${cfg.url}/storage/v1/object/${encodeURIComponent(cfg.bucket)}/${encodedPath}`;
+    try {
+      const res = await fetch(endpoint, {
+        method: "DELETE",
+        headers: {
+          apikey: cfg.anonKey,
+          Authorization: `Bearer ${cfg.anonKey}`
+        }
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+}
+
+class FirebaseFirestoreClient {
+  constructor() {
+    this._app = null;
+    this._db = null;
+    this._auth = null;
+    this._activeSignature = "";
+    this._realtimeUnsubs = [];
+    this._authUnsub = null;
+  }
+
+  normalizeConfig(raw) {
+    const cfg = raw && typeof raw === "object" ? raw : {};
+    const projectId = String(cfg.projectId || "").trim();
+    return {
+      apiKey: String(cfg.apiKey || "").trim(),
+      authDomain: String(cfg.authDomain || (projectId ? `${projectId}.firebaseapp.com` : "")).trim(),
+      projectId,
+      storageBucket: String(cfg.storageBucket || "").trim(),
+      messagingSenderId: String(cfg.messagingSenderId || "").trim(),
+      appId: String(cfg.appId || "").trim(),
+      measurementId: String(cfg.measurementId || "").trim(),
+      databaseId: String(cfg.databaseId || "(default)").trim() || "(default)"
+    };
+  }
+
+  isConfigured(raw) {
+    const cfg = this.normalizeConfig(raw);
+    return Boolean(cfg.apiKey && cfg.projectId);
+  }
+
+  stopRealtime() {
+    while (this._realtimeUnsubs.length > 0) {
+      const unsub = this._realtimeUnsubs.pop();
+      try { if (typeof unsub === "function") unsub(); } catch {}
+    }
+  }
+
+  _stopAuthListener() {
+    if (typeof this._authUnsub === "function") {
+      try { this._authUnsub(); } catch {}
+    }
+    this._authUnsub = null;
+  }
+
+  async _ensureDb(rawCfg) {
+    const cfg = this.normalizeConfig(rawCfg);
+    if (!this.isConfigured(cfg)) {
+      throw new Error("Konfigurasi Firebase belum lengkap.");
+    }
+    const sig = `${cfg.projectId}::${cfg.apiKey}::${cfg.databaseId}`;
+    if (!this._db || this._activeSignature !== sig) {
+      this.stopRealtime();
+      this._stopAuthListener();
+      const appName = `dprd-admin-${slugifyId(cfg.projectId, 24)}`;
+      const existing = getApps().find((a) => a.name === appName);
+      if (existing) {
+        await deleteApp(existing).catch(() => {});
+      }
+      const appOptions = {
+        apiKey: cfg.apiKey,
+        authDomain: cfg.authDomain || `${cfg.projectId}.firebaseapp.com`,
+        projectId: cfg.projectId
+      };
+      if (cfg.storageBucket) appOptions.storageBucket = cfg.storageBucket;
+      if (cfg.messagingSenderId) appOptions.messagingSenderId = cfg.messagingSenderId;
+      if (cfg.appId) appOptions.appId = cfg.appId;
+      if (cfg.measurementId) appOptions.measurementId = cfg.measurementId;
+
+      this._app = initializeApp(appOptions, appName);
+      this._db = cfg.databaseId && cfg.databaseId !== "(default)"
+        ? getFirestore(this._app, cfg.databaseId)
+        : getFirestore(this._app);
+      this._auth = getAuth(this._app);
+      // Session-only persistence: otomatis logout begitu tab/browser ditutup
+      await setPersistence(this._auth, browserSessionPersistence).catch(() => {});
+      this._activeSignature = sig;
+    }
+    return { db: this._db, auth: this._auth };
+  }
+
+  async watchAuthState(rawCfg, onChange) {
+    const { auth } = await this._ensureDb(rawCfg);
+    this._stopAuthListener();
+    this._authUnsub = onAuthStateChanged(auth, async (user) => {
+      const hasTabSession = window.sessionStorage.getItem(TAB_SESSION_KEY) === "1";
+      if (user && (!hasTabSession || user.isAnonymous)) {
+        await signOut(auth).catch(() => {});
+        if (typeof onChange === "function") onChange(null);
+        return;
+      }
+      if (typeof onChange === "function") {
+        onChange(user ? { email: user.email || "", uid: user.uid || "" } : null);
+      }
+    });
+    return () => this._stopAuthListener();
+  }
+
+  async subscribeRealtime(rawCfg, handlers = {}) {
+    const { db } = await this._ensureDb(rawCfg);
+    this.stopRealtime();
+
+    const bindCollection = (colName, transform, onData) => {
+      const unsub = onSnapshot(
+        collection(db, colName),
+        (snap) => {
+          const hasRemoved = snap.docChanges().some((ch) => ch.type === "removed");
+          if (typeof onData === "function") {
+            onData(transform(snap), { empty: snap.empty, hasRemoved, fromCache: snap.metadata?.fromCache });
+          }
+        },
+        (err) => {
+          if (typeof handlers.onError === "function") handlers.onError(colName, err);
+        }
+      );
+      this._realtimeUnsubs.push(unsub);
+    };
+
+    bindCollection("jadwal_liputan", (snap) => snap.docs.map((d) => ({ ...d.data(), id: d.id })), handlers.onItems);
+    bindCollection("tim_peliput", (snap) => snap.docs.map((d) => ({ ...d.data(), id: d.id })), handlers.onPeliput);
+    bindCollection("anggota_dewan", (snap) => snap.docs.map((d) => ({ ...d.data(), id: d.id })), handlers.onDewan);
+    bindCollection(
+      "referensi_dewan",
+      (snap) => {
+        const refs = {};
+        snap.docs.forEach((d) => {
+          const data = d.data() || {};
+          if (Array.isArray(data.daftar)) refs[d.id] = data.daftar;
+        });
+        return refs;
+      },
+      handlers.onReferensi
+    );
+    bindCollection(
+      "kehadiran_dewan",
+      (snap) => {
+        const rapat = [];
+        const absensi = [];
+        snap.docs.forEach((d) => {
+          const data = d.data() || {};
+          const jadwalId = String(data.jadwalId || d.id).trim();
+          if (!jadwalId) return;
+          rapat.push({
+            id: jadwalId,
+            judul: String(data.judulRapat || jadwalId).trim(),
+            jenisRapat: String(data.jenisRapat || "Rapat Paripurna").trim(),
+            tanggal: String(data.tanggal || "").trim(),
+            waktu: String(data.waktu || "09:00").trim(),
+            lokasi: String(data.lokasi || "").trim(),
+            createdAt: String(data.createdAt || "").trim(),
+            updatedAt: String(data.updatedAt || "").trim()
+          });
+          const pesertaMap = data.peserta && typeof data.peserta === "object" ? data.peserta : {};
+          Object.keys(pesertaMap).forEach((dewanId) => {
+            const entry = pesertaMap[dewanId];
+            if (entry && typeof entry === "object") {
+              absensi.push({ ...entry, id: `${jadwalId}__${dewanId}`, jadwalId, dewanId });
+            }
+          });
+        });
+        return { rapat, absensi };
+      },
+      handlers.onKehadiran
+    );
+
+    if (typeof handlers.onActivityLogs === "function") {
+      const unsubLogs = onSnapshot(
+        collection(db, "activity_log"),
+        (snap) => {
+          const rows = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+          handlers.onActivityLogs(rows);
+        },
+        () => {}
+      );
+      this._realtimeUnsubs.push(unsubLogs);
+    }
+
+    if (typeof handlers.onBranding === "function") {
+      const unsubBranding = onSnapshot(
+        doc(db, "pengaturan_instansi", "utama"),
+        (snap) => {
+          if (snap.exists()) {
+            handlers.onBranding(snap.data() || {});
+          }
+        },
+        () => {}
+      );
+      this._realtimeUnsubs.push(unsubBranding);
+    }
+
+    return () => this.stopRealtime();
+  }
+
+  async signInOperator(rawCfg, email, password) {
+    const { auth } = await this._ensureDb(rawCfg);
+    try {
+      await setPersistence(auth, browserSessionPersistence);
+      window.sessionStorage.setItem(TAB_SESSION_KEY, "1");
+      const cred = await signInWithEmailAndPassword(auth, String(email || "").trim(), String(password || ""));
+      if (cred.user?.isAnonymous) {
+        window.sessionStorage.removeItem(TAB_SESSION_KEY);
+        await signOut(auth);
+        throw new Error("Akses anonim tidak diizinkan.");
+      }
+      return { ok: true, email: cred.user?.email || email };
+    } catch (err) {
+      window.sessionStorage.removeItem(TAB_SESSION_KEY);
+      const code = String(err?.code || "");
+      if (
+        code === "auth/invalid-credential" ||
+        code === "auth/wrong-password" ||
+        code === "auth/user-not-found" ||
+        code === "auth/invalid-email"
+      ) {
+        throw new Error("Email atau kata sandi salah. Periksa kembali akun yang terdaftar.");
+      }
+      if (code === "auth/user-disabled") {
+        throw new Error("Akun admin ini telah dinonaktifkan.");
+      }
+      if (code === "auth/too-many-requests") {
+        throw new Error("Terlalu banyak percobaan login gagal. Coba lagi beberapa menit lagi.");
+      }
+      if (code === "auth/configuration-not-found" || code === "auth/operation-not-allowed") {
+        throw new Error("Metode login Email/Password belum diaktifkan di Firebase Console.");
+      }
+      if (code === "auth/network-request-failed") {
+        throw new Error("Gagal terhubung ke server autentikasi. Periksa koneksi internet.");
+      }
+      throw new Error(err?.message || "Gagal masuk ke akun admin.");
+    }
+  }
+
+  async signOutOperator() {
+    window.sessionStorage.removeItem(TAB_SESSION_KEY);
+    if (!this._auth) return true;
+    await signOut(this._auth);
+    return true;
+  }
+
+  getCurrentOperatorEmail() {
+    return this._auth?.currentUser?.email || "";
+  }
+
+  async getCurrentIdToken() {
+    const user = this._auth?.currentUser;
+    if (!user || typeof user.getIdToken !== "function") return "";
+    return user.getIdToken();
+  }
+
+  async fetchAll(rawCfg) {
+    const { db } = await this._ensureDb(rawCfg);
+    const [jadwalSnap, peliputSnap, dewanSnap, refSnap, hadirSnap] = await Promise.all([
+      getDocs(collection(db, "jadwal_liputan")),
+      getDocs(collection(db, "tim_peliput")),
+      getDocs(collection(db, "anggota_dewan")),
+      getDocs(collection(db, "referensi_dewan")),
+      getDocs(collection(db, "kehadiran_dewan"))
+    ]);
+
+    const items = jadwalSnap.docs.map((d) => ({ ...d.data(), id: d.id }));
+    const peliput = peliputSnap.docs.map((d) => ({ ...d.data(), id: d.id }));
+    const dewan = dewanSnap.docs.map((d) => ({ ...d.data(), id: d.id }));
+
+    const dewanMeta = {};
+    let dresscodes = null;
+    let newsCategories = null;
+    refSnap.docs.forEach((d) => {
+      const data = d.data() || {};
+      if (Array.isArray(data.daftar)) {
+        if (d.id === "dresscode") dresscodes = data.daftar;
+        else if (d.id === "kategori") newsCategories = data.daftar;
+        else dewanMeta[d.id] = data.daftar;
+      }
+    });
+
+    const rapat = [];
+    const absensi = [];
+    hadirSnap.docs.forEach((d) => {
+      const data = d.data() || {};
+      const jadwalId = String(data.jadwalId || d.id).trim();
+      if (!jadwalId) return;
+      rapat.push({
+        id: jadwalId,
+        judul: String(data.judulRapat || jadwalId).trim(),
+        jenisRapat: String(data.jenisRapat || "Rapat Paripurna").trim(),
+        tanggal: String(data.tanggal || "").trim(),
+        waktu: String(data.waktu || "09:00").trim(),
+        lokasi: String(data.lokasi || "").trim(),
+        createdAt: String(data.createdAt || "").trim(),
+        updatedAt: String(data.updatedAt || "").trim()
+      });
+      const pesertaMap = data.peserta && typeof data.peserta === "object" ? data.peserta : {};
+      Object.keys(pesertaMap).forEach((dewanId) => {
+        const entry = pesertaMap[dewanId];
+        if (entry && typeof entry === "object") {
+          absensi.push({ ...entry, id: `${jadwalId}__${dewanId}`, jadwalId, dewanId });
+        }
+      });
+    });
+
+    return {
+      items,
+      peliput,
+      dewan,
+      dewanMeta: Object.keys(dewanMeta).length > 0 ? dewanMeta : null,
+      dresscodes,
+      newsCategories,
+      rapat,
+      absensi
+    };
+  }
+
+  async saveDocument(rawCfg, collectionName, docId, payload) {
+    const { db } = await this._ensureDb(rawCfg);
+    const cleanId = slugifyId(docId, 96);
+    const cleanPayload = { ...payload, updatedAt: new Date().toISOString() };
+    if (typeof cleanPayload.fotoUrl === "string" && cleanPayload.fotoUrl.startsWith("data:")) {
+      cleanPayload.fotoUrl = "";
+    }
+    try {
+      await setDoc(doc(db, collectionName, cleanId), cleanPayload, { merge: true });
+      return cleanId;
+    } catch (err) {
+      const code = String(err?.code || "");
+      const isPerm = code.includes("permission-denied") || /insufficient permissions/i.test(err?.message || "");
+      if (isPerm && collectionName === "jadwal_liputan") {
+        const {
+          penulis,
+          peliputStatus,
+          peliputStatusAt,
+          peliputStatusNote,
+          reminderSentAt,
+          viewCount,
+          ...compatPayload
+        } = cleanPayload;
+        if (!compatPayload.pic && penulis) {
+          compatPayload.pic = String(penulis).trim().slice(0, 150);
+        }
+        await setDoc(doc(db, collectionName, cleanId), compatPayload, { merge: true });
+        return cleanId;
+      }
+      throw err;
+    }
+  }
+
+  async saveActivityLog(rawCfg, logEntry) {
+    try {
+      const { db } = await this._ensureDb(rawCfg);
+      const cleanId = slugifyId(logEntry?.id || `log-${Date.now()}`, 96);
+      await setDoc(doc(db, "activity_log", cleanId), { ...logEntry, id: cleanId }, { merge: false });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async saveBranding(rawCfg, branding) {
+    const { db } = await this._ensureDb(rawCfg);
+    const logoUrl = typeof branding?.logoUrl === "string" && branding.logoUrl.startsWith("https://")
+      ? branding.logoUrl.slice(0, 1000)
+      : "";
+    const logoPath = typeof branding?.logoPath === "string" ? branding.logoPath.slice(0, 240) : "";
+    const publicPortalUrl = typeof branding?.publicPortalUrl === "string"
+      ? branding.publicPortalUrl.trim().replace(/\/+$/g, "").slice(0, 500)
+      : "";
+    const docPayload = {
+      orgName: String(branding?.orgName || "DPRD Kab. Brebes").trim().slice(0, 120),
+      subtitle: String(branding?.subtitle || "").trim().slice(0, 120),
+      roleLabel: String(branding?.roleLabel || "").trim().slice(0, 120),
+      publicPortalUrl,
+      logoUrl,
+      logoPath,
+      updatedAt: new Date().toISOString()
+    };
+    try {
+      await setDoc(doc(db, "pengaturan_instansi", "utama"), docPayload, { merge: false });
+      return { ok: true, synced: true };
+    } catch (err) {
+      const code = String(err?.code || "");
+      if (code.includes("permission-denied") || /insufficient permissions/i.test(err?.message || "")) {
+        return { ok: true, synced: false, fallbackLocal: true };
+      }
+      throw err;
+    }
+  }
+
+  async deleteDocument(rawCfg, collectionName, docId) {
+    const { db } = await this._ensureDb(rawCfg);
+    await deleteDoc(doc(db, collectionName, String(docId)));
+    return true;
+  }
+
+  async saveReferensi(rawCfg, tipe, daftar) {
+    const { db } = await this._ensureDb(rawCfg);
+    try {
+      await setDoc(
+        doc(db, "referensi_dewan", tipe),
+        {
+          tipe,
+          daftar: daftar.map((x) => ({ id: x.id, nama: x.nama })),
+          updatedAt: new Date().toISOString()
+        },
+        { merge: false }
+      );
+      return true;
+    } catch (err) {
+      const code = String(err?.code || "");
+      const isPerm = code.includes("permission-denied") || /insufficient permissions/i.test(err?.message || "");
+      if (isPerm && tipe === "kategori") {
+        return true;
+      }
+      throw err;
+    }
+  }
+
+  async saveKehadiranRapat(rawCfg, meetingDoc) {
+    const { db } = await this._ensureDb(rawCfg);
+    const jadwalId = String(meetingDoc.jadwalId || "").trim();
+    if (!jadwalId) return false;
+    await setDoc(
+      doc(db, "kehadiran_dewan", jadwalId),
+      { ...meetingDoc, updatedAt: new Date().toISOString() },
+      { merge: false }
+    );
+    return true;
+  }
+}
+
+export const supabaseClient = new SupabaseStorageClient();
+export const firebaseClient = new FirebaseFirestoreClient();

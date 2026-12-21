@@ -1,0 +1,19 @@
+{
+  "name": "Panel Admin — Humas DPRD Kabupaten Brebes",
+  "short_name": "Admin DPRD Brebes",
+  "description": "Aplikasi internal pengelolaan jadwal liputan, redaksi berita, agenda rapat, dan kehadiran anggota DPRD Kabupaten Brebes.",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#0B1F3A",
+  "background_color": "#F4F2EC",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

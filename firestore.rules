@@ -1,0 +1,705 @@
+rules_version = '2';
+
+// =============================================================================
+// Cloud Firestore Security Rules
+// Aplikasi : Sistem Jadwal Liputan & Kehadiran Dewan DPRD
+// Model    : Public Read (Portal Publik) + Operator-Only Writes & PII
+// =============================================================================
+//
+// Access Control Split:
+//   - Status-Gated Public Read (public `read` ONLY when `status in ['Publikasi', 'Terjadwal']`;
+//     operators `isOperator()` can read ALL documents including any legacy `'Liputan'`/`'Editing'` docs for migration;
+//     all writes strictly `isOperator()`):
+//       * jadwal_liputan/{jadwalId}  — public 2-stage schedule & published media archive (legacy/other statuses hidden)
+//   - Document-ID-Gated Public Read (public `read` ONLY for non-PII institutional lookup IDs
+//     `tipe in ['kategori', 'komisi', 'fraksi', 'dapil']`; internal `dresscode` & `jabatan` remain operator-only;
+//     all writes strictly `isOperator()`, delete denied):
+//       * referensi_dewan/{tipe}     — master institutional lookup (kategori/komisi/fraksi/dapil public-read; jabatan/dresscode operator-only)
+//   - Public Read (`allow read: if true;`, writes strictly `isOperator()`):
+//       * anggota_dewan/{dewanId}     — public council member directory (non-PII)
+//       * kehadiran_dewan/{jadwalId}  — public council meeting agendas & attendance overview
+//       * pengaturan_instansi/{docId} — public singleton ('utama') institutional branding & portal settings (non-PII; delete denied)
+//   - Operator-Only (`allow read: if isOperator();`, writes strictly `isOperator()`):
+//       * tim_peliput/{peliputId}    — contains reporter WhatsApp phone numbers (`noWa` PII)
+//       * activity_log/{logId}       — immutable append-only operator audit trail (contains `operatorEmail` PII; update & delete denied)
+//
+// =============================================================================
+// Assumed Data Model
+// =============================================================================
+//
+// This security rules file assumes the following 7 top-level collections
+// (all using human-readable slug Document IDs; no random auto-IDs, no subcollections):
+//
+// 1. Collection: jadwal_liputan
+//    Document ID: {jadwalId} — clean slug matching ^[a-z0-9][a-z0-9_-]{0,127}$
+//                              (e.g., "2026-12-01-rapat-paripurna-nota-rapbd")
+//    Fields (13 required + 14 optional/conditional, strict allowlist):
+//      - id: string (required, immutable, must equal jadwalId)
+//      - judul: string (required, non-empty trimmed, 1..300 chars)
+//      - subJudul: string (optional, 0..300 chars; editorial news deck / sub-headline)
+//      - kategori: string (required, non-empty trimmed, 1..120 chars)
+//      - tanggal: string (required, YYYY-MM-DD format, 10 chars)
+//      - waktu: string (required, 24h HH:MM or HH:MM:SS, 5..8 chars)
+//      - lokasi: string (required, 0..300 chars)
+//      - pic: string (required, 0..150 chars)
+//      - penulis: string (optional, 0..150 chars; news author byline, non-PII)
+//      - editor: string (optional, 0..150 chars; news editor byline, non-PII)
+//      - publisher: string (optional, 0..150 chars; news publisher byline, non-PII)
+//      - dresscode: string (optional, 0..200 chars; e.g. "Batik Lengan Panjang", "PSL (Jas)")
+//      - driveLink: string (required, "" or http(s):// URL, max 1000 chars)
+//      - catatan: string (required, 0..5000 chars)
+//      - ringkasan: string (optional, 0..1200 chars; short article lead / excerpt)
+//      - isiBeritaHtml: string (optional, 0..40000 chars; client-sanitized rich HTML news body)
+//      - thumbnailUrl: string (conditionally required: non-empty public https:// URL up to
+//                              1000 chars when status == 'Publikasi'; optional and may be
+//                              omitted, "", or valid https:// URL when status == 'Terjadwal';
+//                              data: base64 URLs, http://, and whitespace strictly rejected)
+//      - thumbnailCaption: string (optional, 0..300 chars; caption / photo credit for thumbnail)
+//      - peliputStatus: string (optional, enum: ''|'SIAP'|'OTW'|'SELESAI'|'KENDALA'; reporter confirmation status)
+//      - peliputStatusAt: string (optional, "" or ISO 8601 datetime, 19..35 chars; reporter status timestamp)
+//      - peliputStatusNote: string (optional, 0..300 chars; brief reporter status note — avoid PII since scheduled/published docs are publicly readable)
+//      - reminderSentAt: string (optional, "" or ISO 8601 datetime, 19..35 chars; H-1h WhatsApp reminder timestamp)
+//      - viewCount: int (optional, non-negative integer 0..10000000; article view counter incremented server-side)
+//      - status: string (required, 2-stage enum: 'Terjadwal'|'Publikasi')
+//      - publishedAt: string|null (required; ISO 8601 datetime when status == 'Publikasi',
+//                                  must be null when status == 'Terjadwal')
+//      - createdAt: string (required, immutable, ISO 8601 datetime, 19..35 chars)
+//      - updatedAt: string (required, ISO 8601 datetime, 19..35 chars)
+//
+// 2. Collection: tim_peliput
+//    Document ID: {peliputId} — clean slug matching ^[a-z0-9][a-z0-9_-]{0,127}$
+//                               (e.g., "raka-pratama")
+//    PII Notice : Contains reporter WhatsApp numbers (`noWa`); strictly admin-only.
+//    Fields (5 required, strict allowlist):
+//      - id: string (required, immutable, must equal peliputId)
+//      - nama: string (required, non-empty trimmed, 1..150 chars)
+//      - peran: string (required, non-empty trimmed, 1..150 chars)
+//      - noWa: string (required, "" or phone characters [0-9+()\s-], 6..30 chars)
+//      - updatedAt: string (required, ISO 8601 datetime, 19..35 chars)
+//
+// 3. Collection: anggota_dewan
+//    Document ID: {dewanId} — clean slug matching ^[a-z0-9][a-z0-9_-]{0,127}$
+//                             (e.g., "h-ahmad-fauzi-sh")
+//    Fields (10 required, strict allowlist):
+//      - id: string (required, immutable, must equal dewanId)
+//      - nama: string (required, non-empty trimmed, 1..160 chars)
+//      - komisi: string (required, non-empty trimmed, 1..100 chars; "-" allowed if unlinked)
+//      - fraksi: string (required, non-empty trimmed, 1..120 chars; "-" allowed if unlinked)
+//      - dapil: string (required, non-empty trimmed, 1..100 chars; "-" allowed if unlinked)
+//      - jabatan: string (required, non-empty trimmed, 1..120 chars; "-" allowed if unlinked)
+//      - fotoUrl: string (required, "" or public https:// URL up to 1000 chars;
+//                         data: base64 URLs strictly rejected)
+//      - fotoPath: string (required, "" or scoped Supabase Storage path
+//                          dewan/<komisi>/<fraksi>/<nama>.<jpg|jpeg|png|webp>, max 240 chars)
+//      - aktif: bool (required)
+//      - updatedAt: string (required, ISO 8601 datetime, 19..35 chars)
+//
+// 4. Collection: referensi_dewan
+//    Document ID: {tipe} — STRICTLY one of: 'komisi', 'fraksi', 'dapil', 'jabatan', 'dresscode', 'kategori'
+//                          ('kategori' stores official news categories; 'dresscode' stores internal reporter dresscode presets)
+//    Security   : Document-ID-gated public read — Portal Publik may read ONLY non-PII institutional
+//                 lookup documents (`tipe in ['kategori', 'komisi', 'fraksi', 'dapil']`); internal
+//                 `dresscode` and `jabatan` remain strictly operator-only (`isOperator()`).
+//                 All create/update writes remain strictly operator-only (`isOperator()`).
+//    Delete     : Explicitly denied (fixed master lookup documents).
+//    Fields (3 required, strict allowlist):
+//      - tipe: string (required, immutable, must equal {tipe} doc ID)
+//      - daftar: list of maps (required, max 100 items; boundary items validated for
+//                              strict { id: slug, nama: non-empty string 1..120 })
+//      - updatedAt: string (required, ISO 8601 datetime, 19..35 chars)
+//
+// 5. Collection: kehadiran_dewan
+//    Document ID: {jadwalId} — clean slug matching ^[a-z0-9][a-z0-9_-]{0,127}$
+//    Purpose    : Standalone council meeting agendas (Agenda Rapat) & attendance records
+//                 (decoupled from `jadwal_liputan`; newly created meetings may have empty `peserta: {}`).
+//    Security   : Public read (`allow read: if true;`) for the public attendance portal;
+//                 all writes (create/update/delete) remain strictly operator-only (`isOperator()`).
+//                 Note: Avoid storing operator emails or personal notes in `verifiedBy`/`catatan`
+//                 because publicly readable documents expose all fields to unauthenticated clients.
+//    Fields (8 required + 2 optional, strict allowlist):
+//      - jadwalId: string (required, immutable, must equal {jadwalId} doc ID)
+//      - judulRapat: string (required, non-empty trimmed, 1..300 chars)
+//      - jenisRapat: string (optional, 0..120 chars; e.g. "Rapat Paripurna", "Rapat Komisi")
+//      - tanggal: string (required, "" or YYYY-MM-DD)
+//      - waktu: string (required, "" or 24h HH:MM / HH:MM:SS)
+//      - lokasi: string (required, 0..300 chars)
+//      - ringkasan: map (required, strict keys: total, hadir, izin, sakit, belumHadir,
+//                        quorumPct; non-negative ints with mathematical consistency:
+//                        hadir + izin + sakit + belumHadir == total == peserta.size(),
+//                        quorumPct in 0..100)
+//      - peserta: map (required, 0..500 entries keyed by dewanId slug; empty `{}` valid for
+//                      newly created meetings; expected entry fields: dewanId, nama, komisi,
+//                      fraksi, dapil, jabatan, fotoUrl, status, checkedInAt, verifiedBy,
+//                      catatan — container type, 500-entry cap, and ringkasan.total ==
+//                      peserta.size() consistency are enforced in rules because Map.keys()
+//                      returns a rules.Set in v2 and CEL cannot index or iterate dynamic map keys)
+//      - createdAt: string (optional, immutable once set, ISO 8601 datetime, 19..35 chars)
+//      - updatedAt: string (required, ISO 8601 datetime, 19..35 chars)
+//
+// 6. Collection: pengaturan_instansi
+//    Document ID: {docId} — STRICTLY singleton 'utama'
+//    Purpose    : Institutional branding & portal settings synced across all Admin devices
+//                 (login screen, sidebar) and Portal Publik header.
+//    Security   : Public read (`allow read: if true;`) because it holds strictly non-PII
+//                 institutional branding; create/update strictly operator-only (`isOperator()`);
+//                 delete explicitly denied (`allow delete: if false;`).
+//    Fields (4 required + 3 optional, strict allowlist):
+//      - orgName: string (required, non-empty trimmed, 1..120 chars)
+//      - subtitle: string (required, 0..120 chars)
+//      - roleLabel: string (required, 0..120 chars)
+//      - publicPortalUrl: string (optional, "" or http(s):// URL, max 500 chars)
+//      - logoUrl: string (optional, "" or public https:// URL up to 1000 chars;
+//                         data: base64 URLs strictly rejected)
+//      - logoPath: string (optional, "" or scoped Supabase Storage path
+//                          dewan/<seg1>/<seg2>/<file>.<jpg|jpeg|png|webp>, max 240 chars,
+//                          e.g., "dewan/instansi/branding/logo.png")
+//      - updatedAt: string (required, ISO 8601 datetime, 19..35 chars)
+//
+// 7. Collection: activity_log
+//    Document ID: {logId} — clean slug matching ^[a-z0-9][a-z0-9_-]{0,127}$
+//    Purpose    : Immutable, append-only operator audit trail recording administrative mutations
+//                 and operational actions (create/update/publish/unpublish/delete/QR check-in/
+//                 GOWA broadcast/backup restore/reference sync/AI draft/reporter status).
+//    PII Notice : Contains `operatorEmail`; strictly operator-only (`allow read: if isOperator();`).
+//    Mutability : Append-only — `create` strictly `isOperator()` with schema & email identity
+//                 enforcement; `update` and `delete` explicitly denied (`if false;`).
+//    Fields (8 required, strict allowlist):
+//      - id: string (required, immutable, must equal logId)
+//      - aksi: string (required, enum: 'create'|'update'|'publish'|'unpublish'|'delete'|
+//                                      'qr_checkin'|'gowa_send'|'restore_backup'|'sync_ref'|
+//                                      'ai_draft'|'peliput_status')
+//      - modul: string (required, non-empty trimmed, 1..60 chars)
+//      - targetId: string (required, 0..128 chars)
+//      - targetLabel: string (required, 0..300 chars)
+//      - operatorEmail: string (required, non-empty trimmed, 3..160 chars; must equal
+//                               request.auth.token.email when 'email' in request.auth.token)
+//      - detail: string (required, 0..500 chars)
+//      - createdAt: string (required, immutable, ISO 8601 datetime, 19..35 chars)
+//
+// Assumptions & Security Notes:
+// - Authentication uses Firebase Auth Email/Password operator accounts provisioned
+//   manually by administrators in Firebase Console (anonymous auth is rejected).
+// - If public user self-registration is ever enabled on this Firebase project,
+//   harden `isOperator()` to verify a Firebase Auth Custom Claim (e.g.,
+//   `request.auth.token.admin == true`) set via Admin SDK.
+// - Date/time fields currently use client-generated ISO 8601 strings matching
+//   `admin/src/firebase.js` and `admin/src/store.js`. Regex validates structure and ranges,
+//   not calendar leap-year dates or server-clock skew. Consider migrating `createdAt` /
+//   `updatedAt` to Firestore `serverTimestamp()` (`timestamp` type) in a future revision.
+// - Firestore Security Rules CEL does not support loops over arbitrary-length lists or
+//   maps. `daftar` (`list`, max 100) enforces a hard size cap plus boundary-element
+//   validation via `daftar[0]` and `daftar[daftar.size() - 1]`. `peserta` (`map`, max 500)
+//   enforces map type, a hard 500-entry cap, and mathematical consistency against
+//   `ringkasan.total == peserta.size()` because `Map.keys()` returns a `rules.Set` in
+//   Rules v2 (not an indexable `rules.List`).
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Helper Functions — Authentication & Authorization
+    // =========================================================================
+
+    // Verify the request carries a valid Firebase Auth identity.
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Verify the caller is a non-anonymous authenticated admin operator.
+    // Blocks unauthenticated traffic and rejects Firebase Anonymous Auth sessions.
+    function isOperator() {
+      return isAuthenticated() &&
+             (
+               !('firebase' in request.auth.token) ||
+               !('sign_in_provider' in request.auth.token.firebase) ||
+               request.auth.token.firebase.sign_in_provider != 'anonymous'
+             );
+    }
+
+    // =========================================================================
+    // Helper Functions — Schema, Immutability & Primitives
+    // =========================================================================
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Clean lowercase slug ID (no spaces, uppercase, slashes, or random punctuation).
+    function isValidSlugId(id) {
+      return id is string &&
+             id.size() >= 1 &&
+             id.size() <= 128 &&
+             id.matches('^[a-z0-9][a-z0-9_-]{0,127}$');
+    }
+
+    // Required non-empty string (rejects whitespace-only payloads) with length bounds.
+    function isValidNonEmptyString(val, minLen, maxLen) {
+      return val is string &&
+             val.size() >= minLen &&
+             val.size() <= maxLen &&
+             val.trim().size() >= minLen;
+    }
+
+    // Bounded string (may be empty when minLen == 0) to prevent 1MB DoS payloads.
+    function isValidBoundedString(val, minLen, maxLen) {
+      return val is string &&
+             val.size() >= minLen &&
+             val.size() <= maxLen;
+    }
+
+    // YYYY-MM-DD date string (validates format & month/day digit bounds).
+    function isValidIsoDateOnly(val) {
+      return val is string &&
+             val.size() == 10 &&
+             val.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    function isValidOptionalIsoDateOnly(val) {
+      return val is string && (val == '' || isValidIsoDateOnly(val));
+    }
+
+    // 24-hour clock string: HH:MM or HH:MM:SS.
+    function isValidTime24h(val) {
+      return val is string &&
+             val.size() >= 5 &&
+             val.size() <= 8 &&
+             val.matches('^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$');
+    }
+
+    function isValidOptionalTime24h(val) {
+      return val is string && (val == '' || isValidTime24h(val));
+    }
+
+    // ISO 8601 datetime string (supports both "YYYY-MM-DDTHH:MM:SS" and "... .sssZ" / "+07:00").
+    function isValidIsoDateTime(val) {
+      return val is string &&
+             val.size() >= 19 &&
+             val.size() <= 35 &&
+             val.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})?$');
+    }
+
+    function isValidOptionalIsoDateTime(val) {
+      return val is string && (val == '' || isValidIsoDateTime(val));
+    }
+
+    // Required HTTPS-only URL (e.g., published news thumbnails / Supabase Storage photo URLs).
+    // Explicitly rejects empty strings, data: base64 blobs, http://, javascript:, and oversized strings.
+    function isValidRequiredHttpsUrl(val, maxLen) {
+      return val is string &&
+             val.size() >= 12 &&
+             val.size() <= maxLen &&
+             !val.matches('^data:.*') &&
+             val.matches('^https://[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(:[0-9]{1,5})?([/?#][^\\s]*)?$');
+    }
+
+    // Optional HTTPS-only URL (for Supabase Storage photo URLs and scheduled coverage thumbnails).
+    // Allows empty string "" or any valid non-empty HTTPS URL.
+    function isValidOptionalHttpsUrl(val, maxLen) {
+      return val is string && (val == '' || isValidRequiredHttpsUrl(val, maxLen));
+    }
+
+    // Optional http(s):// web URL (for Google Drive links on coverage schedules).
+    function isValidOptionalWebUrl(val, maxLen) {
+      return val is string &&
+             (
+               val == '' ||
+               (
+                 val.size() >= 11 &&
+                 val.size() <= maxLen &&
+                 val.matches('^https?://[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(:[0-9]{1,5})?([/?#][^\\s]*)?$')
+               )
+             );
+    }
+
+    // Scoped Supabase Storage photo path: dewan/<komisi>/<fraksi>/<nama>.<ext>
+    // Prevents path traversal ("..") and restricts extensions to safe raster images.
+    function isValidDewanFotoPath(val) {
+      return val is string &&
+             (
+               val == '' ||
+               (
+                 val.size() <= 240 &&
+                 val.matches('^dewan/[a-z0-9-]+/[a-z0-9-]+/[a-z0-9-]+\\.(jpg|jpeg|png|webp)$')
+               )
+             );
+    }
+
+    // Optional WhatsApp number (empty or digits/phone punctuation only).
+    function isValidWaNumber(val) {
+      return val is string &&
+             (
+               val == '' ||
+               (
+                 val.size() >= 6 &&
+                 val.size() <= 30 &&
+                 val.matches('^[0-9+()\\s-]+$')
+               )
+             );
+    }
+
+    function isValidReferensiTipe(tipe) {
+      return tipe in ['komisi', 'fraksi', 'dapil', 'jabatan', 'dresscode', 'kategori'];
+    }
+
+    // 2-stage workflow status enum for jadwal_liputan ('Liputan' & 'Editing' removed).
+    function isValidJadwalStatus(status) {
+      return status is string && status in ['Terjadwal', 'Publikasi'];
+    }
+
+    // Allowed reporter field confirmation status enum for jadwal_liputan.
+    function isValidPeliputStatus(status) {
+      return status is string && status in ['', 'SIAP', 'OTW', 'SELESAI', 'KENDALA'];
+    }
+
+    // Allowed audit action enum for activity_log.
+    function isValidActivityAksi(aksi) {
+      return aksi is string &&
+             aksi in [
+               'create', 'update', 'publish', 'unpublish', 'delete',
+               'qr_checkin', 'gowa_send', 'restore_backup', 'sync_ref',
+               'ai_draft', 'peliput_status'
+             ];
+    }
+
+    // =========================================================================
+    // Domain Validators (Invoked on BOTH create AND update to prevent bypasses)
+    // =========================================================================
+
+    // 1. Validator: jadwal_liputan/{jadwalId}
+    function isValidJadwalLiputan(jadwalId, data) {
+      let required = [
+        'id', 'judul', 'kategori', 'tanggal', 'waktu', 'lokasi', 'pic',
+        'driveLink', 'catatan', 'status', 'publishedAt', 'createdAt', 'updatedAt'
+      ];
+      let allowed = [
+        'id', 'judul', 'subJudul', 'kategori', 'tanggal', 'waktu', 'lokasi', 'pic',
+        'penulis', 'editor', 'publisher', 'dresscode', 'driveLink', 'catatan',
+        'ringkasan', 'isiBeritaHtml', 'thumbnailUrl', 'thumbnailCaption',
+        'peliputStatus', 'peliputStatusAt', 'peliputStatusNote',
+        'reminderSentAt', 'viewCount',
+        'status', 'publishedAt', 'createdAt', 'updatedAt'
+      ];
+
+      return isValidSlugId(jadwalId) &&
+             hasOnlyAllowedFields(data, allowed) &&
+             hasRequiredFields(data, required) &&
+             data.id == jadwalId &&
+             isValidNonEmptyString(data.judul, 1, 300) &&
+             (!('subJudul' in data) || isValidBoundedString(data.subJudul, 0, 300)) &&
+             isValidNonEmptyString(data.kategori, 1, 120) &&
+             isValidIsoDateOnly(data.tanggal) &&
+             isValidTime24h(data.waktu) &&
+             isValidBoundedString(data.lokasi, 0, 300) &&
+             isValidBoundedString(data.pic, 0, 150) &&
+             (!('penulis' in data) || isValidBoundedString(data.penulis, 0, 150)) &&
+             (!('editor' in data) || isValidBoundedString(data.editor, 0, 150)) &&
+             (!('publisher' in data) || isValidBoundedString(data.publisher, 0, 150)) &&
+             (!('dresscode' in data) || isValidBoundedString(data.dresscode, 0, 200)) &&
+             isValidOptionalWebUrl(data.driveLink, 1000) &&
+             isValidBoundedString(data.catatan, 0, 5000) &&
+             (!('ringkasan' in data) || isValidBoundedString(data.ringkasan, 0, 1200)) &&
+             (!('isiBeritaHtml' in data) || isValidBoundedString(data.isiBeritaHtml, 0, 40000)) &&
+             (!('thumbnailCaption' in data) || isValidBoundedString(data.thumbnailCaption, 0, 300)) &&
+             (!('peliputStatus' in data) || isValidPeliputStatus(data.peliputStatus)) &&
+             (!('peliputStatusAt' in data) || isValidOptionalIsoDateTime(data.peliputStatusAt)) &&
+             (!('peliputStatusNote' in data) || isValidBoundedString(data.peliputStatusNote, 0, 300)) &&
+             (!('reminderSentAt' in data) || isValidOptionalIsoDateTime(data.reminderSentAt)) &&
+             (!('viewCount' in data) || (data.viewCount is int && data.viewCount >= 0 && data.viewCount <= 10000000)) &&
+             isValidJadwalStatus(data.status) &&
+             (
+               (
+                 data.status == 'Publikasi' &&
+                 isValidIsoDateTime(data.publishedAt) &&
+                 'thumbnailUrl' in data &&
+                 isValidRequiredHttpsUrl(data.thumbnailUrl, 1000)
+               ) ||
+               (
+                 data.status == 'Terjadwal' &&
+                 data.publishedAt == null &&
+                 (!('thumbnailUrl' in data) || isValidOptionalHttpsUrl(data.thumbnailUrl, 1000))
+               )
+             ) &&
+             isValidIsoDateTime(data.createdAt) &&
+             isValidIsoDateTime(data.updatedAt);
+    }
+
+    // 2. Validator: tim_peliput/{peliputId}
+    function isValidTimPeliput(peliputId, data) {
+      let allowed = ['id', 'nama', 'peran', 'noWa', 'updatedAt'];
+
+      return isValidSlugId(peliputId) &&
+             hasOnlyAllowedFields(data, allowed) &&
+             hasRequiredFields(data, allowed) &&
+             data.id == peliputId &&
+             isValidNonEmptyString(data.nama, 1, 150) &&
+             isValidNonEmptyString(data.peran, 1, 150) &&
+             isValidWaNumber(data.noWa) &&
+             isValidIsoDateTime(data.updatedAt);
+    }
+
+    // 3. Validator: anggota_dewan/{dewanId}
+    function isValidAnggotaDewan(dewanId, data) {
+      let allowed = [
+        'id', 'nama', 'komisi', 'fraksi', 'dapil', 'jabatan',
+        'fotoUrl', 'fotoPath', 'aktif', 'updatedAt'
+      ];
+
+      return isValidSlugId(dewanId) &&
+             hasOnlyAllowedFields(data, allowed) &&
+             hasRequiredFields(data, allowed) &&
+             data.id == dewanId &&
+             isValidNonEmptyString(data.nama, 1, 160) &&
+             isValidNonEmptyString(data.komisi, 1, 100) &&
+             isValidNonEmptyString(data.fraksi, 1, 120) &&
+             isValidNonEmptyString(data.dapil, 1, 100) &&
+             isValidNonEmptyString(data.jabatan, 1, 120) &&
+             isValidOptionalHttpsUrl(data.fotoUrl, 1000) &&
+             isValidDewanFotoPath(data.fotoPath) &&
+             data.aktif is bool &&
+             isValidIsoDateTime(data.updatedAt);
+    }
+
+    // 4. Validator: referensi_dewan/{tipe}
+    function isValidReferensiItem(item) {
+      let allowed = ['id', 'nama'];
+      return item is map &&
+             hasOnlyAllowedFields(item, allowed) &&
+             hasRequiredFields(item, allowed) &&
+             isValidSlugId(item.id) &&
+             isValidNonEmptyString(item.nama, 1, 120) &&
+             item.nama != '-';
+    }
+
+    function isValidReferensiSamples(daftar) {
+      return isValidReferensiItem(daftar[0]) &&
+             isValidReferensiItem(daftar[daftar.size() - 1]);
+    }
+
+    function isValidReferensiDewan(tipe, data) {
+      let allowed = ['tipe', 'daftar', 'updatedAt'];
+
+      return isValidReferensiTipe(tipe) &&
+             hasOnlyAllowedFields(data, allowed) &&
+             hasRequiredFields(data, allowed) &&
+             data.tipe == tipe &&
+             data.daftar is list &&
+             data.daftar.size() <= 100 &&
+             (data.daftar.size() == 0 || isValidReferensiSamples(data.daftar)) &&
+             isValidIsoDateTime(data.updatedAt);
+    }
+
+    // 5. Validator: kehadiran_dewan/{jadwalId}
+    function isValidRingkasanKehadiran(ringkasan, pesertaCount) {
+      let allowed = ['total', 'hadir', 'izin', 'sakit', 'belumHadir', 'quorumPct'];
+
+      return ringkasan is map &&
+             hasOnlyAllowedFields(ringkasan, allowed) &&
+             hasRequiredFields(ringkasan, allowed) &&
+             ringkasan.total is int &&
+             ringkasan.hadir is int &&
+             ringkasan.izin is int &&
+             ringkasan.sakit is int &&
+             ringkasan.belumHadir is int &&
+             ringkasan.quorumPct is int &&
+             ringkasan.total >= 0 && ringkasan.total <= 500 &&
+             ringkasan.hadir >= 0 && ringkasan.hadir <= ringkasan.total &&
+             ringkasan.izin >= 0 && ringkasan.izin <= ringkasan.total &&
+             ringkasan.sakit >= 0 && ringkasan.sakit <= ringkasan.total &&
+             ringkasan.belumHadir >= 0 && ringkasan.belumHadir <= ringkasan.total &&
+             ringkasan.hadir + ringkasan.izin + ringkasan.sakit + ringkasan.belumHadir == ringkasan.total &&
+             ringkasan.total == pesertaCount &&
+             ringkasan.quorumPct >= 0 && ringkasan.quorumPct <= 100 &&
+             (ringkasan.total > 0 || ringkasan.quorumPct == 0);
+    }
+
+    // Validate `peserta` map container and entry cap.
+    // Note: In Firestore Security Rules v2, `Map.keys()` returns a `rules.Set` (not an
+    // indexable `rules.List`) and CEL has no map iteration, so positional indexing such
+    // as `peserta.keys()[0]` throws a runtime evaluation error whenever `peserta.size() > 0`.
+    // Type safety, a hard 500-entry cap, and `ringkasan.total == peserta.size()` consistency
+    // are strictly enforced here while all writes remain restricted to `isOperator()`.
+    function isValidPesertaMap(peserta) {
+      return peserta is map &&
+             peserta.size() <= 500;
+    }
+
+    function isValidKehadiranDewan(jadwalId, data) {
+      let required = [
+        'jadwalId', 'judulRapat', 'tanggal', 'waktu', 'lokasi',
+        'ringkasan', 'peserta', 'updatedAt'
+      ];
+      let allowed = [
+        'jadwalId', 'judulRapat', 'jenisRapat', 'tanggal', 'waktu', 'lokasi',
+        'ringkasan', 'peserta', 'createdAt', 'updatedAt'
+      ];
+
+      return isValidSlugId(jadwalId) &&
+             hasOnlyAllowedFields(data, allowed) &&
+             hasRequiredFields(data, required) &&
+             data.jadwalId == jadwalId &&
+             isValidNonEmptyString(data.judulRapat, 1, 300) &&
+             (!('jenisRapat' in data) || isValidBoundedString(data.jenisRapat, 0, 120)) &&
+             isValidOptionalIsoDateOnly(data.tanggal) &&
+             isValidOptionalTime24h(data.waktu) &&
+             isValidBoundedString(data.lokasi, 0, 300) &&
+             isValidPesertaMap(data.peserta) &&
+             isValidRingkasanKehadiran(data.ringkasan, data.peserta.size()) &&
+             (!('createdAt' in data) || isValidIsoDateTime(data.createdAt)) &&
+             isValidIsoDateTime(data.updatedAt);
+    }
+
+    // 6. Validator: pengaturan_instansi/{docId} (singleton 'utama')
+    function isValidPengaturanInstansi(docId, data) {
+      let required = ['orgName', 'subtitle', 'roleLabel', 'updatedAt'];
+      let allowed = [
+        'orgName', 'subtitle', 'roleLabel',
+        'publicPortalUrl', 'logoUrl', 'logoPath', 'updatedAt'
+      ];
+
+      return docId == 'utama' &&
+             hasOnlyAllowedFields(data, allowed) &&
+             hasRequiredFields(data, required) &&
+             isValidNonEmptyString(data.orgName, 1, 120) &&
+             isValidBoundedString(data.subtitle, 0, 120) &&
+             isValidBoundedString(data.roleLabel, 0, 120) &&
+             (!('publicPortalUrl' in data) || isValidOptionalWebUrl(data.publicPortalUrl, 500)) &&
+             (!('logoUrl' in data) || isValidOptionalHttpsUrl(data.logoUrl, 1000)) &&
+             (!('logoPath' in data) || isValidDewanFotoPath(data.logoPath)) &&
+             isValidIsoDateTime(data.updatedAt);
+    }
+
+    // 7. Validator: activity_log/{logId} (Immutable Operator Audit Trail)
+    function isValidActivityLog(logId, data) {
+      let allowed = [
+        'id', 'aksi', 'modul', 'targetId', 'targetLabel',
+        'operatorEmail', 'detail', 'createdAt'
+      ];
+
+      return isValidSlugId(logId) &&
+             hasOnlyAllowedFields(data, allowed) &&
+             hasRequiredFields(data, allowed) &&
+             data.id == logId &&
+             isValidActivityAksi(data.aksi) &&
+             isValidNonEmptyString(data.modul, 1, 60) &&
+             isValidBoundedString(data.targetId, 0, 128) &&
+             isValidBoundedString(data.targetLabel, 0, 300) &&
+             isValidNonEmptyString(data.operatorEmail, 3, 160) &&
+             (
+               !('email' in request.auth.token) ||
+               (request.auth.token.email is string && data.operatorEmail == request.auth.token.email)
+             ) &&
+             isValidBoundedString(data.detail, 0, 500) &&
+             isValidIsoDateTime(data.createdAt);
+    }
+
+    // =========================================================================
+    // Collection Rules (Public Read for Non-PII Portal; Operator-Only Writes & PII)
+    // =========================================================================
+
+    // 1. Jadwal Liputan & Content Planner (2-stage workflow: 'Terjadwal' | 'Publikasi')
+    //    - Operators (`isOperator()`): full read (including any legacy 'Liputan'/'Editing' docs for migration)
+    //      & validated writes strictly limited to status in ['Terjadwal', 'Publikasi']
+    //      (status == 'Publikasi' strictly requires a valid non-empty https:// thumbnailUrl & ISO publishedAt;
+    //      status == 'Terjadwal' keeps thumbnailUrl optional and requires publishedAt == null).
+    //    - Public (unauthenticated): read ONLY documents with status in ['Publikasi', 'Terjadwal'];
+    //      any legacy ('Liputan', 'Editing') or unknown statuses are blocked on both single-doc `get`
+    //      (incl. REST API) and `list` queries.
+    //      Public `list` queries MUST constrain `where("status", "in", ["Publikasi", "Terjadwal"])`
+    //      (or a subset such as `where("status", "==", "Publikasi")`).
+    match /jadwal_liputan/{jadwalId} {
+      allow read: if isOperator() ||
+                     resource.data.status in ['Publikasi', 'Terjadwal'];
+      allow create: if isOperator() &&
+                       isValidJadwalLiputan(jadwalId, request.resource.data);
+      allow update: if isOperator() &&
+                       isValidJadwalLiputan(jadwalId, request.resource.data) &&
+                       areImmutableFieldsUnchanged(['id', 'createdAt']);
+      allow delete: if isOperator() &&
+                       isValidSlugId(jadwalId);
+    }
+
+    // 2. Tim Peliput Humas (contains reporter phone PII — strictly operator-only)
+    match /tim_peliput/{peliputId} {
+      allow read: if isOperator();
+      allow create: if isOperator() &&
+                       isValidTimPeliput(peliputId, request.resource.data);
+      allow update: if isOperator() &&
+                       isValidTimPeliput(peliputId, request.resource.data) &&
+                       areImmutableFieldsUnchanged(['id']);
+      allow delete: if isOperator() &&
+                       isValidSlugId(peliputId);
+    }
+
+    // 3. Master Anggota Dewan (Public Read Directory; Operator-Only Write)
+    match /anggota_dewan/{dewanId} {
+      allow read: if true;
+      allow create: if isOperator() &&
+                       isValidAnggotaDewan(dewanId, request.resource.data);
+      allow update: if isOperator() &&
+                       isValidAnggotaDewan(dewanId, request.resource.data) &&
+                       areImmutableFieldsUnchanged(['id']);
+      allow delete: if isOperator() &&
+                       isValidSlugId(dewanId);
+    }
+
+    // 4. Master Referensi Dewan, Kategori Berita & Dresscode
+    //    - Public (unauthenticated): read ONLY non-PII institutional lookup docs (`tipe in ['kategori', 'komisi', 'fraksi', 'dapil']`).
+    //    - Operators (`isOperator()`): read ALL docs (including internal `dresscode` & `jabatan`) and validated create/update
+    //      strictly limited to doc IDs in ['komisi', 'fraksi', 'dapil', 'jabatan', 'dresscode', 'kategori']; delete denied.
+    match /referensi_dewan/{tipe} {
+      allow read: if isOperator() || tipe in ['kategori', 'komisi', 'fraksi', 'dapil'];
+      allow create: if isOperator() &&
+                       isValidReferensiDewan(tipe, request.resource.data);
+      allow update: if isOperator() &&
+                       isValidReferensiDewan(tipe, request.resource.data) &&
+                       areImmutableFieldsUnchanged(['tipe']);
+      allow delete: if false;
+    }
+
+    // 5. Kehadiran & Agenda Rapat Dewan (Public Read Attendance Portal; Operator-Only Write)
+    match /kehadiran_dewan/{jadwalId} {
+      allow read: if true;
+      allow create: if isOperator() &&
+                       isValidKehadiranDewan(jadwalId, request.resource.data);
+      allow update: if isOperator() &&
+                       isValidKehadiranDewan(jadwalId, request.resource.data) &&
+                       areImmutableFieldsUnchanged(['jadwalId']) &&
+                       (!('createdAt' in resource.data) || ('createdAt' in request.resource.data && request.resource.data.createdAt == resource.data.createdAt));
+      allow delete: if isOperator() &&
+                       isValidSlugId(jadwalId);
+    }
+
+    // 6. Pengaturan Instansi (Public Read Non-PII Branding; Operator-Only Write; Singleton 'utama'; Delete Denied)
+    match /pengaturan_instansi/{docId} {
+      allow read: if true;
+      allow create, update: if isOperator() &&
+                               isValidPengaturanInstansi(docId, request.resource.data);
+      allow delete: if false;
+    }
+
+    // 7. Activity Log / Operator Audit Trail (Operator-Only Read & Append-Only Create; Update & Delete Denied)
+    match /activity_log/{logId} {
+      allow read: if isOperator();
+      allow create: if isOperator() &&
+                       isValidActivityLog(logId, request.resource.data);
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // Default Deny — Block all unlisted collections and nested subcollections
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

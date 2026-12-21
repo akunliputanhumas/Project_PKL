@@ -1,0 +1,13 @@
+name = "dprd-brebes-wa-scheduler"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[triggers]
+# 00:00 UTC = 07:00 WIB (Rekap Pagi) | */15 = Cek Pengingat H-1 Jam
+crons = ["0 0 * * *", "*/15 * * * *"]
+
+[vars]
+FIREBASE_PROJECT_ID = "liputanhumasdandaftarhadir"
+# Set secrets via `wrangler secret put`:
+# GOWA_BASE_URL, GOWA_BASIC_AUTH, GOWA_DEVICE_ID, GOWA_DEFAULT_GROUP_JID,
+# FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY, SCHEDULER_SECRET
