@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import jsQR from "jsqr";
 
 export function buildDewanQrPayload(dewanId) {
   return `DPRD-DEWAN:${String(dewanId || "").trim()}`;
@@ -132,64 +133,175 @@ export async function openPrintableDewanQrCards(members, orgName = "DPRD Kabupat
 
 export function isCameraQrSupported() {
   return typeof navigator !== "undefined"
-    && Boolean(navigator.mediaDevices?.getUserMedia)
-    && typeof window !== "undefined"
-    && "BarcodeDetector" in window;
+    && Boolean(navigator.mediaDevices?.getUserMedia);
 }
 
-export async function startCameraQrScanner(videoEl, { onCode, onError } = {}) {
-  if (!isCameraQrSupported()) {
-    onError?.("Browser ini tidak mendukung pemindai kamera otomatis. Gunakan kotak input kode QR atau scanner USB.");
-    return () => {};
+export async function decodeQrFromImageFile(file) {
+  if (!file) return "";
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Gambar tidak dapat dibaca."));
+      el.src = url;
+    });
+    const maxDim = 1200;
+    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const w = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+    const h = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return "";
+    ctx.drawImage(img, 0, 0, w, h);
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const found = jsQR(imgData.data, w, h, { inversionAttempts: "attemptBoth" });
+    return found?.data ? String(found.data).trim() : "";
+  } finally {
+    URL.revokeObjectURL(url);
   }
+}
+
+export async function startCameraQrScanner(videoEl, { onCode, onError, onReady } = {}) {
+  if (typeof window !== "undefined" && window.isSecureContext === false) {
+    onError?.("Akses kamera membutuhkan alamat HTTPS atau localhost.");
+    return null;
+  }
+  if (!isCameraQrSupported()) {
+    onError?.("Browser ini tidak mendukung akses kamera. Gunakan tombol 'Pindai Gambar QR' atau scanner USB.");
+    return null;
+  }
+
   let stream = null;
   let stopped = false;
-  let rafId = null;
+  let timerId = null;
   let lastCode = "";
   let lastScanAt = 0;
 
+  const cleanup = () => {
+    stopped = true;
+    if (timerId) {
+      clearTimeout(timerId);
+      timerId = null;
+    }
+    if (stream) {
+      stream.getTracks().forEach((t) => t.stop());
+      stream = null;
+    }
+    if (videoEl) {
+      try { videoEl.pause(); } catch {}
+      videoEl.srcObject = null;
+    }
+  };
+
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "environment" },
-      audio: false
-    });
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        },
+        audio: false
+      });
+    } catch (firstErr) {
+      const name = String(firstErr?.name || "");
+      if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "NotFoundError" || name === "DevicesNotFoundError") {
+        throw firstErr;
+      }
+      stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }
+
+    if (!videoEl || !videoEl.isConnected) {
+      cleanup();
+      return null;
+    }
+
+    videoEl.setAttribute("playsinline", "true");
+    videoEl.muted = true;
     videoEl.srcObject = stream;
     await videoEl.play();
-    const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+    onReady?.();
+
+    let nativeDetector = null;
+    if (typeof window !== "undefined" && "BarcodeDetector" in window) {
+      try {
+        nativeDetector = new window.BarcodeDetector({ formats: ["qr_code"] });
+      } catch {
+        nativeDetector = null;
+      }
+    }
+
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+    const emitIfFresh = (raw) => {
+      const clean = String(raw || "").trim();
+      if (!clean) return;
+      const now = Date.now();
+      if (clean !== lastCode || now - lastScanAt > 2500) {
+        lastCode = clean;
+        lastScanAt = now;
+        onCode?.(clean);
+      }
+    };
 
     const tick = async () => {
       if (stopped || !videoEl || !videoEl.isConnected) {
-        if (stream) stream.getTracks().forEach((t) => t.stop());
-        stopped = true;
+        cleanup();
         return;
       }
       try {
-        if (videoEl.readyState >= 2) {
-          const codes = await detector.detect(videoEl);
-          if (Array.isArray(codes) && codes.length > 0) {
-            const raw = String(codes[0].rawValue || "").trim();
-            const now = Date.now();
-            if (raw && (raw !== lastCode || now - lastScanAt > 2500)) {
-              lastCode = raw;
-              lastScanAt = now;
-              onCode?.(raw);
+        if (videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+          let decoded = "";
+          if (nativeDetector) {
+            try {
+              const codes = await nativeDetector.detect(videoEl);
+              if (Array.isArray(codes) && codes.length > 0) {
+                decoded = String(codes[0].rawValue || "").trim();
+              }
+            } catch {
+              nativeDetector = null;
             }
           }
+          if (!decoded && ctx) {
+            const maxW = 640;
+            const scale = Math.min(1, maxW / videoEl.videoWidth);
+            const w = Math.max(1, Math.round(videoEl.videoWidth * scale));
+            const h = Math.max(1, Math.round(videoEl.videoHeight * scale));
+            if (canvas.width !== w || canvas.height !== h) {
+              canvas.width = w;
+              canvas.height = h;
+            }
+            ctx.drawImage(videoEl, 0, 0, w, h);
+            const imgData = ctx.getImageData(0, 0, w, h);
+            const found = jsQR(imgData.data, w, h, { inversionAttempts: "attemptBoth" });
+            if (found?.data) decoded = String(found.data).trim();
+          }
+          if (decoded) emitIfFresh(decoded);
         }
       } catch {}
-      rafId = requestAnimationFrame(tick);
+      if (!stopped) {
+        timerId = setTimeout(tick, 140);
+      }
     };
-    rafId = requestAnimationFrame(tick);
-  } catch {
-    onError?.("Izin kamera ditolak atau kamera tidak tersedia. Gunakan kotak input kode QR.");
-  }
 
-  return () => {
-    stopped = true;
-    if (rafId) cancelAnimationFrame(rafId);
-    if (stream) {
-      stream.getTracks().forEach((t) => t.stop());
+    timerId = setTimeout(tick, 180);
+    return cleanup;
+  } catch (err) {
+    cleanup();
+    const name = String(err?.name || "");
+    if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+      onError?.("Izin kamera ditolak oleh browser. Klik ikon kamera/gembok di bilah alamat untuk mengizinkan akses kamera, lalu coba lagi.");
+    } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+      onError?.("Kamera tidak terdeteksi pada perangkat ini. Anda tetap bisa memakai tombol 'Pindai Gambar QR' atau scanner USB.");
+    } else if (name === "NotReadableError" || name === "TrackStartError") {
+      onError?.("Kamera sedang dipakai oleh aplikasi lain. Tutup aplikasi kamera lain lalu coba lagi.");
+    } else {
+      onError?.("Gagal membuka kamera. Pastikan perangkat memiliki kamera aktif atau gunakan tombol 'Pindai Gambar QR'.");
     }
-    if (videoEl) videoEl.srcObject = null;
-  };
+    return null;
+  }
 }

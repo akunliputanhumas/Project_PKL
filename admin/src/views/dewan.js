@@ -6,6 +6,7 @@ import {
   generateQrSvg,
   generateQrDataUrl,
   downloadPrintableDewanQrHtml,
+  decodeQrFromImageFile,
   isCameraQrSupported,
   startCameraQrScanner
 } from "../qr.js";
@@ -512,14 +513,25 @@ export function createDewanViews(ctx) {
                   ${icon("checkCircle", "w-3.5 h-3.5")}
                   <span>Check-in Hadir</span>
                 </button>
-                <button type="button" id="qr-camera-toggle" class="btn-secondary text-xs py-2 px-3 shrink-0" ${!isCameraQrSupported() ? `title="Pemindai kamera membutuhkan browser dengan BarcodeDetector"` : ""}>
+                <button type="button" id="qr-camera-toggle" class="btn-secondary text-xs py-2 px-3 shrink-0">
                   ${icon("camera", "w-3.5 h-3.5")}
                   <span>Kamera QR</span>
                 </button>
+                <button type="button" id="qr-file-scan-btn" class="btn-secondary text-xs py-2 px-3 shrink-0" title="Pindai file gambar QR (.png / .jpg)">
+                  ${icon("upload", "w-3.5 h-3.5")}
+                  <span>Pindai Gambar QR</span>
+                </button>
+                <input id="qr-file-scan-input" type="file" accept="image/*" class="hidden" />
               </form>
               <div id="qr-checkin-status" class="hidden rounded-md border px-3 py-2 text-xs font-medium" role="status"></div>
-              <div id="qr-video-wrap" class="hidden rounded-md overflow-hidden border border-slate-300 bg-slate-950 max-w-sm">
-                <video id="qr-camera-video" playsinline muted class="w-full aspect-video object-cover"></video>
+              <div id="qr-video-wrap" class="hidden relative rounded-md overflow-hidden border-2 border-[#0B1F3A] bg-slate-950 max-w-md">
+                <video id="qr-camera-video" playsinline muted class="w-full aspect-video object-cover block"></video>
+                <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <div class="w-44 h-44 border-2 border-[#DFB864]/90 rounded-lg shadow-[0_0_0_9999px_rgba(7,20,38,0.35)]"></div>
+                </div>
+                <div class="bg-[#0B1F3A] text-[#E8C97E] text-[11px] font-medium px-3 py-1.5 text-center">
+                  Arahkan Kartu QR Dewan ke kotak di tengah kamera...
+                </div>
               </div>
             </div>
           </section>
@@ -673,6 +685,8 @@ export function createDewanViews(ctx) {
       const qrForm = container.querySelector("#qr-checkin-form");
       const qrStatusEl = container.querySelector("#qr-checkin-status");
       const qrCamBtn = container.querySelector("#qr-camera-toggle");
+      const qrFileBtn = container.querySelector("#qr-file-scan-btn");
+      const qrFileInput = container.querySelector("#qr-file-scan-input");
       const qrVideoWrap = container.querySelector("#qr-video-wrap");
       const qrVideoEl = container.querySelector("#qr-camera-video");
 
@@ -748,21 +762,59 @@ export function createDewanViews(ctx) {
           return;
         }
         if (!isCameraQrSupported()) {
-          setQrStatus("Browser ini tidak mendukung BarcodeDetector kamera. Gunakan scanner USB atau pilih kode dari kotak input di atas.", "warning");
+          setQrStatus("Browser ini tidak mendukung akses kamera. Gunakan tombol 'Pindai Gambar QR' atau scanner USB.", "warning");
           return;
         }
+        qrCamBtn.disabled = true;
         qrVideoWrap?.classList.remove("hidden");
         const span = qrCamBtn.querySelector("span");
-        if (span) span.textContent = "Hentikan Kamera";
-        stopQrCameraFn = await startCameraQrScanner(qrVideoEl, {
-          onCode: (code) => processQrCheckin(code),
-          onError: (errMsg) => {
-            stopQrCamera();
+        if (span) span.textContent = "Membuka Kamera...";
+        setQrStatus("Meminta izin kamera perangkat...", "warning");
+        try {
+          const stopFn = await startCameraQrScanner(qrVideoEl, {
+            onReady: () => {
+              if (span) span.textContent = "Hentikan Kamera";
+              setQrStatus("Kamera QR aktif. Arahkan Kartu QR Anggota Dewan ke kamera.", "success");
+            },
+            onCode: (code) => processQrCheckin(code),
+            onError: (errMsg) => {
+              stopQrCamera();
+              qrVideoWrap?.classList.add("hidden");
+              if (span) span.textContent = "Kamera QR";
+              setQrStatus(errMsg, "error");
+            }
+          });
+          if (stopFn) {
+            stopQrCameraFn = stopFn;
+          } else {
             qrVideoWrap?.classList.add("hidden");
             if (span) span.textContent = "Kamera QR";
-            setQrStatus(errMsg, "error");
           }
-        });
+        } finally {
+          qrCamBtn.disabled = false;
+        }
+      });
+
+      qrFileBtn?.addEventListener("click", () => {
+        if (qrFileInput) {
+          qrFileInput.value = "";
+          qrFileInput.click();
+        }
+      });
+
+      qrFileInput?.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const decoded = await decodeQrFromImageFile(file);
+          if (!decoded) {
+            setQrStatus("Kode QR tidak terbaca pada gambar tersebut. Pastikan gambar QR jelas dan tidak terpotong.", "error");
+            return;
+          }
+          processQrCheckin(decoded);
+        } catch {
+          setQrStatus("Gagal membaca file gambar QR.", "error");
+        }
       });
 
       setTimeout(() => qrInput?.focus(), 40);
