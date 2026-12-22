@@ -128,6 +128,10 @@ const state = {
   agenda: {
     search: "",
     status: "Semua"
+  },
+  signage: {
+    selectedMeetingId: "",
+    userPicked: false
   }
 };
 
@@ -1823,45 +1827,97 @@ function renderSignageView() {
   const allNews = getPublishedNews();
   const upcoming = getUpcomingAgendas();
   const meetings = getSortedMeetings();
-  const activeMeeting = meetings[0] || null;
+  const allActiveDewan = [...state.dewan]
+    .filter((d) => d && d.aktif !== false)
+    .sort(compareDewanByJabatan);
+
+  if (!state.signage.userPicked && meetings.length > 0 && (state.signage.selectedMeetingId === "" || state.signage.selectedMeetingId === "__all_dewan__")) {
+    state.signage.selectedMeetingId = meetings.some((m) => m.id === state.absensi.selectedMeetingId)
+      ? state.absensi.selectedMeetingId
+      : meetings[0].id;
+  } else if (!state.signage.selectedMeetingId) {
+    state.signage.selectedMeetingId = meetings.length > 0 ? meetings[0].id : "__all_dewan__";
+  } else if (
+    state.signage.selectedMeetingId !== "__all_dewan__" &&
+    state.signage.selectedMeetingId !== "__berita__" &&
+    !meetings.some((m) => m.id === state.signage.selectedMeetingId)
+  ) {
+    state.signage.selectedMeetingId = meetings.length > 0 ? meetings[0].id : "__all_dewan__";
+  }
+
+  const activeMeeting =
+    state.signage.selectedMeetingId !== "__all_dewan__" && state.signage.selectedMeetingId !== "__berita__"
+      ? meetings.find((m) => m.id === state.signage.selectedMeetingId) || null
+      : null;
   const rows = activeMeeting ? buildMeetingAttendanceRows(activeMeeting) : [];
   const todayLabel = formatDateLong(getTodayISO());
   const tickerItem = allNews[0] || upcoming[0] || null;
+  const isFullscreen = typeof document !== "undefined" && Boolean(document.fullscreenElement);
 
-  const mainZoneHtml = activeMeeting
-    ? `
-      <section class="flex-1 flex flex-col gap-4 min-h-0">
-        <div class="rounded-lg bg-[#0B1F3A] border border-[#C99D44]/40 p-5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="px-2.5 py-0.5 rounded bg-[#8C1D24] text-white text-[11px] font-bold uppercase tracking-[0.12em]">
-              ${esc(activeMeeting.jenisRapat || "Rapat DPRD")}
-            </span>
-            <span class="font-mono text-xs text-[#E8C97E] tabular-nums">
-              ${esc(formatDateLong(activeMeeting.tanggal))} · ${esc(formatTimeWib(activeMeeting.waktu))}
-            </span>
+  const selectorOptionsHtml = `
+    ${meetings.length > 0 ? `
+      <optgroup label="Agenda Rapat Dewan (${meetings.length})">
+        ${meetings.map((m) => `
+          <option value="${esc(m.id)}" ${m.id === state.signage.selectedMeetingId ? "selected" : ""}>
+            ${esc(formatDateShort(m.tanggal))} — ${esc(m.judulRapat)} (${esc(m.jenisRapat)})
+          </option>
+        `).join("")}
+      </optgroup>
+    ` : ""}
+    <optgroup label="Tampilan Lainnya">
+      <option value="__all_dewan__" ${state.signage.selectedMeetingId === "__all_dewan__" ? "selected" : ""}>
+        Daftar Seluruh Anggota DPRD (${allActiveDewan.length})
+      </option>
+      <option value="__berita__" ${state.signage.selectedMeetingId === "__berita__" ? "selected" : ""}>
+        Berita &amp; Agenda Mendatang
+      </option>
+    </optgroup>
+  `;
+
+  let mainZoneHtml = "";
+  if (activeMeeting) {
+    mainZoneHtml = `
+      <section class="flex flex-col gap-4 min-w-0">
+        <div class="rounded-lg bg-[#0B1F3A] border border-[#C99D44]/40 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded bg-[#8C1D24] text-white text-[11px] font-bold uppercase tracking-[0.12em]">
+                ${esc(activeMeeting.jenisRapat || "Rapat DPRD")}
+              </span>
+              <span class="font-mono text-xs text-[#E8C97E] tabular-nums">
+                ${esc(formatDateLong(activeMeeting.tanggal))} · ${esc(formatTimeWib(activeMeeting.waktu))}
+              </span>
+            </div>
+            <h1 class="mt-2 font-serif text-xl sm:text-2xl lg:text-3xl font-bold text-white leading-tight">
+              ${esc(activeMeeting.judulRapat)}
+            </h1>
+            <div class="mt-1.5 text-xs text-slate-300 inline-flex items-center gap-1.5">
+              ${icon("pin", "w-3.5 h-3.5 text-[#DFB864] shrink-0")}
+              <span>${esc(activeMeeting.lokasi || "Gedung DPRD Kabupaten Brebes")}</span>
+            </div>
           </div>
-          <h1 class="mt-2.5 font-serif text-2xl sm:text-3xl font-bold text-white leading-tight">
-            ${esc(activeMeeting.judulRapat)}
-          </h1>
-          <div class="mt-2 text-xs text-slate-300 inline-flex items-center gap-1.5">
-            ${icon("pin", "w-3.5 h-3.5 text-[#DFB864]")}
-            <span>${esc(activeMeeting.lokasi || "Gedung DPRD Kabupaten Brebes")}</span>
-          </div>
+          ${meetings.length > 1 ? `
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" id="signage-prev-meeting" class="px-2.5 py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition-colors" aria-label="Agenda sebelumnya">&larr; Sebelumnya</button>
+              <button type="button" id="signage-next-meeting" class="px-2.5 py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition-colors" aria-label="Agenda berikutnya">Berikutnya &rarr;</button>
+            </div>
+          ` : ""}
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-10 gap-2">
           ${rows.length
-            ? rows.slice(0, 25).map((row) => {
+            ? rows.map((row) => {
               const present = isPresentStatus(row.status);
               const badgeStyle = present
                 ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
                 : "bg-slate-800/80 text-slate-300 border-slate-600/60";
               const dotStyle = present ? "bg-emerald-400" : "bg-slate-400";
               return `
-                <div class="rounded-md bg-[#0B1F3A] border ${present ? "border-emerald-500/40" : "border-white/10"} p-3 flex flex-col justify-between gap-2">
-                  <div class="flex items-start justify-between gap-2">
+                <div class="rounded-md bg-[#0B1F3A] border ${present ? "border-emerald-500/40" : "border-white/10"} p-2.5 flex flex-col justify-between gap-2 min-w-0">
+                  <div class="flex items-start justify-between gap-1.5">
                     ${row.fotoUrl
-                      ? `<img src="${esc(row.fotoUrl)}" alt="${esc(row.nama)}" class="w-9 h-9 rounded object-cover object-top border border-white/15 shrink-0" />`
+                      ? `<img src="${esc(row.fotoUrl)}" alt="${esc(row.nama)}" loading="lazy" data-dewan-img="true" class="w-9 h-9 rounded object-cover object-top border border-white/15 shrink-0" />
+                         <div class="hidden w-9 h-9 rounded bg-[#132D52] text-[#E8C97E] border border-[#C99D44]/30 items-center justify-center text-xs font-bold shrink-0">${esc(getInitials(row.nama))}</div>`
                       : `<div class="w-9 h-9 rounded bg-[#132D52] text-[#E8C97E] border border-[#C99D44]/30 flex items-center justify-center text-xs font-bold shrink-0">${esc(getInitials(row.nama))}</div>`}
                     <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border ${badgeStyle} shrink-0">
                       <span class="w-1.5 h-1.5 rounded-full ${dotStyle}"></span>
@@ -1870,21 +1926,70 @@ function renderSignageView() {
                   </div>
                   <div class="min-w-0">
                     <div class="text-xs font-semibold text-white leading-snug line-clamp-2">${esc(row.nama)}</div>
-                    <div class="mt-0.5 text-[10.5px] text-slate-400 truncate">${esc(row.fraksi || row.komisi || row.jabatan || "Anggota DPRD")}</div>
+                    <div class="mt-0.5 text-[10.5px] font-medium text-[#E8C97E] truncate">${esc(row.jabatan || "Anggota")}</div>
+                    <div class="text-[10px] text-slate-400 truncate">${esc(row.fraksi || row.komisi || "")}</div>
                   </div>
                 </div>
               `;
             }).join("")
-            : `<div class="col-span-full rounded-lg bg-[#0B1F3A] border border-white/10 p-8 text-center text-sm text-slate-300">Menunggu pencatatan kehadiran anggota dewan dari Sekretariat DPRD.</div>`}
+            : `<div class="col-span-full rounded-lg bg-[#0B1F3A] border border-white/10 p-8 text-center text-sm text-slate-300">Menunggu pencatatan kehadiran anggota dewan pada agenda ini.</div>`}
         </div>
       </section>
-    `
-    : `
-      <section class="flex-1 flex flex-col gap-4">
+    `;
+  } else if (state.signage.selectedMeetingId === "__all_dewan__") {
+    mainZoneHtml = `
+      <section class="flex flex-col gap-4 min-w-0">
+        <div class="rounded-lg bg-[#0B1F3A] border border-[#C99D44]/40 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="px-2.5 py-0.5 rounded bg-[#8C1D24] text-white text-[11px] font-bold uppercase tracking-[0.12em]">
+              Periode 2024–2029
+            </span>
+            <h1 class="mt-2 font-serif text-xl sm:text-2xl lg:text-3xl font-bold text-white leading-tight">
+              Anggota DPRD Kabupaten Brebes
+            </h1>
+            <p class="mt-1 text-xs text-slate-300">
+              ${meetings.length > 0 ? "Pilih agenda rapat di bagian atas untuk menampilkan status kehadiran rapat." : "Belum ada agenda rapat aktif tercatat — menampilkan seluruh anggota dewan urut jabatan."}
+            </p>
+          </div>
+          <span class="font-mono text-xs text-[#E8C97E] px-3 py-1 rounded bg-[#10294C] border border-[#C99D44]/30 tabular-nums">
+            ${allActiveDewan.length} Anggota
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-10 gap-2">
+          ${allActiveDewan.length
+            ? allActiveDewan.map((m) => {
+              const photo = safeHttpUrl(m.fotoUrl || "");
+              return `
+                <div class="rounded-md bg-[#0B1F3A] border border-white/10 p-2.5 flex flex-col justify-between gap-2 min-w-0">
+                  <div class="flex items-center gap-2">
+                    ${photo
+                      ? `<img src="${esc(photo)}" alt="${esc(m.nama)}" loading="lazy" data-dewan-img="true" class="w-9 h-9 rounded object-cover object-top border border-white/15 shrink-0" />
+                         <div class="hidden w-9 h-9 rounded bg-[#132D52] text-[#E8C97E] border border-[#C99D44]/30 items-center justify-center text-xs font-bold shrink-0">${esc(getInitials(m.nama))}</div>`
+                      : `<div class="w-9 h-9 rounded bg-[#132D52] text-[#E8C97E] border border-[#C99D44]/30 flex items-center justify-center text-xs font-bold shrink-0">${esc(getInitials(m.nama))}</div>`}
+                    <div class="min-w-0 flex-1">
+                      <div class="text-[10.5px] font-semibold text-[#E8C97E] truncate">${esc(m.jabatan || "Anggota")}</div>
+                      <div class="text-[10px] text-slate-400 truncate">${esc(m.fraksi || "")}</div>
+                    </div>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold text-white leading-snug line-clamp-2">${esc(m.nama)}</div>
+                    <div class="mt-0.5 text-[10px] text-slate-400 truncate">${esc(m.komisi || "")}</div>
+                  </div>
+                </div>
+              `;
+            }).join("")
+            : `<div class="col-span-full rounded-lg bg-[#0B1F3A] border border-white/10 p-8 text-center text-sm text-slate-300">Belum ada data anggota DPRD tercatat.</div>`}
+        </div>
+      </section>
+    `;
+  } else {
+    mainZoneHtml = `
+      <section class="flex flex-col gap-4 min-w-0">
         ${allNews[0] ? `
-          <article class="rounded-lg bg-[#0B1F3A] border border-[#C99D44]/40 overflow-hidden flex flex-col sm:flex-row">
+          <article class="rounded-lg bg-[#0B1F3A] border border-[#C99D44]/40 overflow-hidden flex flex-col lg:flex-row">
             ${safeHttpsUrl(allNews[0].thumbnailUrl) ? `
-              <div class="sm:w-1/2 aspect-[16/10] sm:aspect-auto bg-[#071426]">
+              <div class="lg:w-1/2 aspect-[16/10] lg:aspect-auto bg-[#071426]">
                 <img src="${esc(safeHttpsUrl(allNews[0].thumbnailUrl))}" alt="${esc(allNews[0].judul)}" class="w-full h-full object-cover" />
               </div>
             ` : ""}
@@ -1898,26 +2003,37 @@ function renderSignageView() {
         ` : `<div class="rounded-lg bg-[#0B1F3A] border border-white/10 p-10 text-center text-slate-300">Menunggu publikasi berita atau agenda rapat DPRD Kabupaten Brebes.</div>`}
       </section>
     `;
+  }
 
   return `
-    <div class="min-h-screen bg-[#071426] text-white flex flex-col">
-      <header class="bg-[#0B1F3A] border-b-2 border-[#C99D44] px-5 sm:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
-        <div class="flex items-center gap-3.5 min-w-0">
-          <img src="./favicon.svg" alt="Lambang DPRD" class="w-11 h-11 rounded-md shrink-0" />
+    <div class="min-h-[100dvh] bg-[#071426] text-white flex flex-col">
+      <header class="bg-[#0B1F3A] border-b-2 border-[#C99D44] px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <img src="./favicon.svg" alt="Lambang DPRD" class="w-10 h-10 rounded-md shrink-0" />
           <div class="min-w-0">
-            <div class="text-[10px] font-bold uppercase tracking-[0.16em] text-[#E8C97E]">Layar Informasi Resmi · Siaran Langsung</div>
-            <div class="font-serif text-xl sm:text-2xl font-bold text-white leading-tight truncate">DPRD Kabupaten Brebes</div>
+            <div class="text-[10px] font-bold uppercase tracking-[0.16em] text-[#E8C97E]">Layar Informasi Resmi</div>
+            <div class="font-serif text-lg sm:text-xl font-bold text-white leading-tight truncate">DPRD Kabupaten Brebes</div>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3 shrink-0">
-          <div class="text-right">
-            <div id="signage-clock" class="font-mono text-xl sm:text-2xl font-bold text-[#F3D78E] tabular-nums leading-none">${esc(formatWibClockNow())}</div>
-            <div class="text-[11px] text-slate-300 mt-1">${esc(todayLabel)}</div>
+        <div class="flex flex-wrap items-center gap-2.5 sm:gap-3 flex-1 lg:flex-initial justify-end min-w-0">
+          <div class="w-full sm:w-auto sm:min-w-[260px] lg:min-w-[320px] max-w-full">
+            <label for="signage-meeting-select" class="sr-only">Pilih Agenda Rapat atau Tampilan Layar TV</label>
+            <select
+              id="signage-meeting-select"
+              class="w-full h-9 rounded-md border border-[#C99D44]/50 bg-[#10294C] px-3 text-xs font-medium text-white focus:outline-none focus:border-[#E8C97E] cursor-pointer"
+            >
+              ${selectorOptionsHtml}
+            </select>
           </div>
-          <div class="flex items-center gap-2 pl-2 border-l border-white/15">
+
+          <div class="hidden sm:block text-right shrink-0">
+            <div id="signage-clock" class="font-mono text-lg sm:text-xl font-bold text-[#F3D78E] tabular-nums leading-none">${esc(formatWibClockNow())}</div>
+            <div class="text-[10.5px] text-slate-300 mt-0.5">${esc(todayLabel)}</div>
+          </div>
+          <div class="flex items-center gap-1.5 sm:pl-2 sm:border-l sm:border-white/15 shrink-0">
             <button type="button" id="signage-fullscreen-btn" class="px-3 py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition-colors">
-              Layar Penuh
+              ${isFullscreen ? "Keluar Penuh" : "Layar Penuh"}
             </button>
             <button type="button" id="signage-exit-btn" class="px-3 py-1.5 rounded border border-white/20 hover:bg-white/10 text-xs font-semibold text-slate-200 transition-colors">
               Keluar
@@ -1926,20 +2042,18 @@ function renderSignageView() {
         </div>
       </header>
 
-      <div class="flex-1 p-5 sm:p-7 grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div class="xl:col-span-8 flex flex-col gap-5">
-          ${mainZoneHtml}
-        </div>
+      <div class="flex-1 p-4 sm:p-6 space-y-6">
+        ${mainZoneHtml}
 
-        <aside class="xl:col-span-4 space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
           <section class="rounded-lg bg-[#0B1F3A] border border-white/15 overflow-hidden">
             <div class="px-4 py-2.5 bg-[#10294C] border-b border-[#C99D44]/50 flex items-center justify-between">
               <h2 class="text-xs font-bold uppercase tracking-[0.12em] text-[#F3D78E]">Agenda Kedewanan Mendatang</h2>
               <span class="font-mono text-xs text-slate-300">${upcoming.length}</span>
             </div>
-            <div class="divide-y divide-white/10">
+            <div class="divide-y divide-white/10 max-h-[320px] overflow-y-auto overscroll-contain">
               ${upcoming.length
-                ? upcoming.slice(0, 4).map((ag) => `
+                ? upcoming.map((ag) => `
                   <div class="px-4 py-3">
                     <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-[#E8C97E]">
                       <span>${esc(formatDateShort(ag.tanggal))} · ${esc(formatTimeWib(ag.waktu))}</span>
@@ -1958,9 +2072,9 @@ function renderSignageView() {
               <h2 class="text-xs font-bold uppercase tracking-[0.12em] text-[#F3D78E]">Publikasi Berita Terbaru</h2>
               <span class="font-mono text-xs text-slate-300">${allNews.length}</span>
             </div>
-            <div class="divide-y divide-white/10">
+            <div class="divide-y divide-white/10 max-h-[320px] overflow-y-auto overscroll-contain">
               ${allNews.length
-                ? allNews.slice(0, 4).map((n) => `
+                ? allNews.slice(0, 12).map((n) => `
                   <div class="px-4 py-3">
                     <div class="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#E8C97E]">${esc(n.kategori)} · ${esc(formatDateShort(n.publishedAt || n.tanggal))}</div>
                     <div class="mt-1 font-serif text-sm font-bold text-white leading-snug line-clamp-2">${esc(n.judul)}</div>
@@ -1969,10 +2083,10 @@ function renderSignageView() {
                 : `<div class="p-4 text-xs text-slate-400">Belum ada berita terbaru.</div>`}
             </div>
           </section>
-        </aside>
+        </div>
       </div>
 
-      <footer class="bg-[#0B1F3A] border-t border-[#C99D44]/40 px-5 sm:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <footer class="bg-[#0B1F3A] border-t border-[#C99D44]/40 px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div class="flex items-center gap-2.5 min-w-0 flex-1">
           <span class="px-2 py-0.5 rounded bg-[#8C1D24] text-white text-[10px] font-extrabold uppercase tracking-[0.12em] shrink-0">Terkini</span>
           <span class="text-slate-200 font-medium truncate">${esc(tickerItem ? tickerItem.judul : "Sekretariat DPRD Kabupaten Brebes — Data tersinkron otomatis secara langsung")}</span>
@@ -2392,6 +2506,22 @@ function bindViewEvents() {
         clockEl.textContent = formatWibClockNow();
       }, 1000);
     }
+    app.querySelector("#signage-meeting-select")?.addEventListener("change", (e) => {
+      state.signage.selectedMeetingId = e.target.value;
+      state.signage.userPicked = true;
+      render({ isFilterUpdate: true, preserveScroll: false });
+    });
+    const cycleSignageMeeting = (delta) => {
+      const meetings = getSortedMeetings();
+      if (meetings.length < 2) return;
+      const idx = meetings.findIndex((m) => m.id === state.signage.selectedMeetingId);
+      const nextIdx = idx === -1 ? 0 : (idx + delta + meetings.length) % meetings.length;
+      state.signage.selectedMeetingId = meetings[nextIdx].id;
+      state.signage.userPicked = true;
+      render({ isFilterUpdate: true, preserveScroll: false });
+    };
+    app.querySelector("#signage-prev-meeting")?.addEventListener("click", () => cycleSignageMeeting(-1));
+    app.querySelector("#signage-next-meeting")?.addEventListener("click", () => cycleSignageMeeting(1));
     app.querySelector("#signage-fullscreen-btn")?.addEventListener("click", () => {
       if (document.fullscreenElement) {
         document.exitFullscreen?.().catch(() => {});
@@ -3038,6 +3168,12 @@ function init() {
   window.addEventListener("offline", syncOnlineState);
 
   window.addEventListener("scroll", updateReadProgress, { passive: true });
+  document.addEventListener("fullscreenchange", () => {
+    const fsBtn = document.getElementById("signage-fullscreen-btn");
+    if (fsBtn) {
+      fsBtn.textContent = document.fullscreenElement ? "Keluar Penuh" : "Layar Penuh";
+    }
+  });
   window.addEventListener("resize", () => {
     if (publicSuggestState.inputId) {
       positionPublicSuggestionPortal(document.getElementById(publicSuggestState.inputId));
