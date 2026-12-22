@@ -17,17 +17,17 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 </head>
-<body class="bg-canvas text-slate-900 min-h-screen flex flex-col">
+<body class="bg-canvas text-slate-900 min-h-[100dvh] flex flex-col">
   <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-slate-200">
     <div class="h-[3px] w-full bg-[#0B1F3A]" aria-hidden="true"></div>
-    <div class="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="h-16 flex items-center justify-between gap-4">
-        <a href="#berita" class="flex items-center gap-2.5 min-w-0 group shrink-0">
-          <img id="public-brand-logo" src="./favicon.svg" alt="Lambang DPRD" class="w-9 h-9 rounded-md object-contain shrink-0" />
-          <span id="public-brand-name" class="font-serif text-[19px] sm:text-[21px] font-bold tracking-[-0.015em] text-[#0B1F3A] group-hover:text-[#8C1D24] transition-colors truncate">Warta Parlemen</span>
+    <div class="max-w-[1200px] mx-auto px-3 sm:px-6 lg:px-8">
+      <div class="h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+        <a href="#berita" class="flex items-center gap-1.5 sm:gap-2.5 min-w-0 group">
+          <img id="public-brand-logo" src="./favicon.svg" alt="Lambang DPRD" class="w-7 h-7 sm:w-9 sm:h-9 rounded-md object-contain shrink-0" />
+          <span id="public-brand-name" class="font-serif text-[14.5px] min-[400px]:text-[16.5px] sm:text-[21px] font-bold tracking-[-0.015em] text-[#0B1F3A] group-hover:text-[#8C1D24] transition-colors truncate">Warta Parlemen</span>
         </a>
 
-        <nav class="flex items-stretch h-full overflow-x-auto no-scrollbar gap-1 sm:gap-2" aria-label="Navigasi Portal Publik">
+        <nav class="flex items-stretch h-full gap-0.5 sm:gap-2 shrink-0" aria-label="Navigasi Portal Publik">
           <button type="button" data-nav="berita" class="nav-tab is-active">
             Berita
           </button>
@@ -73,6 +73,9 @@
       </div>
     </div>
   </footer>
+
+  <div id="public-search-backdrop" class="hidden fixed inset-0 z-[42] bg-slate-950/20 backdrop-blur-[1px] transition-opacity touch-none" aria-hidden="true"></div>
+  <div id="public-search-portal" class="hidden fixed z-[48] bg-white border border-slate-300 rounded-lg shadow-xl overflow-hidden overscroll-contain" role="listbox" aria-label="Saran pencarian"></div>
 
   <script type="module" src="/src/main.js"></script>
 </body>

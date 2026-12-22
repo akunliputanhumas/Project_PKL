@@ -87,12 +87,16 @@ export function createSearchController(ctx) {
   }
 
   function closeSearchSuggestions() {
-    if (!dom.searchSuggestionPortal) return;
-    dom.searchSuggestionPortal.classList.add("hidden");
-    dom.searchSuggestionPortal.innerHTML = "";
     if (activeSuggestionCtx?.inputEl) {
       activeSuggestionCtx.inputEl.setAttribute("aria-expanded", "false");
+      activeSuggestionCtx.inputEl.parentElement?.classList.remove("z-[38]");
     }
+    if (dom.searchSuggestionPortal) {
+      dom.searchSuggestionPortal.classList.add("hidden");
+      dom.searchSuggestionPortal.innerHTML = "";
+    }
+    dom.searchSuggestBackdrop?.classList.add("hidden");
+    unlockBodyScroll("search-suggest");
     activeSuggestionCtx = null;
   }
 
@@ -127,13 +131,14 @@ export function createSearchController(ctx) {
     if (!ctx || !portal) return;
 
     const query = String(ctx.inputEl.value || "").trim();
-    if (!query) {
-      closeSearchSuggestions();
-      return;
-    }
     const items = ctx.getSuggestions(query) || [];
     ctx.items = items;
     if (ctx.activeIndex >= items.length) ctx.activeIndex = items.length - 1;
+
+    if (items.length === 0 && !query) {
+      closeSearchSuggestions();
+      return;
+    }
 
     portal.innerHTML = `
       <div class="px-3.5 py-2 bg-slate-100 border-b border-slate-300 flex items-center justify-between gap-2 text-xs text-slate-600">
@@ -145,7 +150,7 @@ export function createSearchController(ctx) {
           Tidak ada saran di ${esc(ctx.scopeLabel.toLowerCase())} untuk "<span class="font-semibold text-parliament-900">${esc(query)}</span>".
         </div>
       ` : `
-        <div class="divide-y divide-slate-100 max-h-64 overflow-y-auto overscroll-contain">
+        <div class="divide-y divide-slate-100 max-h-[min(17rem,50dvh)] overflow-y-auto overscroll-contain">
           ${items.map((item, idx) => {
             const isActive = idx === ctx.activeIndex;
             return `
@@ -169,7 +174,10 @@ export function createSearchController(ctx) {
     `;
 
     portal.classList.remove("hidden");
+    dom.searchSuggestBackdrop?.classList.remove("hidden");
+    ctx.inputEl.parentElement?.classList.add("relative", "z-[38]");
     ctx.inputEl.setAttribute("aria-expanded", "true");
+    lockBodyScroll("search-suggest");
     positionSearchSuggestionPortal(ctx.inputEl);
 
     portal.querySelectorAll("[data-suggestion-idx]").forEach((btn) => {
@@ -193,10 +201,6 @@ export function createSearchController(ctx) {
     enhanceSearchInput(inputEl);
 
     const openForInput = () => {
-      if (!String(inputEl.value || "").trim()) {
-        closeSearchSuggestions();
-        return;
-      }
       activeSuggestionCtx = {
         inputEl,
         scopeLabel,
@@ -209,11 +213,12 @@ export function createSearchController(ctx) {
     };
 
     inputEl.addEventListener("focus", openForInput);
-    inputEl.addEventListener("input", () => {
-      if (!String(inputEl.value || "").trim()) {
-        closeSearchSuggestions();
-        return;
+    inputEl.addEventListener("click", () => {
+      if (dom.searchSuggestionPortal?.classList.contains("hidden")) {
+        openForInput();
       }
+    });
+    inputEl.addEventListener("input", () => {
       if (!activeSuggestionCtx || activeSuggestionCtx.inputEl !== inputEl) {
         openForInput();
       } else {
@@ -510,7 +515,7 @@ export function createSearchController(ctx) {
         `;
       } else {
         bodyHtml = `
-          <div class="divide-y divide-slate-100 max-h-80 overflow-y-auto overscroll-contain">
+          <div class="divide-y divide-slate-100 max-h-[min(20rem,55dvh)] overflow-y-auto overscroll-contain">
             ${matches.map((d, idx) => `
               <button type="button" data-global-idx="${idx}" data-open-dewan-id="${esc(d.id)}" class="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 transition-colors flex items-start justify-between gap-3">
                 <div class="min-w-0">
@@ -542,7 +547,7 @@ export function createSearchController(ctx) {
         `;
       } else {
         bodyHtml = `
-          <div class="divide-y divide-slate-100 max-h-80 overflow-y-auto overscroll-contain">
+          <div class="divide-y divide-slate-100 max-h-[min(20rem,55dvh)] overflow-y-auto overscroll-contain">
             ${matches.map((item, idx) => `
               <button type="button" data-global-idx="${idx}" data-open-detail="${esc(item.id)}" class="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 transition-colors flex items-start justify-between gap-3">
                 <div class="min-w-0">

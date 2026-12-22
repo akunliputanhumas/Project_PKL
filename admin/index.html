@@ -23,14 +23,14 @@
   <div id="app-shell" class="hidden min-h-screen flex bg-canvas">
     <div
       id="sidebar-overlay"
-      class="fixed inset-0 z-[35] bg-slate-950/40 backdrop-blur-[1px] hidden lg:hidden transition-opacity"
+      class="fixed inset-0 z-[35] bg-slate-950/40 backdrop-blur-[1px] hidden lg:hidden transition-opacity touch-none"
       aria-hidden="true"
     ></div>
 
     <aside
       id="sidebar"
       aria-label="Navigasi Utama"
-      class="fixed inset-y-0 left-0 z-40 w-60 bg-[#0B1F3A] text-slate-100 flex flex-col border-r border-[#071426] transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out"
+      class="fixed inset-y-0 left-0 z-40 w-60 h-[100dvh] bg-[#0B1F3A] text-slate-100 flex flex-col border-r border-[#071426] transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out"
     >
       <div class="h-16 px-4 flex items-center justify-between border-b border-white/10 shrink-0">
         <a href="#dashboard" data-nav="dashboard" class="flex items-center gap-2.5 min-w-0">
@@ -139,7 +139,7 @@
 
     <div
       id="global-search-backdrop"
-      class="hidden fixed inset-0 z-[25] bg-slate-950/20 backdrop-blur-[1px] transition-opacity"
+      class="hidden fixed inset-0 z-[25] bg-slate-950/20 backdrop-blur-[1px] transition-opacity touch-none"
       aria-hidden="true"
     ></div>
 
@@ -230,7 +230,7 @@
 
   <input id="logo-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden" aria-hidden="true" />
 
-  <div id="auth-login-screen" class="fixed inset-0 z-50 bg-canvas flex items-center justify-center p-4">
+  <div id="auth-login-screen" class="fixed inset-0 z-50 min-h-[100dvh] bg-canvas flex items-center justify-center p-4 overflow-y-auto overscroll-contain">
     <div class="w-full max-w-sm bg-white rounded-lg border border-slate-300 shadow-modal overflow-hidden">
       <div class="px-6 pt-6 pb-4 border-b border-slate-200 flex items-center gap-3">
         <div id="lock-logo-wrap" class="w-10 h-10 rounded-md bg-parliament-900 text-white flex items-center justify-center shrink-0 overflow-hidden shadow-control">
@@ -295,6 +295,7 @@
     </div>
   </div>
 
+  <div id="search-suggest-backdrop" class="hidden fixed inset-0 z-[34] bg-slate-950/15 backdrop-blur-[1px] transition-opacity touch-none" aria-hidden="true"></div>
   <div id="search-suggestion-portal" class="hidden fixed z-40 bg-white border border-slate-300 rounded-lg shadow-elevated overflow-hidden overscroll-contain" role="listbox" aria-label="Saran pencarian"></div>
 
   <script type="module" src="/src/main.js"></script>

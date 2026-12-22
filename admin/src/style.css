@@ -26,16 +26,21 @@
   body {
     margin: 0;
     min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: clip;
     background-color: var(--surface-canvas);
     color: var(--ink-primary);
     caret-color: transparent;
     cursor: default;
+    -webkit-tap-highlight-color: transparent;
   }
 
   html.scroll-locked,
   body.scroll-locked,
   html.editor-focus-locked,
-  body.editor-focus-locked {
+  body.editor-focus-locked,
+  html.editor-menu-locked,
+  body.editor-menu-locked {
     overflow: hidden;
     overscroll-behavior: none;
   }
@@ -45,6 +50,13 @@
   select,
   [contenteditable="true"] {
     scroll-margin-top: 88px;
+  }
+
+  button,
+  a,
+  select,
+  input {
+    touch-action: manipulation;
   }
 
   input[type="search"]::-webkit-search-cancel-button {
@@ -70,8 +82,17 @@
   }
 
   ::selection {
-    background-color: #dbe7f7;
-    color: #0f172a;
+    background-color: rgba(27, 59, 111, 0.18);
+  }
+
+  .editor-page::selection,
+  .editor-page *::selection {
+    background-color: rgba(27, 59, 111, 0.15);
+  }
+
+  .editor-page.is-color-live::selection,
+  .editor-page.is-color-live *::selection {
+    background-color: rgba(27, 59, 111, 0.05);
   }
 
   :focus-visible {
@@ -307,6 +328,7 @@
 .editor-shell.is-focus-mode {
   position: fixed;
   inset: 0;
+  height: 100dvh;
   z-index: 60;
   border-radius: 0;
   border: 0;

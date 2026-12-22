@@ -568,10 +568,10 @@ export function createDewanViews(ctx) {
                 />
               </div>
               <select id="dewan-group-by" class="field-input" aria-label="Kelompokkan daftar">
+                <option value="semua" ${state.dewan.groupBy === "semua" ? "selected" : ""}>Urut Berdasarkan Jabatan</option>
                 <option value="fraksi" ${state.dewan.groupBy === "fraksi" ? "selected" : ""}>Pisahkan per Fraksi</option>
                 <option value="komisi" ${state.dewan.groupBy === "komisi" ? "selected" : ""}>Pisahkan per Komisi</option>
                 <option value="dapil" ${state.dewan.groupBy === "dapil" ? "selected" : ""}>Pisahkan per Dapil</option>
-                <option value="semua" ${state.dewan.groupBy === "semua" ? "selected" : ""}>Tampilkan Gabungan</option>
               </select>
               <select id="dewan-filter-komisi" class="field-input" aria-label="Filter Komisi">
                 <option value="Semua">Filter: Semua Komisi</option>
@@ -782,7 +782,7 @@ export function createDewanViews(ctx) {
     const hasSearch = Boolean(state.dewan.search.trim());
     const groups = new Map();
     if (groupKey === "semua" || hasSearch) {
-      groups.set(hasSearch ? `Hasil Pencarian (${filtered.length})` : "Seluruh Anggota Terdaftar", filtered);
+      groups.set(hasSearch ? `Hasil Pencarian (${filtered.length})` : `Daftar Hadir Urut Jabatan (${filtered.length})`, filtered);
       return Array.from(groups.entries());
     }
     filtered.forEach((row) => {
@@ -790,7 +790,35 @@ export function createDewanViews(ctx) {
       if (!groups.has(label)) groups.set(label, []);
       groups.get(label).push(row);
     });
-    return Array.from(groups.entries()).sort((a, b) => a[0].localeCompare(b[0], "id"));
+    const komisiOrder = (label) => {
+      const s = String(label || "").toLowerCase();
+      if (s.includes("pimpinan")) return 0;
+      if (s.includes("komisi iv")) return 4;
+      if (s.includes("komisi iii")) return 3;
+      if (s.includes("komisi ii")) return 2;
+      if (s.includes("komisi i")) return 1;
+      return 9;
+    };
+    const dapilOrder = (label) => {
+      const s = String(label || "").toLowerCase();
+      if (s.includes("dapil vi") || s.includes("dapil 6")) return 6;
+      if (s.includes("dapil v") || s.includes("dapil 5")) return 5;
+      if (s.includes("dapil iv") || s.includes("dapil 4")) return 4;
+      if (s.includes("dapil iii") || s.includes("dapil 3")) return 3;
+      if (s.includes("dapil ii") || s.includes("dapil 2")) return 2;
+      if (s.includes("dapil i") || s.includes("dapil 1")) return 1;
+      return 9;
+    };
+    return Array.from(groups.entries()).sort((a, b) => {
+      if (groupKey === "komisi") {
+        const diff = komisiOrder(a[0]) - komisiOrder(b[0]);
+        if (diff !== 0) return diff;
+      } else if (groupKey === "dapil") {
+        const diff = dapilOrder(a[0]) - dapilOrder(b[0]);
+        if (diff !== 0) return diff;
+      }
+      return a[0].localeCompare(b[0], "id");
+    });
   }
 
   function buildRowSignature(row) {

@@ -235,3 +235,49 @@ export function filterAndRankByQuery(list, query, extractor) {
   ranked.sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
   return ranked.map((r) => r.item);
 }
+
+export function highlightSmartMatch(text, query, escapeFn) {
+  const raw = String(text ?? "");
+  const normQ = normalizeSearchText(query);
+  if (!normQ) return escapeFn(raw);
+
+  const tokens = Array.from(new Set(normQ.split(" ").filter(Boolean))).sort((a, b) => b.length - a.length);
+  const ranges = [];
+  const lower = raw.toLowerCase();
+
+  for (const tok of tokens) {
+    let start = 0;
+    while (start < lower.length) {
+      const idx = lower.indexOf(tok, start);
+      if (idx === -1) break;
+      if (tok.length === 1 && idx > 0 && /[a-z0-9]/i.test(lower[idx - 1])) {
+        start = idx + 1;
+        continue;
+      }
+      ranges.push([idx, idx + tok.length]);
+      start = idx + tok.length;
+    }
+  }
+
+  if (ranges.length === 0) return escapeFn(raw);
+  ranges.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+
+  const merged = [];
+  for (const [s, e] of ranges) {
+    if (!merged.length || s > merged[merged.length - 1][1]) {
+      merged.push([s, e]);
+    } else if (e > merged[merged.length - 1][1]) {
+      merged[merged.length - 1][1] = e;
+    }
+  }
+
+  let out = "";
+  let cursor = 0;
+  for (const [s, e] of merged) {
+    if (s > cursor) out += escapeFn(raw.slice(cursor, s));
+    out += `<mark class="bg-amber-100 text-[#0B1F3A] rounded px-0.5 font-semibold">${escapeFn(raw.slice(s, e))}</mark>`;
+    cursor = e;
+  }
+  if (cursor < raw.length) out += escapeFn(raw.slice(cursor));
+  return out;
+}

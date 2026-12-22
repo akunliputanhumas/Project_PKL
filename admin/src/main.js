@@ -132,7 +132,7 @@ const { STAGES } = CONSTANTS;
       filterFraksi: "Semua",
       filterDapil: "Semua",
       filterStatus: "Semua",
-      groupBy: "fraksi",
+      groupBy: "semua",
       search: "",
       masterSearch: "",
       masterKomisi: "Semua",
@@ -163,6 +163,7 @@ const { STAGES } = CONSTANTS;
     globalSearchPopover: document.getElementById("global-search-popover"),
     globalSearchBackdrop: document.getElementById("global-search-backdrop"),
     main: document.getElementById("main-content"),
+    searchSuggestBackdrop: document.getElementById("search-suggest-backdrop"),
     searchSuggestionPortal: document.getElementById("search-suggestion-portal"),
     inlineStatusBar: document.getElementById("inline-status-bar"),
     badgeJadwal: document.getElementById("nav-badge-jadwal"),
@@ -454,8 +455,8 @@ const { STAGES } = CONSTANTS;
         ? "Cari anggota dewan, fraksi, komisi, atau dapil..."
         : "Cari jadwal liputan, berita, lokasi, atau tim peliput...";
     }
-    document.documentElement.classList.remove("editor-focus-locked");
-    document.body.classList.remove("editor-focus-locked");
+    document.documentElement.classList.remove("editor-focus-locked", "editor-menu-locked");
+    document.body.classList.remove("editor-focus-locked", "editor-menu-locked");
 
     if (extra.category && viewName === "jadwal") {
       state.jadwal.category = extra.category;
@@ -618,6 +619,7 @@ const { STAGES } = CONSTANTS;
     if (authState === "authenticated") {
       dom.authLoginScreen?.classList.add("hidden");
       dom.appShell?.classList.remove("hidden");
+      unlockBodyScroll("auth-gate");
       if (lastAppliedAuthState !== "authenticated") {
         lastAppliedAuthState = "authenticated";
         renderCurrentView();
@@ -630,8 +632,9 @@ const { STAGES } = CONSTANTS;
     closeSidebar();
     closeGlobalSearchPopover();
     closeSearchSuggestions();
-    document.documentElement.classList.remove("editor-focus-locked");
-    document.body.classList.remove("editor-focus-locked");
+    lockBodyScroll("auth-gate");
+    document.documentElement.classList.remove("editor-focus-locked", "editor-menu-locked");
+    document.body.classList.remove("editor-focus-locked", "editor-menu-locked");
 
     if (authState === "checking") {
       lastAppliedAuthState = "checking";
@@ -996,10 +999,20 @@ const { STAGES } = CONSTANTS;
     dom.globalSearch?.addEventListener("focus", (e) => {
       handleGlobalSearchInput(e.target.value, { forceOpen: true });
     });
+    dom.globalSearch?.addEventListener("click", (e) => {
+      if (dom.globalSearchPopover?.classList.contains("hidden")) {
+        handleGlobalSearchInput(e.target.value, { forceOpen: true });
+      }
+    });
     dom.globalSearch?.addEventListener("keydown", handleGlobalSearchKeydown);
     dom.globalSearchBackdrop?.addEventListener("click", () => {
       closeGlobalSearchPopover();
       dom.globalSearch?.blur();
+    });
+    dom.searchSuggestBackdrop?.addEventListener("click", () => {
+      const activeInput = getActiveSuggestionInput();
+      closeSearchSuggestions();
+      activeInput?.blur();
     });
     dom.globalSearchClear?.addEventListener("click", (e) => {
       e.stopPropagation();

@@ -337,7 +337,7 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
 
   mountEl.innerHTML = `
     <div data-role="editor-shell" class="editor-shell rounded-lg border border-slate-300 bg-white min-w-0 flex flex-col">
-      <div data-role="toolbar" class="sticky top-[121px] z-10 bg-[#FAF8F4] border-b border-slate-200 px-3 py-2 space-y-1.5 rounded-t-lg" role="toolbar" aria-label="Format Naskah">
+      <div data-role="toolbar" class="lg:sticky lg:top-[121px] z-10 bg-[#FAF8F4] border-b border-slate-200 px-2.5 sm:px-3 py-2 space-y-1.5 rounded-t-lg" role="toolbar" aria-label="Format Naskah">
         <div class="flex flex-wrap items-center gap-1">
           <div class="editor-tool-group">
             <button type="button" data-cmd="undo" class="editor-tool-btn" title="Urungkan (Ctrl+Z)" aria-label="Urungkan">${btnIcon("undo")}</button>
@@ -387,7 +387,7 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
               </button>
             </div>
 
-            <div data-role="fore-menu" class="hidden absolute left-0 top-[36px] z-30 w-[232px] rounded-md border border-slate-300 bg-white shadow-lg p-2.5 space-y-2.5">
+            <div data-role="fore-menu" class="hidden absolute left-0 top-[36px] z-30 w-[232px] max-w-[calc(100vw-24px)] rounded-md border border-slate-300 bg-white shadow-lg p-2.5 space-y-2.5 overscroll-contain">
               <div class="text-[11px] font-semibold text-slate-600">Warna Teks</div>
               <div class="grid grid-cols-5 gap-1.5">
                 ${TEXT_COLOR_SWATCHES.map((sw) => `
@@ -420,7 +420,7 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
               </button>
             </div>
 
-            <div data-role="hilite-menu" class="hidden absolute left-0 sm:left-auto sm:right-0 top-[36px] z-30 w-[224px] rounded-md border border-slate-300 bg-white shadow-lg p-2.5 space-y-2.5">
+            <div data-role="hilite-menu" class="hidden absolute left-0 sm:left-auto sm:right-0 top-[36px] z-30 w-[224px] max-w-[calc(100vw-24px)] rounded-md border border-slate-300 bg-white shadow-lg p-2.5 space-y-2.5 overscroll-contain">
               <div class="text-[11px] font-semibold text-slate-600">Warna Stabilo / Sorotan</div>
               <div class="grid grid-cols-4 gap-1.5">
                 ${HIGHLIGHT_SWATCHES.map((sw) => `
@@ -536,19 +536,46 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
     document.execCommand("defaultParagraphSeparator", false, "p");
   } catch {}
 
+  const setEditorMenuScrollLock = (locked) => {
+    document.documentElement.classList.toggle("editor-menu-locked", Boolean(locked));
+    document.body.classList.toggle("editor-menu-locked", Boolean(locked));
+  };
+
+  const clampMenuToViewport = (menuEl) => {
+    if (!menuEl || menuEl.classList.contains("hidden")) return;
+    menuEl.style.left = "";
+    menuEl.style.right = "";
+    const rect = menuEl.getBoundingClientRect();
+    const vw = window.innerWidth || 1024;
+    if (rect.right > vw - 10) {
+      menuEl.style.left = "auto";
+      menuEl.style.right = "0";
+      const rect2 = menuEl.getBoundingClientRect();
+      if (rect2.left < 10) {
+        menuEl.style.right = `${Math.round(rect2.left - 10)}px`;
+      }
+    } else if (rect.left < 10) {
+      menuEl.style.left = `${Math.round(10 - rect.left)}px`;
+      menuEl.style.right = "auto";
+    }
+  };
+
   const closeColorMenus = () => {
     foreMenu?.classList.add("hidden");
     hiliteMenu?.classList.add("hidden");
     foreToggleBtn?.setAttribute("aria-expanded", "false");
     hiliteToggleBtn?.setAttribute("aria-expanded", "false");
+    setEditorMenuScrollLock(false);
   };
 
   const setFocusMode = (next) => {
     isFocusMode = Boolean(next);
     shell?.classList.toggle("is-focus-mode", isFocusMode);
     if (toolbarEl) {
-      toolbarEl.classList.toggle("top-[121px]", !isFocusMode);
+      toolbarEl.classList.toggle("lg:sticky", !isFocusMode);
+      toolbarEl.classList.toggle("lg:top-[121px]", !isFocusMode);
       toolbarEl.classList.toggle("z-10", !isFocusMode);
+      toolbarEl.classList.toggle("sticky", isFocusMode);
       toolbarEl.classList.toggle("top-0", isFocusMode);
       toolbarEl.classList.toggle("z-20", isFocusMode);
     }
@@ -699,6 +726,14 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
     emitChange();
   };
 
+  const showLiveColorSelection = () => {
+    canvas.classList.add("is-color-live");
+  };
+
+  const clearLiveColorSelection = () => {
+    canvas.classList.remove("is-color-live");
+  };
+
   const applyForeColor = (hex) => {
     const clean = sanitizeColor(hex);
     if (!clean) return;
@@ -706,11 +741,13 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
     if (foreIndicator) foreIndicator.style.backgroundColor = clean;
     if (foreCustomInput && /^#[0-9a-f]{6}$/i.test(clean)) foreCustomInput.value = clean;
     updateSwatchActiveRing();
+    showLiveColorSelection();
     exec("foreColor", clean, { restore: true, useCss: true });
   };
 
   const applyHiliteColor = (hex) => {
     restoreSelection();
+    showLiveColorSelection();
     try { document.execCommand("styleWithCSS", false, true); } catch {}
     if (!hex || hex === "transparent") {
       try {
@@ -825,6 +862,7 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
   const onDocSelectionChange = () => {
     if (!canvas.isConnected) {
       document.removeEventListener("selectionchange", onDocSelectionChange);
+      setEditorMenuScrollLock(false);
       if (isFocusMode) {
         document.documentElement.classList.remove("editor-focus-locked");
         document.body.classList.remove("editor-focus-locked");
@@ -845,13 +883,19 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
       document.removeEventListener("mousedown", onDocClickOutside);
       return;
     }
+    let closedAny = false;
     if (foreMenu && !foreMenu.classList.contains("hidden") && !foreMenu.contains(e.target) && !foreToggleBtn?.contains(e.target)) {
       foreMenu.classList.add("hidden");
       foreToggleBtn?.setAttribute("aria-expanded", "false");
+      closedAny = true;
     }
     if (hiliteMenu && !hiliteMenu.classList.contains("hidden") && !hiliteMenu.contains(e.target) && !hiliteToggleBtn?.contains(e.target)) {
       hiliteMenu.classList.add("hidden");
       hiliteToggleBtn?.setAttribute("aria-expanded", "false");
+      closedAny = true;
+    }
+    if (closedAny && foreMenu?.classList.contains("hidden") && hiliteMenu?.classList.contains("hidden")) {
+      setEditorMenuScrollLock(false);
     }
   };
   document.addEventListener("mousedown", onDocClickOutside);
@@ -943,6 +987,8 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
     hiliteToggleBtn?.setAttribute("aria-expanded", "false");
     const hidden = foreMenu.classList.toggle("hidden");
     foreToggleBtn.setAttribute("aria-expanded", String(!hidden));
+    setEditorMenuScrollLock(!hidden);
+    if (!hidden) clampMenuToViewport(foreMenu);
   });
 
   mountEl.querySelectorAll("[data-fore-swatch]").forEach((btn) => {
@@ -984,6 +1030,8 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
     foreToggleBtn?.setAttribute("aria-expanded", "false");
     const hidden = hiliteMenu.classList.toggle("hidden");
     hiliteToggleBtn.setAttribute("aria-expanded", String(!hidden));
+    setEditorMenuScrollLock(!hidden);
+    if (!hidden) clampMenuToViewport(hiliteMenu);
   });
 
   mountEl.querySelectorAll("[data-hilite-swatch]").forEach((btn) => {
@@ -1076,7 +1124,11 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
     }
   });
 
+  canvas.addEventListener("mousedown", clearLiveColorSelection);
   canvas.addEventListener("keydown", (e) => {
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) {
+      clearLiveColorSelection();
+    }
     if (e.key === "Tab") {
       const inList = Boolean(getActiveElementAtCursor()?.closest?.("li"));
       if (inList) {

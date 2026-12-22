@@ -3,10 +3,12 @@ import { APP_CONFIG } from "./config.js";
 import { subscribePublicData } from "./firebase.js";
 import { sanitizeRichHtml, htmlToPlainText } from "./sanitize.js";
 import { initInspectProtection } from "./protect.js";
-import { copyTextReliable, downloadOriginalImage, SHARE_ICONS, shareToVisualApp } from "./share.js";
-import { filterAndRankByQuery } from "./fuzzy.js";
+import { copyTextReliable, downloadOriginalImage, SHARE_ICONS } from "./share.js";
+import { filterAndRankByQuery, highlightSmartMatch, scoreSmartMatch } from "./fuzzy.js";
 import {
   initSmoothScroll,
+  stopSmoothScroll,
+  startSmoothScroll,
   scrollToTopSmooth,
   scrollToElementSmooth,
   refreshPageMotion,
@@ -769,6 +771,38 @@ function renderAgendaDetailPageView() {
   `;
 }
 
+function getDewanJabatanRank(member) {
+  const j = String(member?.jabatan || "").trim().toLowerCase();
+  const k = String(member?.komisi || "").trim().toLowerCase();
+  if (/^ketua\s+dprd\b/.test(j) || (j === "ketua" && k.includes("pimpinan"))) return 1;
+  if (/wakil\s+ketua\s+(i|1)(\s+dprd)?\b/.test(j)) return 2;
+  if (/wakil\s+ketua\s+(ii|2)(\s+dprd)?\b/.test(j)) return 3;
+  if (/wakil\s+ketua\s+(iii|3)(\s+dprd)?\b/.test(j)) return 4;
+  if (/wakil\s+ketua(\s+dprd)?$/.test(j) && k.includes("pimpinan")) return 5;
+  const komMatch = j.match(/^(ketua|wakil\s+ketua|sekretaris)\s+komisi\s+(iv|iii|ii|i|4|3|2|1)\b/);
+  if (komMatch) {
+    const roleOff = komMatch[1] === "ketua" ? 0 : komMatch[1].startsWith("wakil") ? 1 : 2;
+    const komMap = { i: 0, "1": 0, ii: 3, "2": 3, iii: 6, "3": 6, iv: 9, "4": 9 };
+    return 10 + (komMap[komMatch[2]] ?? 12) + roleOff;
+  }
+  if (/^ketua\s+komisi\b/.test(j)) return 22;
+  if (/^wakil\s+ketua\s+komisi\b/.test(j)) return 23;
+  if (/^sekretaris\s+komisi\b/.test(j)) return 24;
+  if (/^ketua\s+fraksi\b/.test(j)) return 30;
+  if (/^wakil\s+ketua\s+fraksi\b/.test(j)) return 31;
+  if (/^sekretaris\s+fraksi\b/.test(j)) return 32;
+  if (/^bendahara\s+fraksi\b/.test(j)) return 33;
+  if (j === "anggota" || j === "anggota dprd") return 40;
+  return 50;
+}
+
+function compareDewanByJabatan(a, b) {
+  const ra = getDewanJabatanRank(a);
+  const rb = getDewanJabatanRank(b);
+  if (ra !== rb) return ra - rb;
+  return String(a?.nama || "").localeCompare(String(b?.nama || ""), "id");
+}
+
 function buildMeetingAttendanceRows(meeting) {
   const pesertaMap = meeting?.peserta && typeof meeting.peserta === "object" ? meeting.peserta : {};
   const dewanById = new Map(state.dewan.map((m) => [m.id, m]));
@@ -791,13 +825,7 @@ function buildMeetingAttendanceRows(meeting) {
     });
   });
 
-  const statusOrder = { Hadir: 0, "Tidak Hadir": 1 };
-  return rows.sort((a, b) => {
-    const sa = statusOrder[a.status] ?? 9;
-    const sb = statusOrder[b.status] ?? 9;
-    if (sa !== sb) return sa - sb;
-    return a.nama.localeCompare(b.nama, "id");
-  });
+  return rows.sort(compareDewanByJabatan);
 }
 
 function updateSyncBadge() {
@@ -864,18 +892,7 @@ function renderErrorBanner() {
 
 function getFeaturedCouncilMembers() {
   const active = state.dewan.filter((d) => d && d.aktif !== false);
-  const rank = (m) => {
-    const j = String(m.jabatan || "").toLowerCase();
-    const k = String(m.komisi || "").toLowerCase();
-    if (j.includes("ketua dprd") && !j.includes("wakil")) return 0;
-    if (j.includes("wakil ketua dprd")) return 1;
-    if (k.includes("pimpinan")) return 2;
-    if (j.includes("ketua")) return 3;
-    return 4;
-  };
-  return [...active]
-    .sort((a, b) => rank(a) - rank(b) || String(a.nama || "").localeCompare(String(b.nama || ""), "id"))
-    .slice(0, 4);
+  return [...active].sort(compareDewanByJabatan).slice(0, 4);
 }
 
 function renderSidebarWidgets(allNews, upcoming, _meetings, excludeArticleId = "") {
@@ -1059,7 +1076,6 @@ function renderArticlePageView() {
   const shareUrl = getArticleShareUrl(item.id);
   const shareSummary = `${item.judul}\n${shareUrl}`;
   const waHref = `https://wa.me/?text=${encodeURIComponent(shareSummary)}`;
-  const fbHref = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
   const related = allNews.filter((n) => n.id !== item.id).slice(0, 2);
 
   return `
@@ -1139,23 +1155,11 @@ function renderArticlePageView() {
             <div class="flex flex-wrap items-center justify-between gap-3">
               <span class="text-xs font-semibold text-slate-600">Bagikan artikel</span>
               <div class="flex flex-wrap items-center gap-2">
-                <a href="${esc(waHref)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-200 bg-white hover:border-emerald-600 hover:text-emerald-700 text-slate-700 text-xs font-medium transition-colors">
+                <a href="${esc(waHref)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded border border-slate-200 bg-white hover:border-emerald-600 hover:text-emerald-700 text-slate-700 text-xs font-medium transition-colors">
                   <span class="w-3.5 h-3.5 flex items-center justify-center text-emerald-700 [&>svg]:w-3.5 [&>svg]:h-3.5">${SHARE_ICONS.whatsapp}</span>
                   <span>WhatsApp</span>
                 </a>
-                <a href="${esc(fbHref)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-200 bg-white hover:border-blue-600 hover:text-blue-700 text-slate-700 text-xs font-medium transition-colors">
-                  <span class="w-3.5 h-3.5 flex items-center justify-center text-blue-700 [&>svg]:w-3.5 [&>svg]:h-3.5">${SHARE_ICONS.facebook}</span>
-                  <span>Facebook</span>
-                </a>
-                <button type="button" id="article-share-ig" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-200 bg-white hover:border-slate-400 text-slate-700 text-xs font-medium transition-colors">
-                  <span class="w-3.5 h-3.5 flex items-center justify-center text-[#C13584] [&>svg]:w-3.5 [&>svg]:h-3.5">${SHARE_ICONS.instagram}</span>
-                  <span>Instagram</span>
-                </button>
-                <button type="button" id="article-share-tiktok" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-200 bg-white hover:border-slate-400 text-slate-700 text-xs font-medium transition-colors">
-                  <span class="w-3.5 h-3.5 flex items-center justify-center text-slate-900 [&>svg]:w-3.5 [&>svg]:h-3.5">${SHARE_ICONS.tiktok}</span>
-                  <span>TikTok</span>
-                </button>
-                <button type="button" id="article-copy-link" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-300 bg-slate-50 hover:bg-white hover:border-slate-500 text-slate-800 text-xs font-medium transition-colors">
+                <button type="button" id="article-copy-link" class="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded border border-slate-300 bg-slate-50 hover:bg-white hover:border-slate-500 text-slate-800 text-xs font-medium transition-colors">
                   ${icon("copy", "w-3.5 h-3.5")}
                   <span>Salin Tautan</span>
                 </button>
@@ -1452,17 +1456,19 @@ function renderBeritaView() {
       </div>
     </section>
 
-    ${frontComplexHtml}
+    <div id="berita-results-zone">
+      ${frontComplexHtml}
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-      <div class="lg:col-span-8 min-w-0">
-        ${feedHtml}
-        ${!rest.length && lead ? `<div class="py-6 text-xs text-slate-500">Menampilkan berita utama di atas.</div>` : ""}
-        ${paginationHtml}
-        ${emptyHtml}
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+        <div class="lg:col-span-8 min-w-0">
+          ${feedHtml}
+          ${!rest.length && lead ? `<div class="py-6 text-xs text-slate-500">Menampilkan berita utama di atas.</div>` : ""}
+          ${paginationHtml}
+          ${emptyHtml}
+        </div>
+
+        ${renderSidebarWidgets(allNews, upcoming, meetings)}
       </div>
-
-      ${renderSidebarWidgets(allNews, upcoming, meetings)}
     </div>
   `;
 }
@@ -1617,6 +1623,7 @@ function renderKehadiranView() {
       </div>
     </section>
 
+    <div id="absensi-results-zone">
     ${
       filteredRows.length
         ? `
@@ -1634,9 +1641,9 @@ function renderKehadiranView() {
                 const footText = row.dapil || "—";
 
                 return `
-                  <article role="button" tabindex="0" data-gsap-reveal data-motion-card data-dewan-detail="${esc(row.dewanId)}" class="panel-card p-3.5 flex flex-col justify-between gap-3 cursor-pointer hover:border-parliament-900/50 hover:shadow-md transition-colors text-left">
-                    <div>
-                      <div class="flex items-start justify-between gap-2">
+                  <article role="button" tabindex="0" data-gsap-reveal data-motion-card data-dewan-detail="${esc(row.dewanId)}" class="panel-card p-2.5 sm:p-3.5 min-w-0 flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer hover:border-parliament-900/50 hover:shadow-md transition-colors text-left">
+                    <div class="min-w-0">
+                      <div class="flex items-start justify-between gap-1.5 sm:gap-2">
                         ${avatarHtml}
                         ${renderAttendanceBadge(row.status)}
                       </div>
@@ -1677,6 +1684,7 @@ function renderKehadiranView() {
             </div>
           `
     }
+    </div>
   `;
 }
 
@@ -1730,11 +1738,12 @@ function renderAgendaView() {
       </div>
     </section>
 
+    <div id="agenda-results-zone">
     ${
       filtered.length
         ? `
           <div class="panel-card overflow-hidden">
-            <div class="overflow-x-auto">
+            <div class="hidden md:block overflow-x-auto">
               <table class="w-full text-left border-collapse">
                 <thead>
                   <tr class="bg-slate-100 border-b border-slate-200 text-[11.5px] font-semibold uppercase tracking-wide text-slate-600">
@@ -1772,6 +1781,29 @@ function renderAgendaView() {
                 </tbody>
               </table>
             </div>
+            <div class="md:hidden divide-y divide-slate-200">
+              ${filtered
+                .map((item) => {
+                  const agendaStatus = getPublicAgendaStatus(item);
+                  const sb = AGENDA_SCHEDULE_BADGE[agendaStatus] || AGENDA_SCHEDULE_BADGE.Mendatang;
+                  return `
+                    <article data-open-agenda="${esc(item.id)}" tabindex="0" class="p-4 space-y-2 hover:bg-slate-50 transition-colors cursor-pointer">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        ${renderCategoryPill(item.kategori)}
+                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border" style="background:${sb.bg};color:${sb.text};border-color:${sb.border};">
+                          ${esc(sb.label)}
+                        </span>
+                      </div>
+                      <h3 class="text-sm font-semibold text-slate-900 leading-snug">${esc(item.judul)}</h3>
+                      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 tabular-nums">
+                        <span>${esc(formatDateShort(item.tanggal))} · ${esc(formatTimeWib(item.waktu))}</span>
+                        <span>${esc(item.lokasi || "Gedung DPRD Kabupaten Brebes")}</span>
+                      </div>
+                    </article>
+                  `;
+                })
+                .join("")}
+            </div>
           </div>
         `
         : `
@@ -1781,6 +1813,7 @@ function renderAgendaView() {
           </div>
         `
     }
+    </div>
   `;
 }
 
@@ -1952,18 +1985,16 @@ function renderSignageView() {
   `;
 }
 
-function bindViewEvents() {
-  const app = document.getElementById("public-app");
-  if (!app) return;
-
-  app.querySelectorAll("[data-nav-jump]").forEach((btn) => {
+function bindCommonLinks(root) {
+  if (!root) return;
+  root.querySelectorAll("[data-nav-jump]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.preventDefault();
       navigate(btn.getAttribute("data-nav-jump"));
     });
   });
 
-  app.querySelectorAll("[data-open-article]").forEach((el) => {
+  root.querySelectorAll("[data-open-article]").forEach((el) => {
     el.addEventListener("click", (e) => {
       e.preventDefault();
       const id = el.getAttribute("data-open-article");
@@ -1971,7 +2002,7 @@ function bindViewEvents() {
     });
   });
 
-  app.querySelectorAll("[data-open-agenda]").forEach((el) => {
+  root.querySelectorAll("[data-open-agenda]").forEach((el) => {
     const open = () => {
       const id = el.getAttribute("data-open-agenda");
       if (id) openAgendaDetailPage(id);
@@ -1985,7 +2016,7 @@ function bindViewEvents() {
     });
   });
 
-  app.querySelectorAll("[data-dewan-detail]").forEach((card) => {
+  root.querySelectorAll("[data-dewan-detail]").forEach((card) => {
     const openCard = () => {
       const id = card.getAttribute("data-dewan-detail");
       if (id) openDewanDetailPage(id);
@@ -1999,7 +2030,7 @@ function bindViewEvents() {
     });
   });
 
-  app.querySelectorAll("[data-sidebar-cat]").forEach((btn) => {
+  root.querySelectorAll("[data-sidebar-cat]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.berita.category = btn.getAttribute("data-sidebar-cat") || "Semua";
       state.berita.page = 1;
@@ -2007,13 +2038,69 @@ function bindViewEvents() {
     });
   });
 
-  app.querySelectorAll("[data-share-article]").forEach((btn) => {
+  root.querySelectorAll("[data-share-article]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.preventDefault();
       const id = btn.getAttribute("data-share-article");
       if (id) openArticlePage(id, { focusShare: true });
     });
   });
+}
+
+function patchSearchResultsZone(zoneId, htmlStr, clearBtnId, queryValue) {
+  const zone = document.getElementById(zoneId);
+  const app = document.getElementById("public-app");
+  if (!zone) {
+    render({ isFilterUpdate: true, preserveScroll: true });
+    return;
+  }
+  const tpl = document.createElement("template");
+  tpl.innerHTML = htmlStr;
+  const freshZone = tpl.content.querySelector(`#${zoneId}`);
+  if (!freshZone) {
+    render({ isFilterUpdate: true, preserveScroll: true });
+    return;
+  }
+  app?.classList.add("no-stagger");
+  zone.innerHTML = freshZone.innerHTML;
+  document.getElementById(clearBtnId)?.classList.toggle("hidden", !String(queryValue || "").trim());
+  bindCommonLinks(zone);
+  if (zoneId === "berita-results-zone") {
+    zone.querySelector("#berita-prev-page")?.addEventListener("click", () => {
+      state.berita.page = Math.max(1, state.berita.page - 1);
+      render();
+      scrollToTopSmooth(false);
+    });
+    zone.querySelector("#berita-next-page")?.addEventListener("click", () => {
+      state.berita.page += 1;
+      render();
+      scrollToTopSmooth(false);
+    });
+    zone.querySelector("#berita-reset-filter")?.addEventListener("click", () => {
+      state.berita.search = "";
+      state.berita.category = "Semua";
+      state.berita.month = "Semua";
+      state.berita.page = 1;
+      render({ isFilterUpdate: true, preserveScroll: true });
+    });
+  } else if (zoneId === "absensi-results-zone") {
+    zone.querySelector("#absensi-reset-filter")?.addEventListener("click", () => {
+      state.absensi.search = "";
+      state.absensi.status = "Semua";
+      state.absensi.komisi = "Semua";
+      state.absensi.fraksi = "Semua";
+      state.absensi.dapil = "Semua";
+      render({ isFilterUpdate: true, preserveScroll: true });
+    });
+  }
+  refreshPageMotion(zone, { isRouteChange: false, isFilterUpdate: true });
+}
+
+function bindViewEvents() {
+  const app = document.getElementById("public-app");
+  if (!app) return;
+
+  bindCommonLinks(app);
 
   if (state.view === "artikel") {
     const item = state.jadwal.find((j) => j.id === state.articleId);
@@ -2025,18 +2112,6 @@ function bindViewEvents() {
       });
 
       const shareUrl = getArticleShareUrl(item.id);
-      const sharePayload = {
-        title: item.judul,
-        category: item.kategori || "Berita DPRD",
-        excerpt: buildArticleExcerpt(item),
-        dateLabel: formatDateShort(item.publishedAt || item.tanggal),
-        penulis: getPenulisLabel(item),
-        editor: getEditorLabel(item),
-        publisher: getPublisherLabel(item),
-        thumbnailUrl: thumbUrl,
-        shareUrl,
-        slug: item.id
-      };
 
       const statusBar = app.querySelector("#article-share-status");
       const showShareStatus = (msg) => {
@@ -2055,13 +2130,6 @@ function bindViewEvents() {
           setTimeout(() => { if (copyLinkBtn.isConnected) span.textContent = "Salin Tautan"; }, 1800);
         }
         showShareStatus(ok ? "Tautan artikel berhasil disalin." : `Salin tautan secara manual: ${shareUrl}`);
-      });
-
-      app.querySelector("#article-share-ig")?.addEventListener("click", () => {
-        shareToVisualApp(sharePayload, "Instagram", showShareStatus);
-      });
-      app.querySelector("#article-share-tiktok")?.addEventListener("click", () => {
-        shareToVisualApp(sharePayload, "TikTok", showShareStatus);
       });
       const triggerCleanPhotoDownload = async (btn) => {
         if (!btn || !thumbUrl) return;
@@ -2109,24 +2177,43 @@ function bindViewEvents() {
     });
   } else if (state.view === "berita") {
     const searchInput = app.querySelector("#berita-search");
+    searchInput?.addEventListener("focus", () => {
+      if (suppressNextPublicFocusSuggest) {
+        suppressNextPublicFocusSuggest = false;
+        return;
+      }
+      renderPublicSuggestions(searchInput);
+    });
+    searchInput?.addEventListener("click", () => {
+      if (document.getElementById("public-search-portal")?.classList.contains("hidden")) {
+        renderPublicSuggestions(searchInput);
+      }
+    });
     searchInput?.addEventListener("input", (e) => {
       if (e.target.value.length > 120) e.target.value = e.target.value.slice(0, 120);
       state.berita.search = e.target.value;
       state.berita.page = 1;
-      render({ keepFocusId: "berita-search", selStart: e.target.selectionStart, isFilterUpdate: true, preserveScroll: true });
+      patchSearchResultsZone("berita-results-zone", renderBeritaView(), "berita-search-clear", state.berita.search);
+      renderPublicSuggestions(searchInput);
     });
     searchInput?.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && state.berita.search) {
-        e.preventDefault();
+      handlePublicSuggestKeydown(e, searchInput, () => {
+        searchInput.value = "";
         state.berita.search = "";
         state.berita.page = 1;
-        render({ keepFocusId: "berita-search", selStart: 0, isFilterUpdate: true, preserveScroll: true });
-      }
+        patchSearchResultsZone("berita-results-zone", renderBeritaView(), "berita-search-clear", "");
+      });
     });
+    app.querySelector("#berita-search-clear")?.addEventListener("mousedown", (e) => e.preventDefault());
     app.querySelector("#berita-search-clear")?.addEventListener("click", () => {
+      if (searchInput) searchInput.value = "";
       state.berita.search = "";
       state.berita.page = 1;
-      render({ keepFocusId: "berita-search", selStart: 0, isFilterUpdate: true, preserveScroll: true });
+      closePublicSuggestions();
+      patchSearchResultsZone("berita-results-zone", renderBeritaView(), "berita-search-clear", "");
+      suppressNextPublicFocusSuggest = true;
+      searchInput?.focus({ preventScroll: true });
+      suppressNextPublicFocusSuggest = false;
     });
 
     app.querySelector("#berita-month")?.addEventListener("change", (e) => {
@@ -2169,21 +2256,40 @@ function bindViewEvents() {
     });
 
     const absensiSearch = app.querySelector("#absensi-search");
+    absensiSearch?.addEventListener("focus", () => {
+      if (suppressNextPublicFocusSuggest) {
+        suppressNextPublicFocusSuggest = false;
+        return;
+      }
+      renderPublicSuggestions(absensiSearch);
+    });
+    absensiSearch?.addEventListener("click", () => {
+      if (document.getElementById("public-search-portal")?.classList.contains("hidden")) {
+        renderPublicSuggestions(absensiSearch);
+      }
+    });
     absensiSearch?.addEventListener("input", (e) => {
       if (e.target.value.length > 120) e.target.value = e.target.value.slice(0, 120);
       state.absensi.search = e.target.value;
-      render({ keepFocusId: "absensi-search", selStart: e.target.selectionStart, isFilterUpdate: true, preserveScroll: true });
+      patchSearchResultsZone("absensi-results-zone", renderKehadiranView(), "absensi-search-clear", state.absensi.search);
+      renderPublicSuggestions(absensiSearch);
     });
     absensiSearch?.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && state.absensi.search) {
-        e.preventDefault();
+      handlePublicSuggestKeydown(e, absensiSearch, () => {
+        absensiSearch.value = "";
         state.absensi.search = "";
-        render({ keepFocusId: "absensi-search", selStart: 0, isFilterUpdate: true, preserveScroll: true });
-      }
+        patchSearchResultsZone("absensi-results-zone", renderKehadiranView(), "absensi-search-clear", "");
+      });
     });
+    app.querySelector("#absensi-search-clear")?.addEventListener("mousedown", (e) => e.preventDefault());
     app.querySelector("#absensi-search-clear")?.addEventListener("click", () => {
+      if (absensiSearch) absensiSearch.value = "";
       state.absensi.search = "";
-      render({ keepFocusId: "absensi-search", selStart: 0, isFilterUpdate: true, preserveScroll: true });
+      closePublicSuggestions();
+      patchSearchResultsZone("absensi-results-zone", renderKehadiranView(), "absensi-search-clear", "");
+      suppressNextPublicFocusSuggest = true;
+      absensiSearch?.focus({ preventScroll: true });
+      suppressNextPublicFocusSuggest = false;
     });
 
     app.querySelector("#absensi-komisi")?.addEventListener("change", (e) => {
@@ -2232,21 +2338,40 @@ function bindViewEvents() {
     });
   } else if (state.view === "agenda") {
     const agendaSearch = app.querySelector("#agenda-search");
+    agendaSearch?.addEventListener("focus", () => {
+      if (suppressNextPublicFocusSuggest) {
+        suppressNextPublicFocusSuggest = false;
+        return;
+      }
+      renderPublicSuggestions(agendaSearch);
+    });
+    agendaSearch?.addEventListener("click", () => {
+      if (document.getElementById("public-search-portal")?.classList.contains("hidden")) {
+        renderPublicSuggestions(agendaSearch);
+      }
+    });
     agendaSearch?.addEventListener("input", (e) => {
       if (e.target.value.length > 120) e.target.value = e.target.value.slice(0, 120);
       state.agenda.search = e.target.value;
-      render({ keepFocusId: "agenda-search", selStart: e.target.selectionStart, isFilterUpdate: true, preserveScroll: true });
+      patchSearchResultsZone("agenda-results-zone", renderAgendaView(), "agenda-search-clear", state.agenda.search);
+      renderPublicSuggestions(agendaSearch);
     });
     agendaSearch?.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && state.agenda.search) {
-        e.preventDefault();
+      handlePublicSuggestKeydown(e, agendaSearch, () => {
+        agendaSearch.value = "";
         state.agenda.search = "";
-        render({ keepFocusId: "agenda-search", selStart: 0, isFilterUpdate: true, preserveScroll: true });
-      }
+        patchSearchResultsZone("agenda-results-zone", renderAgendaView(), "agenda-search-clear", "");
+      });
     });
+    app.querySelector("#agenda-search-clear")?.addEventListener("mousedown", (e) => e.preventDefault());
     app.querySelector("#agenda-search-clear")?.addEventListener("click", () => {
+      if (agendaSearch) agendaSearch.value = "";
       state.agenda.search = "";
-      render({ keepFocusId: "agenda-search", selStart: 0, isFilterUpdate: true, preserveScroll: true });
+      closePublicSuggestions();
+      patchSearchResultsZone("agenda-results-zone", renderAgendaView(), "agenda-search-clear", "");
+      suppressNextPublicFocusSuggest = true;
+      agendaSearch?.focus({ preventScroll: true });
+      suppressNextPublicFocusSuggest = false;
     });
 
     app.querySelectorAll("[data-agenda-status]").forEach((btn) => {
@@ -2345,6 +2470,313 @@ function applyPublicBranding(branding) {
   }
 }
 
+const activePublicScrollLocks = new Set();
+
+function lockPublicScroll(key) {
+  if (!key) return;
+  activePublicScrollLocks.add(key);
+  document.documentElement.classList.add("scroll-locked");
+  document.body.classList.add("scroll-locked");
+  stopSmoothScroll();
+}
+
+function unlockPublicScroll(key) {
+  if (key) activePublicScrollLocks.delete(key);
+  else activePublicScrollLocks.clear();
+  if (activePublicScrollLocks.size === 0) {
+    document.documentElement.classList.remove("scroll-locked");
+    document.body.classList.remove("scroll-locked");
+    startSmoothScroll();
+  }
+}
+
+let suppressNextPublicFocusSuggest = false;
+
+const publicSuggestState = {
+  inputId: "",
+  scopeLabel: "",
+  items: [],
+  activeIndex: -1
+};
+
+function rankPublicSuggestions(candidates, query, limit = 7) {
+  const q = String(query || "").trim();
+  const seen = new Set();
+  const unique = [];
+  candidates.forEach((item) => {
+    const key = `${item.kind || ""}::${String(item.id || item.value || "").toLowerCase()}`;
+    if (!item.title || seen.has(key)) return;
+    seen.add(key);
+    unique.push(item);
+  });
+  if (!q) return unique.slice(0, Math.min(6, limit));
+  const scored = [];
+  unique.forEach((item) => {
+    const score = scoreSmartMatch(q, {
+      primary: item.title || "",
+      secondary: `${item.subtitle || ""} ${item.badge || ""}`
+    });
+    if (score > 0) scored.push({ item, score });
+  });
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit).map((s) => s.item);
+}
+
+function getPublicSuggestionsForInput(inputId, query) {
+  if (inputId === "berita-search") {
+    const allNews = getPublishedNews();
+    const candidates = allNews.map((n) => ({
+      kind: "article",
+      id: n.id,
+      value: n.judul,
+      title: n.judul,
+      subtitle: `${formatDateShort(n.publishedAt || n.tanggal)}${n.lokasi ? ` · ${n.lokasi}` : ""}`,
+      badge: n.kategori || "Berita"
+    }));
+    getNewsCategoryList(allNews).forEach((cat) => {
+      candidates.push({
+        kind: "category",
+        id: `cat:${cat}`,
+        value: cat,
+        title: cat,
+        subtitle: "Saring berita berdasarkan rubrik ini",
+        badge: "Rubrik"
+      });
+    });
+    return { scopeLabel: "Saran Berita & Rubrik", items: rankPublicSuggestions(candidates, query, 7) };
+  }
+  if (inputId === "absensi-search") {
+    const meetings = getSortedMeetings();
+    const activeMeeting = meetings.find((m) => m.id === state.absensi.selectedMeetingId) || meetings[0];
+    const rows = activeMeeting ? buildMeetingAttendanceRows(activeMeeting) : [];
+    const candidates = rows.map((r) => ({
+      kind: "dewan",
+      id: r.dewanId,
+      value: r.nama,
+      title: r.nama,
+      subtitle: `${r.jabatan} · ${r.fraksi}${r.komisi ? ` · ${r.komisi}` : ""}`,
+      badge: r.status
+    }));
+    const seen = new Set();
+    rows.forEach((r) => {
+      [
+        { val: r.fraksi, badge: "Fraksi" },
+        { val: r.komisi, badge: "Komisi" },
+        { val: r.dapil, badge: "Dapil" }
+      ].forEach(({ val, badge }) => {
+        if (val && val !== "-" && !seen.has(`${badge}:${val}`)) {
+          seen.add(`${badge}:${val}`);
+          candidates.push({ kind: "filter", id: `${badge}:${val}`, value: val, title: val, subtitle: `Cari anggota dari ${val}`, badge });
+        }
+      });
+    });
+    return { scopeLabel: "Saran Anggota DPRD", items: rankPublicSuggestions(candidates, query, 7) };
+  }
+  if (inputId === "agenda-search") {
+    const upcoming = getUpcomingAgendas();
+    const candidates = upcoming.map((ag) => ({
+      kind: "agenda",
+      id: ag.id,
+      value: ag.judul,
+      title: ag.judul,
+      subtitle: `${formatDateShort(ag.tanggal)} · ${formatTimeWib(ag.waktu)}${ag.lokasi ? ` · ${ag.lokasi}` : ""}`,
+      badge: ag.kategori || "Agenda"
+    }));
+    return { scopeLabel: "Saran Agenda Mendatang", items: rankPublicSuggestions(candidates, query, 7) };
+  }
+  return { scopeLabel: "Saran Pencarian", items: [] };
+}
+
+function positionPublicSuggestionPortal(inputEl) {
+  const portal = document.getElementById("public-search-portal");
+  if (!portal || !inputEl || portal.classList.contains("hidden")) return;
+  const rect = inputEl.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) {
+    closePublicSuggestions();
+    return;
+  }
+  const maxW = Math.max(240, window.innerWidth - 16);
+  const width = Math.min(Math.max(rect.width, 280), maxW);
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+  portal.style.width = `${Math.round(width)}px`;
+  portal.style.left = `${Math.round(left)}px`;
+
+  const spaceBelow = window.innerHeight - rect.bottom - 12;
+  const spaceAbove = rect.top - 12;
+  if (spaceBelow < 200 && spaceAbove > spaceBelow) {
+    portal.style.top = "auto";
+    portal.style.bottom = `${Math.round(window.innerHeight - rect.top + 6)}px`;
+  } else {
+    portal.style.bottom = "auto";
+    portal.style.top = `${Math.round(rect.bottom + 6)}px`;
+  }
+}
+
+function closePublicSuggestions() {
+  if (publicSuggestState.inputId) {
+    const prevInput = document.getElementById(publicSuggestState.inputId);
+    prevInput?.setAttribute("aria-expanded", "false");
+    prevInput?.parentElement?.classList.remove("z-[46]");
+  }
+  publicSuggestState.inputId = "";
+  publicSuggestState.items = [];
+  publicSuggestState.activeIndex = -1;
+  const portal = document.getElementById("public-search-portal");
+  const backdrop = document.getElementById("public-search-backdrop");
+  if (portal) {
+    portal.classList.add("hidden");
+    portal.innerHTML = "";
+  }
+  backdrop?.classList.add("hidden");
+  unlockPublicScroll("search-suggest");
+}
+
+function selectPublicSuggestion(chosen) {
+  if (!chosen) return;
+  const inputId = publicSuggestState.inputId;
+  closePublicSuggestions();
+  if (chosen.kind === "article") {
+    openArticlePage(chosen.id);
+    return;
+  }
+  if (chosen.kind === "category") {
+    state.berita.category = chosen.value;
+    state.berita.search = "";
+    state.berita.page = 1;
+    render({ isFilterUpdate: true, preserveScroll: true });
+    return;
+  }
+  if (chosen.kind === "dewan") {
+    openDewanDetailPage(chosen.id);
+    return;
+  }
+  if (chosen.kind === "agenda") {
+    openAgendaDetailPage(chosen.id);
+    return;
+  }
+  if (inputId === "absensi-search") {
+    state.absensi.search = chosen.value;
+    render({ keepFocusId: "absensi-search", selStart: chosen.value.length, isFilterUpdate: true, preserveScroll: true });
+  } else if (inputId === "agenda-search") {
+    state.agenda.search = chosen.value;
+    render({ keepFocusId: "agenda-search", selStart: chosen.value.length, isFilterUpdate: true, preserveScroll: true });
+  } else if (inputId === "berita-search") {
+    state.berita.search = chosen.value;
+    state.berita.page = 1;
+    render({ keepFocusId: "berita-search", selStart: chosen.value.length, isFilterUpdate: true, preserveScroll: true });
+  }
+}
+
+function renderPublicSuggestions(inputEl, { keepActiveIndex = false } = {}) {
+  const portal = document.getElementById("public-search-portal");
+  const backdrop = document.getElementById("public-search-backdrop");
+  if (!portal || !inputEl) return;
+
+  const query = String(inputEl.value || "").trim();
+  const { scopeLabel, items } = getPublicSuggestionsForInput(inputEl.id, query);
+  publicSuggestState.inputId = inputEl.id;
+  publicSuggestState.scopeLabel = scopeLabel;
+  publicSuggestState.items = items;
+  if (!keepActiveIndex) publicSuggestState.activeIndex = -1;
+  else if (publicSuggestState.activeIndex >= items.length) publicSuggestState.activeIndex = items.length - 1;
+
+  if (items.length === 0 && !query) {
+    closePublicSuggestions();
+    return;
+  }
+
+  portal.innerHTML = `
+    <div class="px-3.5 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between gap-2 text-xs text-slate-600">
+      <span class="font-semibold text-[#0B1F3A] truncate">${esc(scopeLabel)}</span>
+      <span class="tabular-nums shrink-0">${items.length} saran</span>
+    </div>
+    ${items.length === 0 ? `
+      <div class="px-3.5 py-3 text-xs text-slate-600">
+        Tidak ditemukan saran untuk "<span class="font-semibold text-[#0B1F3A]">${esc(query)}</span>".
+      </div>
+    ` : `
+      <div class="divide-y divide-slate-100 max-h-[min(18rem,52dvh)] overflow-y-auto overscroll-contain">
+        ${items.map((item, idx) => {
+          const isActive = idx === publicSuggestState.activeIndex;
+          return `
+            <button
+              type="button"
+              role="option"
+              aria-selected="${isActive ? "true" : "false"}"
+              data-pub-suggest-idx="${idx}"
+              class="w-full text-left px-3.5 py-2.5 transition-colors flex items-center justify-between gap-3 ${isActive ? "bg-slate-100" : "hover:bg-slate-50"}"
+            >
+              <div class="min-w-0">
+                <div class="text-sm font-medium text-[#0B1F3A] truncate">${highlightSmartMatch(item.title, query, esc)}</div>
+                ${item.subtitle ? `<div class="mt-0.5 text-xs text-slate-500 truncate">${highlightSmartMatch(item.subtitle, query, esc)}</div>` : ""}
+              </div>
+              ${item.badge ? `<span class="shrink-0 px-2 py-0.5 rounded text-[11px] font-medium border bg-slate-100 text-slate-700 border-slate-200">${esc(item.badge)}</span>` : ""}
+            </button>
+          `;
+        }).join("")}
+      </div>
+    `}
+  `;
+
+  portal.classList.remove("hidden");
+  backdrop?.classList.remove("hidden");
+  inputEl.parentElement?.classList.add("relative", "z-[46]");
+  inputEl.setAttribute("aria-expanded", "true");
+  lockPublicScroll("search-suggest");
+  positionPublicSuggestionPortal(inputEl);
+
+  portal.querySelectorAll("[data-pub-suggest-idx]").forEach((btn) => {
+    btn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      const idx = Number(btn.getAttribute("data-pub-suggest-idx"));
+      selectPublicSuggestion(publicSuggestState.items[idx]);
+    });
+  });
+}
+
+function handlePublicSuggestKeydown(e, inputEl, onClear) {
+  const isOpen = publicSuggestState.inputId === inputEl.id && !document.getElementById("public-search-portal")?.classList.contains("hidden");
+  const count = publicSuggestState.items.length;
+  if (e.key === "ArrowDown" && isOpen && count > 0) {
+    e.preventDefault();
+    publicSuggestState.activeIndex = (publicSuggestState.activeIndex + 1) % count;
+    renderPublicSuggestions(inputEl, { keepActiveIndex: true });
+    document.querySelector(`[data-pub-suggest-idx="${publicSuggestState.activeIndex}"]`)?.scrollIntoView({ block: "nearest" });
+    return true;
+  }
+  if (e.key === "ArrowUp" && isOpen && count > 0) {
+    e.preventDefault();
+    publicSuggestState.activeIndex = publicSuggestState.activeIndex <= 0 ? count - 1 : publicSuggestState.activeIndex - 1;
+    renderPublicSuggestions(inputEl, { keepActiveIndex: true });
+    document.querySelector(`[data-pub-suggest-idx="${publicSuggestState.activeIndex}"]`)?.scrollIntoView({ block: "nearest" });
+    return true;
+  }
+  if (e.key === "Enter" && isOpen) {
+    if (publicSuggestState.activeIndex >= 0 && count > 0) {
+      e.preventDefault();
+      selectPublicSuggestion(publicSuggestState.items[publicSuggestState.activeIndex]);
+      return true;
+    }
+    closePublicSuggestions();
+    return false;
+  }
+  if (e.key === "Escape") {
+    if (isOpen) {
+      e.preventDefault();
+      closePublicSuggestions();
+      return true;
+    }
+    if (String(inputEl.value || "").trim()) {
+      e.preventDefault();
+      onClear?.();
+      return true;
+    }
+    inputEl.blur();
+    return true;
+  }
+  return false;
+}
+
 let lastPublicRouteKey = "";
 
 function render(opts = {}) {
@@ -2403,9 +2835,14 @@ function render(opts = {}) {
   if (opts.keepFocusId) {
     const el = document.getElementById(opts.keepFocusId);
     if (el) {
+      suppressNextPublicFocusSuggest = true;
       el.focus({ preventScroll: true });
+      suppressNextPublicFocusSuggest = false;
       if (typeof opts.selStart === "number" && typeof el.setSelectionRange === "function") {
         el.setSelectionRange(opts.selStart, opts.selStart);
+      }
+      if (opts.keepSuggestOpen) {
+        renderPublicSuggestions(el);
       }
     }
   }
@@ -2415,6 +2852,7 @@ function render(opts = {}) {
 }
 
 function navigate(nextView) {
+  closePublicSuggestions();
   const valid = ["berita", "kehadiran", "agenda", "signage"];
   const target = valid.includes(nextView) ? nextView : "berita";
   state.view = target;
@@ -2429,6 +2867,7 @@ function navigate(nextView) {
 }
 
 function openArticlePage(id, { focusShare = false } = {}) {
+  closePublicSuggestions();
   state.view = "artikel";
   state.articleId = id;
   state.dewanDetailId = "";
@@ -2448,6 +2887,7 @@ function openArticlePage(id, { focusShare = false } = {}) {
 }
 
 function openDewanDetailPage(dewanId) {
+  closePublicSuggestions();
   state.view = "dewan-detail";
   state.dewanDetailId = dewanId;
   state.articleId = "";
@@ -2461,6 +2901,7 @@ function openDewanDetailPage(dewanId) {
 }
 
 function openAgendaDetailPage(agendaId) {
+  closePublicSuggestions();
   state.view = "agenda-detail";
   state.agendaDetailId = agendaId;
   state.articleId = "";
@@ -2597,7 +3038,39 @@ function init() {
   window.addEventListener("offline", syncOnlineState);
 
   window.addEventListener("scroll", updateReadProgress, { passive: true });
+  window.addEventListener("resize", () => {
+    if (publicSuggestState.inputId) {
+      positionPublicSuggestionPortal(document.getElementById(publicSuggestState.inputId));
+    }
+  });
+  document.getElementById("public-search-backdrop")?.addEventListener("click", () => {
+    const activeInput = publicSuggestState.inputId ? document.getElementById(publicSuggestState.inputId) : null;
+    closePublicSuggestions();
+    activeInput?.blur();
+  });
+  document.addEventListener("click", (e) => {
+    if (!publicSuggestState.inputId) return;
+    const portal = document.getElementById("public-search-portal");
+    const activeInput = document.getElementById(publicSuggestState.inputId);
+    const parent = activeInput?.parentElement;
+    if (
+      portal &&
+      !portal.contains(e.target) &&
+      e.target !== activeInput &&
+      !(parent && parent.contains(e.target))
+    ) {
+      closePublicSuggestions();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && publicSuggestState.inputId) {
+      const activeInput = document.getElementById(publicSuggestState.inputId);
+      closePublicSuggestions();
+      activeInput?.blur();
+    }
+  });
   window.addEventListener("popstate", () => {
+    closePublicSuggestions();
     syncRouteFromHash();
     render();
     scrollToTopSmooth(true);
@@ -2608,6 +3081,7 @@ function init() {
   });
 
   window.addEventListener("hashchange", () => {
+    closePublicSuggestions();
     syncRouteFromHash();
     render();
     scrollToTopSmooth(true);

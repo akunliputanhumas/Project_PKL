@@ -109,6 +109,38 @@ const DPRDCloud = {
 
   const DEWAN_META_TYPES = ["komisi", "fraksi", "dapil", "jabatan"];
 
+  function getDewanJabatanRank(member) {
+    const j = String(member?.jabatan || "").trim().toLowerCase();
+    const k = String(member?.komisi || "").trim().toLowerCase();
+    if (/^ketua\s+dprd\b/.test(j) || (j === "ketua" && k.includes("pimpinan"))) return 1;
+    if (/wakil\s+ketua\s+(i|1)(\s+dprd)?\b/.test(j)) return 2;
+    if (/wakil\s+ketua\s+(ii|2)(\s+dprd)?\b/.test(j)) return 3;
+    if (/wakil\s+ketua\s+(iii|3)(\s+dprd)?\b/.test(j)) return 4;
+    if (/wakil\s+ketua(\s+dprd)?$/.test(j) && k.includes("pimpinan")) return 5;
+    const komMatch = j.match(/^(ketua|wakil\s+ketua|sekretaris)\s+komisi\s+(iv|iii|ii|i|4|3|2|1)\b/);
+    if (komMatch) {
+      const roleOff = komMatch[1] === "ketua" ? 0 : komMatch[1].startsWith("wakil") ? 1 : 2;
+      const komMap = { i: 0, "1": 0, ii: 3, "2": 3, iii: 6, "3": 6, iv: 9, "4": 9 };
+      return 10 + (komMap[komMatch[2]] ?? 12) + roleOff;
+    }
+    if (/^ketua\s+komisi\b/.test(j)) return 22;
+    if (/^wakil\s+ketua\s+komisi\b/.test(j)) return 23;
+    if (/^sekretaris\s+komisi\b/.test(j)) return 24;
+    if (/^ketua\s+fraksi\b/.test(j)) return 30;
+    if (/^wakil\s+ketua\s+fraksi\b/.test(j)) return 31;
+    if (/^sekretaris\s+fraksi\b/.test(j)) return 32;
+    if (/^bendahara\s+fraksi\b/.test(j)) return 33;
+    if (j === "anggota" || j === "anggota dprd") return 40;
+    return 50;
+  }
+
+  function compareDewanByJabatan(a, b) {
+    const ra = getDewanJabatanRank(a);
+    const rb = getDewanJabatanRank(b);
+    if (ra !== rb) return ra - rb;
+    return String(a?.nama || "").localeCompare(String(b?.nama || ""), "id");
+  }
+
   const ABSENSI_STATUS = ["Belum Hadir", "Hadir", "Izin", "Sakit"];
 
   const DEFAULT_CATEGORY_SUGGESTIONS = [
@@ -2058,13 +2090,7 @@ const DPRDCloud = {
     getDewan() {
       return this.dewan
         .map((d) => ({ ...d }))
-        .sort((a, b) => {
-          const k = a.komisi.localeCompare(b.komisi, "id");
-          if (k !== 0) return k;
-          const f = a.fraksi.localeCompare(b.fraksi, "id");
-          if (f !== 0) return f;
-          return a.nama.localeCompare(b.nama, "id");
-        });
+        .sort(compareDewanByJabatan);
     }
 
     getDewanFilterOptions() {
@@ -2152,13 +2178,7 @@ const DPRDCloud = {
             fotoPath: member.fotoPath || ""
           };
         })
-        .sort((a, b) => {
-          const f = a.fraksi.localeCompare(b.fraksi, "id");
-          if (f !== 0) return f;
-          const k = a.komisi.localeCompare(b.komisi, "id");
-          if (k !== 0) return k;
-          return a.nama.localeCompare(b.nama, "id");
-        });
+        .sort(compareDewanByJabatan);
     }
 
     bulkPopulateDewanToMeeting(jadwalId, filter = {}, options = {}) {
