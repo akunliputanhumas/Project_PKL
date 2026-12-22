@@ -125,9 +125,9 @@ export function createArsipLaporanViews(ctx) {
 
         ${state.arsip.showCategories ? `
           <section aria-label="Kelola Kategori Berita" class="bg-white border border-slate-300 rounded-lg shadow-panel overflow-hidden inline-bar-enter">
-            <div class="px-4 py-3 border-b border-slate-200 bg-[#FAF8F4] flex flex-wrap items-center justify-between gap-2">
+            <div class="px-4 py-3 border-b border-zinc-200 bg-zinc-50 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 class="text-sm font-bold text-[#0B1F3A]">Kelola Kategori Berita</h2>
+                <h2 class="text-sm font-semibold text-zinc-950">Kelola Kategori Berita</h2>
                 <p class="text-xs text-slate-500">Kategori ini tampil sebagai pilihan rubrik di Editor Berita dan navigasi kategori Portal Publik.</p>
               </div>
               <button type="button" id="arsip-close-cats" class="btn-ghost text-xs py-1 px-2.5">Tutup</button>
@@ -162,7 +162,7 @@ export function createArsipLaporanViews(ctx) {
                 return `
                   <div class="rounded-md border border-slate-200 bg-white px-3 py-2 flex items-center justify-between gap-2 hover:border-slate-300 transition-colors">
                     <div class="min-w-0 flex items-center gap-2">
-                      <span class="text-xs font-semibold text-[#0B1F3A] truncate">${esc(cat.nama)}</span>
+                      <span class="text-xs font-semibold text-zinc-900 truncate">${esc(cat.nama)}</span>
                       <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10.5px] font-mono text-slate-600 shrink-0">${cat.count}</span>
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
@@ -170,7 +170,7 @@ export function createArsipLaporanViews(ctx) {
                         <button type="button" data-cat-confirm-del="${esc(cat.id)}" class="btn-danger text-[11px] py-0.5 px-2">Hapus</button>
                         <button type="button" data-cat-cancel-del class="btn-ghost text-[11px] py-0.5 px-1.5">Batal</button>
                       ` : `
-                        <button type="button" data-cat-edit="${esc(cat.id)}" class="p-1 rounded text-slate-500 hover:text-[#0B1F3A] hover:bg-slate-100" title="Ubah nama kategori" aria-label="Ubah ${esc(cat.nama)}">${icon("pencil", "w-3.5 h-3.5")}</button>
+                        <button type="button" data-cat-edit="${esc(cat.id)}" class="p-1 rounded text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100" title="Ubah nama kategori" aria-label="Ubah ${esc(cat.nama)}">${icon("pencil", "w-3.5 h-3.5")}</button>
                         <button type="button" data-cat-ask-del="${esc(cat.id)}" class="p-1 rounded text-slate-500 hover:text-red-700 hover:bg-red-50" title="Hapus kategori" aria-label="Hapus ${esc(cat.nama)}">${icon("trash", "w-3.5 h-3.5")}</button>
                       `}
                     </div>
@@ -709,8 +709,8 @@ export function createArsipLaporanViews(ctx) {
           return `
             <g>
               <rect data-motion-bar x="${cx - barW - 2}" y="${padT + plotH - totalH}" width="${barW}" height="${Math.max(2, totalH)}" rx="2" fill="#D5CEC0" />
-              <rect data-motion-bar x="${cx + 2}" y="${padT + plotH - pubH}" width="${barW}" height="${Math.max(2, pubH)}" rx="2" fill="#0B1F3A" />
-              <text x="${cx + 2 + barW / 2}" y="${padT + plotH - pubH - 4}" text-anchor="middle" font-size="10" font-weight="700" fill="#0B1F3A">${r.published}</text>
+              <rect data-motion-bar x="${cx + 2}" y="${padT + plotH - pubH}" width="${barW}" height="${Math.max(2, pubH)}" rx="2" fill="#18181B" />
+              <text x="${cx + 2 + barW / 2}" y="${padT + plotH - pubH - 4}" text-anchor="middle" font-size="10" font-weight="700" fill="#18181B">${r.published}</text>
               <text x="${cx}" y="${h - 12}" text-anchor="middle" font-size="10.5" fill="#475569">${esc(mLabel)}</text>
             </g>
           `;
@@ -748,7 +748,7 @@ export function createArsipLaporanViews(ctx) {
               <div class="text-xs font-medium text-slate-500">Berita Terbit</div>
               ${renderInfoHint("Jumlah berita yang sudah berstatus Publikasi dan tayang di Portal Publik beserta persentasenya dari seluruh agenda.", "Penjelasan Berita Terbit")}
             </div>
-            <div data-motion-count="${analytics.publishedCount}" class="mt-1.5 text-2xl font-bold text-[#0B1F3A] tabular-nums">${analytics.publishedCount}</div>
+            <div data-motion-count="${analytics.publishedCount}" class="mt-1.5 text-2xl font-bold text-zinc-950 tabular-nums">${analytics.publishedCount}</div>
             <div class="mt-1 text-[11.5px] text-slate-600 tabular-nums">${analytics.publishRatePct}% dari ${analytics.totalItems} total agenda</div>
           </div>
           <div class="card-elevate bg-white border border-slate-300 rounded-lg p-4 shadow-panel">
@@ -756,7 +756,7 @@ export function createArsipLaporanViews(ctx) {
               <div class="text-xs font-medium text-slate-500">Rata-rata SLA Terbit</div>
               ${renderInfoHint("Service Level Agreement: rata-rata jeda waktu (dalam jam) sejak kegiatan dimulai hingga beritanya berhasil diterbitkan.", "Apa itu SLA Terbit")}
             </div>
-            <div class="mt-1.5 text-2xl font-bold text-[#0B1F3A] tabular-nums">${analytics.avgSlaHours !== null ? `${analytics.avgSlaHours} jam` : "—"}</div>
+            <div class="mt-1.5 text-2xl font-bold text-zinc-950 tabular-nums">${analytics.avgSlaHours !== null ? `${analytics.avgSlaHours} jam` : "—"}</div>
             <div class="mt-1 text-[11.5px] text-slate-600">Dari jadwal kegiatan ke publikasi</div>
           </div>
           <div class="card-elevate bg-white border border-slate-300 rounded-lg p-4 shadow-panel">
@@ -764,7 +764,7 @@ export function createArsipLaporanViews(ctx) {
               <div class="text-xs font-medium text-slate-500">Total Pembaca Publik</div>
               ${renderInfoHint("Akumulasi jumlah baca unik per sesi pada semua artikel yang dibuka masyarakat melalui Portal Publik.", "Penjelasan Total Pembaca")}
             </div>
-            <div data-motion-count="${analytics.totalViews}" data-motion-locale="true" class="mt-1.5 text-2xl font-bold text-[#0B1F3A] tabular-nums">${analytics.totalViews.toLocaleString("id-ID")}</div>
+            <div data-motion-count="${analytics.totalViews}" data-motion-locale="true" class="mt-1.5 text-2xl font-bold text-zinc-950 tabular-nums">${analytics.totalViews.toLocaleString("id-ID")}</div>
             <div class="mt-1 text-[11.5px] text-slate-600">Kunjungan portal berita resmi</div>
           </div>
           <div class="card-elevate bg-white border border-slate-300 rounded-lg p-4 shadow-panel">
@@ -786,7 +786,7 @@ export function createArsipLaporanViews(ctx) {
               </div>
               <div class="flex items-center gap-3 text-[11px] text-slate-600">
                 <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#D5CEC0]"></span>Total Agenda</span>
-                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#0B1F3A]"></span>Terpublikasi</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-zinc-900"></span>Terpublikasi</span>
               </div>
             </div>
             <div class="mt-3">${trendSvgHtml}</div>
@@ -806,7 +806,7 @@ export function createArsipLaporanViews(ctx) {
                 ${analytics.topArticles.map((art, idx) => `
                   <li class="py-2.5 flex items-start justify-between gap-3">
                     <div class="min-w-0 flex items-start gap-2.5">
-                      <span class="font-mono text-xs font-bold text-[#C99D44] w-5 shrink-0 pt-0.5">${String(idx + 1).padStart(2, "0")}</span>
+                      <span class="font-mono text-xs font-semibold text-zinc-400 w-5 shrink-0 pt-0.5">${String(idx + 1).padStart(2, "0")}</span>
                       <div class="min-w-0">
                         <button type="button" data-open-detail="${esc(art.id)}" class="text-left text-xs font-semibold text-parliament-900 hover:underline line-clamp-2 leading-snug">${esc(art.judul)}</button>
                         <div class="mt-0.5 text-[11px] text-slate-500">${esc(art.kategori)} · ${esc(formatDateShort(art.publishedAt || art.tanggal))}</div>
@@ -993,10 +993,10 @@ export function createArsipLaporanViews(ctx) {
         </article>
 
         <section class="no-print bg-white border border-slate-300 rounded-lg shadow-panel overflow-hidden" aria-label="Log Aktivitas Operator">
-          <div class="px-5 py-3.5 border-b border-slate-200 bg-[#FAF8F4] flex flex-wrap items-center justify-between gap-3">
+          <div class="px-5 py-3.5 border-b border-zinc-200 bg-zinc-50 flex flex-wrap items-center justify-between gap-3">
             <div>
               <div class="flex items-center gap-1.5">
-                <h2 class="text-sm font-bold text-[#0B1F3A]">Log Aktivitas Operator (Audit Trail)</h2>
+                <h2 class="text-sm font-semibold text-zinc-950">Log Aktivitas Operator</h2>
                 ${renderInfoHint("Catatan otomatis seluruh aksi penting operator beserta waktu dan akun pelakunya untuk kebutuhan pertanggungjawaban administrasi.", "Apa itu Audit Trail")}
               </div>
               <p class="text-xs text-slate-500">Riwayat kronologis publikasi, kehadiran dewan, pengiriman WA, dan perubahan data sistem.</p>

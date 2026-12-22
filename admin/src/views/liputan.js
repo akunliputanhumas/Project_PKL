@@ -197,9 +197,9 @@ export function createLiputanViews(ctx) {
             </div>
           </div>
 
-          <div id="dash-wa-digest-panel" class="hidden px-4 sm:px-5 py-4 border-b border-slate-200 bg-[#FAF8F4] space-y-3 inline-bar-enter">
+          <div id="dash-wa-digest-panel" class="hidden px-4 sm:px-5 py-4 border-b border-zinc-200 bg-zinc-50 space-y-3 inline-bar-enter">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-xs font-bold text-[#0B1F3A]">Rekap Jadwal Liputan Hari Ini (${esc(formatDateShort(todayISO))})</div>
+              <div class="text-xs font-semibold text-zinc-950">Rekap Jadwal Liputan Hari Ini (${esc(formatDateShort(todayISO))})</div>
               <button type="button" id="dash-wa-digest-close" class="btn-ghost text-xs py-1 px-2">Tutup</button>
             </div>
             <div id="dash-wa-digest-status" class="hidden rounded-md border px-3 py-2 text-xs font-medium" role="status"></div>
@@ -207,7 +207,7 @@ export function createLiputanViews(ctx) {
             <div class="flex flex-wrap items-center justify-between gap-2">
               <input id="dash-wa-digest-target" type="text" value="${esc(getGowaConfig().defaultGroupJid || "")}" placeholder="Nomor WA / ID Grup (@g.us)..." class="field-input text-xs font-mono flex-1 min-w-[220px]" />
               <div class="flex flex-wrap items-center gap-2">
-                <button type="button" id="dash-wa-remind-btn" data-tip="Siapkan atau kirim pesan pengingat liputan untuk agenda hari ini yang belum diingatkan." class="btn-secondary text-xs py-1.5 px-3 min-h-[34px] text-[#0B1F3A] border-[#B9CEE9] bg-[#F2F7FC] hover:bg-[#E6F0FA]">
+                <button type="button" id="dash-wa-remind-btn" class="btn-secondary text-xs py-1.5 px-3 min-h-[34px]">
                   ${icon("clock", "w-3.5 h-3.5")}
                   <span>Pengingat H-1 Jam</span>
                 </button>

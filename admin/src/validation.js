@@ -12,9 +12,7 @@ export function clearFieldError(input) {
   const holder = input.closest("[data-field-group]") || input.parentElement;
   if (!holder) return;
   holder.querySelectorAll(".field-error[data-for]").forEach((el) => {
-    if (!input.id || el.getAttribute("data-for") === input.id) {
-      el.remove();
-    }
+    if (!input.id || el.getAttribute("data-for") === input.id) el.remove();
   });
 }
 
@@ -29,10 +27,7 @@ export function clearFormErrors(form) {
 
 export function setFieldError(input, message) {
   if (!input) return;
-  if (!message) {
-    clearFieldError(input);
-    return;
-  }
+  if (!message) { clearFieldError(input); return; }
   clearFieldError(input);
   input.classList.add("is-invalid");
   input.setAttribute("aria-invalid", "true");
@@ -50,10 +45,7 @@ export function bindLiveErrorClear(form) {
   if (!form || form.dataset.validationBound === "1") return;
   form.dataset.validationBound = "1";
   const handler = (e) => {
-    const target = e.target;
-    if (target && target.matches("input, select, textarea")) {
-      clearFieldError(target);
-    }
+    if (e.target && e.target.matches("input, select, textarea")) clearFieldError(e.target);
   };
   form.addEventListener("input", handler);
   form.addEventListener("change", handler);
@@ -80,94 +72,77 @@ export function applyValidationErrors(form, errors) {
 
 export function validateEmail(raw) {
   const val = sanitizePlainInput(raw);
-  if (!val) return "Email wajib diisi.";
-  if (val.length > 254) return "Email terlalu panjang (maksimal 254 karakter).";
-  if (CONTROL_CHARS_RE.test(val)) return "Email mengandung karakter tidak valid.";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val)) {
-    return "Format email tidak valid. Gunakan format seperti admin@instansi.go.id.";
-  }
+  if (!val) return "Email belum diisi.";
+  if (val.length > 254) return "Email maksimal 254 karakter.";
+  if (CONTROL_CHARS_RE.test(val)) return "Format email tidak valid.";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val)) return "Format email tidak valid.";
   return "";
 }
 
 export function validatePassword(raw) {
   const val = String(raw || "");
-  if (!val) return "Kata sandi wajib diisi.";
-  if (val.length < 6) return "Kata sandi minimal 6 karakter sesuai ketentuan akun admin.";
-  if (val.length > 128) return "Kata sandi terlalu panjang (maksimal 128 karakter).";
+  if (!val) return "Kata sandi belum diisi.";
+  if (val.length < 6) return "Kata sandi minimal 6 karakter.";
+  if (val.length > 128) return "Kata sandi maksimal 128 karakter.";
   return "";
 }
 
 function isRepetitiveNoise(val) {
   const compact = val.replace(/\s+/g, "").toLowerCase();
-  if (compact.length < 5) return false;
-  return new Set(compact).size === 1;
+  return compact.length >= 5 && new Set(compact).size === 1;
 }
 
 export function validateMeaningfulText(raw, label, { min = 2, max = 300, requireLetter = true, forbidDash = true } = {}) {
   const val = sanitizePlainInput(raw);
-  if (!val) return `${label} wajib diisi.`;
-  if (CONTROL_CHARS_RE.test(val)) return `${label} mengandung karakter kontrol yang tidak diperbolehkan.`;
-  if (forbidDash && /^[-–—_.]+$/.test(val)) {
-    return `${label} tidak boleh hanya berisi tanda baca atau garis hubung.`;
-  }
-  if (val.length < min) return `${label} terlalu singkat (minimal ${min} karakter).`;
-  if (val.length > max) return `${label} terlalu panjang (maksimal ${max} karakter).`;
-  if (requireLetter && !/[a-zA-Z\u00C0-\u024F]/.test(val)) {
-    return `${label} harus memuat huruf yang jelas, bukan hanya angka atau simbol.`;
-  }
-  if (isRepetitiveNoise(val)) {
-    return `${label} tidak terlihat valid karena berisi pengulangan karakter yang sama.`;
-  }
+  if (!val) return `${label} belum diisi.`;
+  if (CONTROL_CHARS_RE.test(val)) return `${label} memuat karakter tidak valid.`;
+  if (forbidDash && /^[-–—_.]+$/.test(val)) return `${label} tidak valid.`;
+  if (val.length < min) return `${label} minimal ${min} karakter.`;
+  if (val.length > max) return `${label} maksimal ${max} karakter.`;
+  if (requireLetter && !/[a-zA-Z\u00C0-\u024F]/.test(val)) return `${label} harus mengandung huruf.`;
+  if (isRepetitiveNoise(val)) return `Periksa kembali penulisan ${label.toLowerCase()}.`;
   return "";
 }
 
 export function validateOptionalText(raw, label, { min = 2, max = 300, requireLetter = false } = {}) {
   const val = sanitizePlainInput(raw);
   if (!val) return "";
-  if (CONTROL_CHARS_RE.test(val)) return `${label} mengandung karakter kontrol yang tidak diperbolehkan.`;
-  if (val.length < min) return `${label} terlalu singkat (minimal ${min} karakter jika diisi).`;
-  if (val.length > max) return `${label} terlalu panjang (maksimal ${max} karakter).`;
-  if (requireLetter && !/[a-zA-Z\u00C0-\u024F]/.test(val)) {
-    return `${label} harus memuat huruf yang jelas.`;
-  }
-  if (isRepetitiveNoise(val)) {
-    return `${label} tidak terlihat valid karena berisi pengulangan karakter yang sama.`;
-  }
+  if (CONTROL_CHARS_RE.test(val)) return `${label} memuat karakter tidak valid.`;
+  if (val.length < min) return `${label} minimal ${min} karakter.`;
+  if (val.length > max) return `${label} maksimal ${max} karakter.`;
+  if (requireLetter && !/[a-zA-Z\u00C0-\u024F]/.test(val)) return `${label} harus mengandung huruf.`;
+  if (isRepetitiveNoise(val)) return `Periksa kembali penulisan ${label.toLowerCase()}.`;
   return "";
 }
 
 export function validateDateISO(raw, label, { minYear = 2020, maxYear = 2035 } = {}) {
   const val = sanitizePlainInput(raw);
-  if (!val) return `${label} wajib diisi.`;
+  if (!val) return `${label} belum diisi.`;
   const m = val.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return `${label} tidak valid. Gunakan format tanggal YYYY-MM-DD.`;
+  if (!m) return `Format ${label.toLowerCase()} tidak valid.`;
   const y = Number(m[1]);
   const mo = Number(m[2]);
   const d = Number(m[3]);
-  if (y < minYear || y > maxYear) {
-    return `Tahun pada ${label.toLowerCase()} tidak masuk akal (${y}). Gunakan rentang tahun ${minYear}–${maxYear}.`;
-  }
+  if (y < minYear || y > maxYear) return `Tahun harus antara ${minYear}–${maxYear}.`;
   const check = new Date(y, mo - 1, d);
   if (check.getFullYear() !== y || check.getMonth() !== mo - 1 || check.getDate() !== d) {
-    return `${label} bukan tanggal kalender yang valid.`;
+    return `${label} tidak valid.`;
   }
   return "";
 }
 
 export function validateTime24h(raw, label) {
   const val = sanitizePlainInput(raw);
-  if (!val) return `${label} wajib diisi.`;
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(val)) {
-    return `${label} tidak valid. Gunakan format jam 24-jam (00:00–23:59).`;
-  }
+  if (!val) return `${label} belum diisi.`;
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(val)) return `Format jam tidak sesuai (contoh: 09:30).`;
   return "";
 }
 
 export function validateOptionalUrl(raw, label, { max = 1000, allowLocalhost = true } = {}) {
   const val = sanitizePlainInput(raw);
   if (!val) return "";
-  if (val.length > max) return `${label} terlalu panjang (maksimal ${max} karakter).`;
-  if (/\s/.test(val)) return `${label} tidak boleh mengandung spasi.`;
+  if (val.length > max) return `${label} maksimal ${max} karakter.`;
+  if (/\s/.test(val)) return `${label} tidak boleh memuat spasi.`;
   try {
     const parsed = new URL(val);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
@@ -175,11 +150,9 @@ export function validateOptionalUrl(raw, label, { max = 1000, allowLocalhost = t
     }
     const host = parsed.hostname || "";
     const isLocal = allowLocalhost && (host === "localhost" || host === "127.0.0.1");
-    if (!host || (!isLocal && !host.includes("."))) {
-      return `${label} tidak memiliki alamat domain yang valid.`;
-    }
+    if (!host || (!isLocal && !host.includes("."))) return `Domain pada ${label.toLowerCase()} tidak valid.`;
   } catch {
-    return `${label} bukan tautan URL yang valid. Pastikan diawali https://.`;
+    return `Format URL pada ${label.toLowerCase()} tidak valid.`;
   }
   return "";
 }
@@ -187,22 +160,11 @@ export function validateOptionalUrl(raw, label, { max = 1000, allowLocalhost = t
 export function validateOptionalIndoPhone(raw, label = "Nomor WhatsApp") {
   const val = sanitizePlainInput(raw);
   if (!val) return "";
-  if (/[a-zA-Z]/.test(val)) {
-    return `${label} tidak boleh mengandung huruf.`;
-  }
-  if (!/^[0-9+()\s-]+$/.test(val)) {
-    return `${label} mengandung karakter yang tidak valid.`;
-  }
+  if (/[a-zA-Z]/.test(val) || !/^[0-9+()\s-]+$/.test(val)) return `${label} hanya boleh berisi angka.`;
   const digits = val.replace(/\D/g, "");
-  if (digits.length < 9 || digits.length > 15) {
-    return `${label} tidak masuk akal (${digits.length} digit). Masukkan 9–15 digit angka, misalnya 081234567890.`;
-  }
-  if (!digits.startsWith("08") && !digits.startsWith("62")) {
-    return `${label} harus diawali 08 atau 62 (kode Indonesia).`;
-  }
-  if (new Set(digits.slice(2)).size <= 1) {
-    return `${label} terlihat tidak valid (angka berulang sama semua).`;
-  }
+  if (digits.length < 9 || digits.length > 15) return `${label} harus 9–15 digit (contoh: 081234567890).`;
+  if (!digits.startsWith("08") && !digits.startsWith("62")) return `${label} harus diawali 08 atau 62.`;
+  if (new Set(digits.slice(2)).size <= 1) return `Periksa kembali ${label.toLowerCase()}.`;
   return "";
 }
 
@@ -211,21 +173,11 @@ const ALLOWED_PHOTO_EXTS = /\.(jpe?g|png|webp)$/i;
 
 export function validatePhotoFile(file, { maxMb = 5 } = {}) {
   if (!file) return "";
-  if (typeof file.size !== "number" || file.size <= 0) {
-    return "Berkas foto kosong (0 byte). Pilih file gambar yang valid.";
-  }
-  if (file.size < 100) {
-    return "Berkas foto rusak atau tidak lengkap.";
-  }
-  if (!ALLOWED_PHOTO_TYPES.has(file.type)) {
-    return "Format foto harus JPG, PNG, atau WebP.";
-  }
-  if (file.name && !ALLOWED_PHOTO_EXTS.test(file.name)) {
-    return "Ekstensi berkas foto harus .jpg, .jpeg, .png, atau .webp.";
-  }
-  if (file.size > maxMb * 1024 * 1024) {
-    return `Ukuran foto maksimal ${maxMb} MB agar cepat dimuat.`;
-  }
+  if (typeof file.size !== "number" || file.size <= 0) return "File foto kosong.";
+  if (file.size < 100) return "File foto rusak.";
+  if (!ALLOWED_PHOTO_TYPES.has(file.type)) return "Format foto harus JPG, PNG, atau WebP.";
+  if (file.name && !ALLOWED_PHOTO_EXTS.test(file.name)) return "Ekstensi file harus .jpg, .png, atau .webp.";
+  if (file.size > maxMb * 1024 * 1024) return `Ukuran foto maksimal ${maxMb} MB.`;
   return "";
 }
 
@@ -243,40 +195,29 @@ export async function validatePhotoFileDeep(file, { maxMb = 5 } = {}) {
   const basicErr = validatePhotoFile(file, { maxMb });
   if (basicErr) return basicErr;
   try {
-    const headerBuf = await file.slice(0, 16).arrayBuffer();
-    const bytes = new Uint8Array(headerBuf);
-    if (!matchesImageSignature(bytes)) {
-      return "Isi berkas bukan gambar JPG, PNG, atau WebP yang asli (berkas rusak atau ekstensi diubah).";
-    }
+    const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    if (!matchesImageSignature(bytes)) return "File bukan gambar JPG, PNG, atau WebP yang valid.";
   } catch {
-    return "Berkas foto tidak dapat dibaca. Pilih ulang file gambar.";
+    return "File gambar tidak dapat dibaca.";
   }
   return "";
 }
 
 export async function validateLogoFile(file) {
-  if (!file) return "Pilih berkas logo terlebih dahulu.";
-  if (typeof file.size !== "number" || file.size <= 0) {
-    return "Berkas logo kosong (0 byte).";
-  }
-  if (file.size > 2 * 1024 * 1024) {
-    return "Ukuran berkas logo maksimal 2 MB.";
-  }
+  if (!file) return "Pilih file logo terlebih dahulu.";
+  if (typeof file.size !== "number" || file.size <= 0) return "File logo kosong.";
+  if (file.size > 2 * 1024 * 1024) return "Ukuran logo maksimal 2 MB.";
   if (file.type === "image/svg+xml" || (file.name && /\.svg$/i.test(file.name))) {
-    if (file.size > 90 * 1024) {
-      return "Ukuran file SVG logo maksimal 90 KB.";
-    }
+    if (file.size > 90 * 1024) return "Ukuran file SVG maksimal 90 KB.";
     try {
       const txt = await file.text();
-      if (!/<svg[\s>]/i.test(txt)) {
-        return "Berkas SVG tidak valid.";
-      }
+      if (!/<svg[\s>]/i.test(txt)) return "File SVG tidak valid.";
       if (/<script\b|javascript:|on[a-z]+\s*=|<iframe\b|<foreignObject\b|<embed\b|<object\b/i.test(txt)) {
-        return "Berkas SVG ditolak karena mengandung skrip atau elemen yang tidak aman.";
+        return "File SVG memuat elemen yang tidak diizinkan.";
       }
       return "";
     } catch {
-      return "Gagal membaca berkas SVG logo.";
+      return "File SVG tidak dapat dibaca.";
     }
   }
   return validatePhotoFileDeep(file, { maxMb: 2 });
@@ -284,7 +225,7 @@ export async function validateLogoFile(file) {
 
 export function validateOnlineForAction(actionLabel = "menyimpan data") {
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
-    return `Koneksi internet terputus. Sambungkan jaringan terlebih dahulu sebelum ${actionLabel}.`;
+    return `Tidak ada koneksi internet untuk ${actionLabel}.`;
   }
   return "";
 }

@@ -399,7 +399,7 @@ export function createDewanViews(ctx) {
               ${renderInfoHint("Agenda rapat berdiri sendiri (terpisah dari jadwal liputan) khusus untuk pencatatan daftar hadir anggota DPRD.")}
             </div>
             <div class="flex flex-wrap items-center gap-2 shrink-0">
-              <a href="${esc(signageUrl)}" target="_blank" rel="noopener noreferrer" id="btn-open-signage" data-tip="Buka tampilan Layar TV 16:9 di Portal Publik untuk monitor ruang rapat atau lobi." class="btn-secondary text-xs py-1.5 px-3 text-[#0B1F3A]">
+              <a href="${esc(signageUrl)}" target="_blank" rel="noopener noreferrer" id="btn-open-signage" class="btn-secondary text-xs py-1.5 px-3 text-zinc-900">
                 ${icon("tv", "w-3.5 h-3.5")}
                 <span>Layar TV</span>
               </a>

@@ -24,6 +24,8 @@ import { createArsipLaporanViews } from "./views/arsip-laporan.js";
 import { createPeliputViews } from "./views/peliput.js";
 import { createDewanViews } from "./views/dewan.js";
 import { createPagesViews } from "./views/pages.js";
+import { initChatbotDrawer } from "./chatbot/widget.js";
+import { getActiveComposerContext } from "./news-composer.js";
 
 const { STAGES } = CONSTANTS;
 
@@ -228,7 +230,7 @@ const { STAGES } = CONSTANTS;
       },
       info: {
         box: "bg-parliament-50 border-[#B9CEE9] text-parliament-950",
-        bar: "bg-[#0B1F3A]/65",
+        bar: "bg-zinc-900/70",
         ico: "info"
       }
     };
@@ -869,6 +871,14 @@ const { STAGES } = CONSTANTS;
 
     dom.orgSettingsBtn?.addEventListener("click", () => {
       requestLeaveForm(() => openOrgSettingsPage());
+    });
+    const chatbot = initChatbotDrawer({
+      rootEl: document.getElementById("chatbot-drawer-root"),
+      store,
+      getComposerContext: () => getActiveComposerContext()
+    });
+    document.getElementById("topbar-chatbot-btn")?.addEventListener("click", () => {
+      chatbot.toggle();
     });
     dom.topbarLogoutBtn?.addEventListener("click", async () => {
       requestLeaveForm(async () => {

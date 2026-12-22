@@ -1,19 +1,35 @@
 const ALLOWED_TAGS = new Set([
   "P", "BR", "H2", "H3", "H4", "STRONG", "B", "EM", "I", "U", "S", "STRIKE",
-  "SUB", "SUP", "MARK", "BLOCKQUOTE", "UL", "OL", "LI", "HR", "SPAN", "A", "DIV",
-  "FIGURE", "FIGCAPTION", "IMG", "TABLE", "THEAD", "TBODY", "TR", "TH", "TD", "ASIDE"
+  "SUB", "SUP", "MARK", "CODE", "PRE", "BLOCKQUOTE", "UL", "OL", "LI", "HR",
+  "SPAN", "A", "DIV", "FIGURE", "FIGCAPTION", "IMG", "TABLE", "THEAD", "TBODY",
+  "TR", "TH", "TD", "ASIDE"
 ]);
 
 const ALLOWED_ALIGN = new Set(["left", "center", "right", "justify"]);
-const ALLOWED_LINE_HEIGHT = new Set(["1.4", "1.5", "1.6", "1.75", "1.8", "2", "2.0"]);
-const ALLOWED_CALLOUT = new Set(["info", "fact", "quote"]);
+const ALLOWED_LINE_HEIGHT = new Set(["1.15", "1.3", "1.4", "1.5", "1.6", "1.65", "1.75", "1.8", "2", "2.0", "2.2"]);
+const ALLOWED_LETTER_SPACING = new Set(["0em", "0px", "-0.02em", "0.02em", "0.05em", "0.1em"]);
+const ALLOWED_TEXT_TRANSFORM = new Set(["uppercase", "lowercase", "capitalize"]);
+const ALLOWED_CALLOUT = new Set(["info", "fact", "quote", "note"]);
+const ALLOWED_FIG_ALIGN = new Set(["left", "center", "right", "full"]);
+const ALLOWED_FIG_SIZE = new Set(["sm", "md", "lg", "full"]);
 
 const FONT_FAMILY_MAP = {
-  "plus jakarta sans": "'Plus Jakarta Sans', system-ui, sans-serif",
   "newsreader": "'Newsreader', Georgia, serif",
+  "merriweather": "'Merriweather', Georgia, serif",
+  "lora": "'Lora', Georgia, serif",
+  "source serif 4": "'Source Serif 4', Georgia, serif",
+  "playfair display": "'Playfair Display', Georgia, serif",
+  "pt serif": "'PT Serif', Georgia, serif",
+  "georgia": "Georgia, serif",
   "times new roman": "'Times New Roman', Times, serif",
   "times": "'Times New Roman', Times, serif",
-  "georgia": "Georgia, serif",
+  "ibm plex sans": "'IBM Plex Sans', system-ui, sans-serif",
+  "plus jakarta sans": "'Plus Jakarta Sans', system-ui, sans-serif",
+  "inter": "'Inter', system-ui, sans-serif",
+  "roboto": "'Roboto', Arial, sans-serif",
+  "open sans": "'Open Sans', Arial, sans-serif",
+  "poppins": "'Poppins', system-ui, sans-serif",
+  "montserrat": "'Montserrat', system-ui, sans-serif",
   "arial": "Arial, Helvetica, sans-serif",
   "helvetica": "Arial, Helvetica, sans-serif",
   "calibri": "Calibri, 'Segoe UI', sans-serif",
@@ -21,29 +37,18 @@ const FONT_FAMILY_MAP = {
   "verdana": "Verdana, Geneva, sans-serif",
   "tahoma": "Tahoma, Geneva, sans-serif",
   "trebuchet ms": "'Trebuchet MS', sans-serif",
+  "ibm plex mono": "'IBM Plex Mono', monospace",
   "courier new": "'Courier New', Courier, monospace",
   "courier": "'Courier New', Courier, monospace"
 };
 
 const LEGACY_FONT_SIZE_MAP = {
-  "1": "12px",
-  "2": "13px",
-  "3": "15px",
-  "4": "17px",
-  "5": "20px",
-  "6": "24px",
-  "7": "32px"
+  "1": "12px", "2": "13px", "3": "15px", "4": "17px", "5": "20px", "6": "24px", "7": "32px"
 };
 
 const NAMED_FONT_SIZE_MAP = {
-  "xx-small": "11px",
-  "x-small": "12px",
-  "small": "13px",
-  "medium": "15px",
-  "large": "18px",
-  "x-large": "22px",
-  "xx-large": "28px",
-  "-webkit-xxx-large": "32px"
+  "xx-small": "10px", "x-small": "12px", "small": "13px", "medium": "15px",
+  "large": "18px", "x-large": "22px", "xx-large": "28px", "-webkit-xxx-large": "36px"
 };
 
 const STRIP_SUBTREE_TAGS = new Set([
@@ -63,6 +68,16 @@ function safeHref(raw) {
   return "";
 }
 
+function safeHttpsImageSrc(raw) {
+  const s = String(raw || "").trim();
+  if (!s || s.length > 1000 || /\s/.test(s)) return "";
+  try {
+    const u = new URL(s);
+    if (u.protocol === "https:" && u.hostname && u.hostname.includes(".")) return u.href;
+  } catch {}
+  return "";
+}
+
 function sanitizeColor(raw) {
   const s = String(raw || "").trim().toLowerCase();
   if (!s || s === "transparent" || s === "inherit" || s === "initial") return "";
@@ -78,9 +93,7 @@ function sanitizeColor(raw) {
   if (rgbaMatch) {
     const [r, g, b, a] = [Number(rgbaMatch[1]), Number(rgbaMatch[2]), Number(rgbaMatch[3]), Number(rgbaMatch[4])];
     if (a <= 0.01) return "";
-    if (r <= 255 && g <= 255 && b <= 255 && a <= 1) {
-      return `rgba(${r},${g},${b},${a})`;
-    }
+    if (r <= 255 && g <= 255 && b <= 255 && a <= 1) return `rgba(${r},${g},${b},${a})`;
   }
   return "";
 }
@@ -99,30 +112,18 @@ function sanitizeFontSize(raw) {
   const pxMatch = s.match(/^(\d{1,2}(?:\.\d{1,2})?)px$/);
   if (pxMatch) {
     const n = Math.round(Number(pxMatch[1]));
-    if (n >= 11 && n <= 40) return `${n}px`;
+    if (n >= 10 && n <= 48) return `${n}px`;
   }
   const ptMatch = s.match(/^(\d{1,2}(?:\.\d{1,2})?)pt$/);
   if (ptMatch) {
     const n = Math.round(Number(ptMatch[1]) * 1.333);
-    if (n >= 11 && n <= 40) return `${n}px`;
+    if (n >= 10 && n <= 48) return `${n}px`;
   }
   const remMatch = s.match(/^(\d(?:\.\d{1,3})?)rem$/);
   if (remMatch) {
     const n = Math.round(Number(remMatch[1]) * 16);
-    if (n >= 11 && n <= 40) return `${n}px`;
+    if (n >= 10 && n <= 48) return `${n}px`;
   }
-  return "";
-}
-
-function safeHttpsImageSrc(raw) {
-  const s = String(raw || "").trim();
-  if (!s || s.length > 1000 || /\s/.test(s)) return "";
-  try {
-    const u = new URL(s);
-    if (u.protocol === "https:" && u.hostname && u.hostname.includes(".")) {
-      return u.href;
-    }
-  } catch {}
   return "";
 }
 
@@ -146,6 +147,15 @@ function sanitizeInlineStyle(el) {
   const lh = String(el.style?.lineHeight || "").trim();
   if (ALLOWED_LINE_HEIGHT.has(lh)) parts.push(`line-height:${lh}`);
 
+  const ls = String(el.style?.letterSpacing || "").trim().toLowerCase();
+  if (ALLOWED_LETTER_SPACING.has(ls) && ls !== "0em" && ls !== "0px") parts.push(`letter-spacing:${ls}`);
+
+  const ti = String(el.style?.textIndent || "").trim().toLowerCase();
+  if (ti === "2em" || ti === "32px") parts.push("text-indent:2em");
+
+  const tt = String(el.style?.textTransform || "").trim().toLowerCase();
+  if (ALLOWED_TEXT_TRANSFORM.has(tt)) parts.push(`text-transform:${tt}`);
+
   const ml = String(el.style?.marginLeft || "").trim().toLowerCase();
   if (/^(24|48|72|96)px$/.test(ml)) parts.push(`margin-left:${ml}`);
 
@@ -161,9 +171,7 @@ function cleanNode(node, doc, depth = 0) {
   if (node.nodeType !== Node.ELEMENT_NODE) return null;
 
   const tag = node.tagName.toUpperCase();
-  if (STRIP_SUBTREE_TAGS.has(tag)) {
-    return null;
-  }
+  if (STRIP_SUBTREE_TAGS.has(tag)) return null;
 
   if (tag === "FONT") {
     const span = doc.createElement("span");
@@ -207,13 +215,19 @@ function cleanNode(node, doc, depth = 0) {
   }
 
   const out = doc.createElement(outTag);
-
   const style = sanitizeInlineStyle(node);
   if (style) out.setAttribute("style", style);
 
   if (outTag === "aside") {
     const callout = String(node.getAttribute("data-callout") || "info").trim().toLowerCase();
     out.setAttribute("data-callout", ALLOWED_CALLOUT.has(callout) ? callout : "info");
+  }
+
+  if (outTag === "figure") {
+    const figAlign = String(node.getAttribute("data-align") || "").trim().toLowerCase();
+    const figSize = String(node.getAttribute("data-size") || "").trim().toLowerCase();
+    if (ALLOWED_FIG_ALIGN.has(figAlign)) out.setAttribute("data-align", figAlign);
+    if (ALLOWED_FIG_SIZE.has(figSize)) out.setAttribute("data-size", figSize);
   }
 
   if (outTag === "td" || outTag === "th") {
@@ -243,10 +257,7 @@ function cleanNode(node, doc, depth = 0) {
     if (cleaned) out.appendChild(cleaned);
   });
 
-  if (outTag === "figure" && !out.querySelector("img")) {
-    return null;
-  }
-
+  if (outTag === "figure" && !out.querySelector("img")) return null;
   return out;
 }
 
