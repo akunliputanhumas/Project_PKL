@@ -1,4 +1,5 @@
 import { renderNewsComposerPage } from "../news-composer.js";
+import { filterAndRankByQuery } from "../fuzzy.js";
 import {
   CATEGORY_PALETTE,
   STAGE_STYLES,
@@ -526,10 +527,10 @@ export function createLiputanViews(ctx) {
 
   
   function getFilteredJadwalItems() {
-    const q = state.jadwal.search.trim().toLowerCase();
+    const q = state.jadwal.search.trim();
     const todayIso = toISODate(new Date());
     const scope = state.jadwal.scope || "semua";
-    return store.getItems()
+    const base = store.getItems()
       .filter((item) => {
         if (scope === "mendatang") {
           if (item.status === "Publikasi") return false;
@@ -539,10 +540,6 @@ export function createLiputanViews(ctx) {
         }
         if (state.jadwal.category !== "Semua" && item.kategori.toLowerCase() !== state.jadwal.category.toLowerCase()) return false;
         if (state.jadwal.status !== "Semua" && item.status !== state.jadwal.status) return false;
-        if (q) {
-          const hay = `${item.judul} ${item.kategori} ${item.lokasi} ${item.pic} ${item.penulis || ""} ${item.dresscode || ""} ${item.catatan}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
         return true;
       })
       .sort((a, b) => {
@@ -553,8 +550,13 @@ export function createLiputanViews(ctx) {
         }
         const cmp = (b.tanggal || "").localeCompare(a.tanggal || "");
         if (cmp !== 0) return cmp;
-        return (a.waktu || "").localeCompare(b.waktu || "");
+        return (b.waktu || "").localeCompare(a.waktu || "");
       });
+    if (!q) return base;
+    return filterAndRankByQuery(base, q, (item) => ({
+      primary: item.judul,
+      secondary: `${item.kategori} ${item.lokasi} ${item.pic} ${item.penulis || ""} ${item.dresscode || ""} ${item.catatan}`
+    }));
   }
 
   function renderJadwal() {
@@ -992,15 +994,16 @@ export function createLiputanViews(ctx) {
     if (!boardContainer) return;
 
     const allItems = store.getItems();
-    const q = state.produksi.search.trim().toLowerCase();
-    const filtered = allItems.filter((item) => {
-      if (state.produksi.category !== "Semua" && item.kategori.toLowerCase() !== state.produksi.category.toLowerCase()) return false;
-      if (q) {
-        const hay = `${item.judul} ${item.kategori} ${item.lokasi} ${item.pic} ${item.dresscode || ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
+    const q = state.produksi.search.trim();
+    const byCat = allItems.filter((item) =>
+      state.produksi.category === "Semua" || item.kategori.toLowerCase() === state.produksi.category.toLowerCase()
+    );
+    const filtered = q
+      ? filterAndRankByQuery(byCat, q, (item) => ({
+          primary: item.judul,
+          secondary: `${item.kategori} ${item.lokasi} ${item.pic} ${item.dresscode || ""}`
+        }))
+      : byCat;
 
     const countEl = document.getElementById("kanban-active-count");
     if (countEl) {

@@ -1,4 +1,5 @@
 import { downloadPublicationPdfReport } from "../pdf.js";
+import { filterAndRankByQuery } from "../fuzzy.js";
 import {
   CATEGORY_PALETTE,
   STAGE_STYLES,
@@ -63,26 +64,28 @@ export function createArsipLaporanViews(ctx) {
   const flashButtonLabel = (...a) => ctx.flashButtonLabel(...a);
 
   function getFilteredArchiveItems() {
-    const q = state.arsip.search.trim().toLowerCase();
+    const q = state.arsip.search.trim();
     const base = state.arsip.statusFilter === "Terjadwal"
       ? store.getItems().filter((it) => it.status === "Terjadwal")
       : state.arsip.statusFilter === "Semua"
         ? store.getItems()
         : store.getPublishedItems();
 
-    return base.filter((item) => {
+    const scoped = base.filter((item) => {
       if (state.arsip.category !== "Semua" && item.kategori.toLowerCase() !== state.arsip.category.toLowerCase()) return false;
       if (state.arsip.month !== "Semua") {
         const d = new Date(item.publishedAt || item.tanggal);
         const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
         if (key !== state.arsip.month) return false;
       }
-      if (q) {
-        const hay = `${item.judul} ${item.kategori} ${item.lokasi} ${item.pic} ${item.editor || ""} ${item.publisher || ""} ${item.catatan}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
       return true;
     });
+
+    if (!q) return scoped;
+    return filterAndRankByQuery(scoped, q, (item) => ({
+      primary: item.judul,
+      secondary: `${item.kategori} ${item.lokasi} ${item.pic} ${item.penulis || ""} ${item.editor || ""} ${item.publisher || ""} ${item.catatan}`
+    }));
   }
 
   function renderArsip() {
@@ -673,7 +676,7 @@ export function createArsipLaporanViews(ctx) {
       create: { label: "Buat Baru", cls: "bg-sky-50 text-sky-800 border-sky-200" },
       update: { label: "Perbarui", cls: "bg-slate-100 text-slate-700 border-slate-300" },
       delete: { label: "Hapus", cls: "bg-red-50 text-red-800 border-red-200" },
-      qr_checkin: { label: "QR Check-in", cls: "bg-emerald-50 text-emerald-900 border-emerald-300" },
+      qr_checkin: { label: "Kehadiran", cls: "bg-emerald-50 text-emerald-900 border-emerald-300" },
       gowa_send: { label: "Kirim WA", cls: "bg-teal-50 text-teal-800 border-teal-200" },
       ai_draft: { label: "Draf AI", cls: "bg-indigo-50 text-indigo-800 border-indigo-200" },
       peliput_status: { label: "Status Peliput", cls: "bg-sky-50 text-sky-900 border-sky-200" },
@@ -995,7 +998,7 @@ export function createArsipLaporanViews(ctx) {
                 <h2 class="text-sm font-bold text-[#0B1F3A]">Log Aktivitas Operator (Audit Trail)</h2>
                 ${renderInfoHint("Catatan otomatis seluruh aksi penting operator beserta waktu dan akun pelakunya untuk kebutuhan pertanggungjawaban administrasi.", "Apa itu Audit Trail")}
               </div>
-              <p class="text-xs text-slate-500">Riwayat kronologis publikasi, QR check-in, pengiriman WA, dan perubahan data sistem.</p>
+              <p class="text-xs text-slate-500">Riwayat kronologis publikasi, kehadiran dewan, pengiriman WA, dan perubahan data sistem.</p>
             </div>
             <select id="laporan-audit-filter" aria-label="Filter jenis aktivitas" class="field-input w-auto min-w-[170px] py-1.5 min-h-[34px] text-xs bg-white">
               <option value="Semua" ${auditFilter === "Semua" ? "selected" : ""}>Semua Aktivitas (${auditLogs.length})</option>

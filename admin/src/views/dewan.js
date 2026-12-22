@@ -1,13 +1,6 @@
 import { buildDewanPhotoPath } from "../firebase.js";
 import { downloadAttendancePdfReport } from "../pdf.js";
-import {
-  buildDewanQrPayload,
-  parseDewanQrPayload,
-  generateQrSvg,
-  generateQrDataUrl,
-  downloadPrintableDewanQrHtml,
-  decodeQrFromImageFile
-} from "../qr.js";
+import { filterAndRankByQuery } from "../fuzzy.js";
 import { pulseElement } from "../motion.js";
 import {
   CATEGORY_PALETTE,
@@ -98,7 +91,7 @@ export function createDewanViews(ctx) {
         <div class="flex flex-col xl:flex-row xl:items-end justify-between gap-4">
           <div>
             <h1 class="text-xl font-semibold tracking-tight text-slate-900">Kehadiran Dewan</h1>
-            <p class="mt-0.5 text-xs text-slate-500">Kelola agenda rapat mandiri, pencatatan daftar hadir anggota DPRD, dan kartu QR check-in.</p>
+            <p class="mt-0.5 text-xs text-slate-500">Kelola agenda rapat mandiri dan pencatatan daftar hadir anggota DPRD.</p>
           </div>
           <div class="inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 border border-slate-300 self-start xl:self-auto" role="tablist" aria-label="Submenu Kehadiran Dewan">
             <button
@@ -392,7 +385,6 @@ export function createDewanViews(ctx) {
     const activeMeeting = meetings.find((m) => m.id === state.dewan.selectedJadwalId) || null;
     const summary = activeMeeting ? store.getAttendanceSummary(activeMeeting.id) : { total: 0, hadir: 0, izin: 0, sakit: 0, belumHadir: 0, quorumPct: 0 };
     const filterOpts = store.getDewanFilterOptions();
-    const allDewanMembers = store.getDewan();
     const portalBase = (store.getBranding().publicPortalUrl || "http://127.0.0.1:4174").replace(/\/+$/g, "");
     const signageUrl = `${portalBase}/#signage`;
 
@@ -406,14 +398,6 @@ export function createDewanViews(ctx) {
               ${renderInfoHint("Agenda rapat berdiri sendiri (terpisah dari jadwal liputan) khusus untuk pencatatan daftar hadir anggota DPRD.")}
             </div>
             <div class="flex flex-wrap items-center gap-2 shrink-0">
-              <button type="button" id="btn-toggle-qr-checkin" data-tip="Tandai Hadir cepat pakai scanner QR USB, pilih kode anggota, atau unggah file gambar QR." class="btn-secondary text-xs py-1.5 px-3 ${state.dewan.showQrPanel ? "bg-parliament-50 border-parliament-900 text-parliament-900" : ""}" ${!activeMeeting ? "disabled" : ""}>
-                ${icon("qrCode", "w-3.5 h-3.5")}
-                <span>QR Check-in</span>
-              </button>
-              <button type="button" id="btn-print-qr-cards" data-tip="Buka halaman daftar Kartu QR tiap anggota dewan siap cetak A4 atau unduh PNG." class="btn-secondary text-xs py-1.5 px-3" ${allDewanMembers.length === 0 ? "disabled" : ""}>
-                ${icon("printer", "w-3.5 h-3.5")}
-                <span>Kartu QR Dewan</span>
-              </button>
               <a href="${esc(signageUrl)}" target="_blank" rel="noopener noreferrer" id="btn-open-signage" data-tip="Buka tampilan Layar TV 16:9 di Portal Publik untuk monitor ruang rapat atau lobi." class="btn-secondary text-xs py-1.5 px-3 text-[#0B1F3A]">
                 ${icon("tv", "w-3.5 h-3.5")}
                 <span>Layar TV</span>
@@ -483,66 +467,23 @@ export function createDewanViews(ctx) {
           `}
         </section>
 
-        ${state.dewan.showQrPanel && activeMeeting ? `
-          <section id="qr-checkin-panel" aria-label="Stasiun QR Check-in Kehadiran Dewan" class="bg-white border border-[#0B1F3A]/30 rounded-lg shadow-panel overflow-hidden inline-bar-enter">
-            <div class="px-4 py-3 bg-[#0B1F3A] text-white border-b-2 border-[#C99D44] flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                ${icon("qrCode", "w-4 h-4 text-[#DFB864]")}
-                <div>
-                  <div class="text-xs font-bold tracking-wide uppercase">Stasiun QR Check-in Kehadiran</div>
-                  <div class="text-[11px] text-slate-300">Rapat aktif: ${esc(activeMeeting.judul)}</div>
-                </div>
-              </div>
-              <button type="button" id="qr-checkin-close" class="text-xs font-semibold text-slate-200 hover:text-white px-2 py-1 rounded hover:bg-white/10">Tutup</button>
-            </div>
-            <div class="p-4 space-y-3 bg-[#FAF8F4]">
-              <p class="text-xs text-slate-600">
-                Arahkan <strong>scanner QR USB</strong> ke kotak di bawah, pilih nama/kode anggota, atau unggah gambar <strong>QR (.png/.jpg)</strong> untuk menandai <strong>Hadir</strong> otomatis.
-              </p>
-              <form id="qr-checkin-form" novalidate class="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                <input
-                  id="qr-checkin-input"
-                  type="text"
-                  list="qr-dewan-datalist"
-                  autocomplete="off"
-                  placeholder="Scan QR USB atau pilih kode DPRD-DEWAN:... lalu tekan Enter"
-                  class="field-input flex-1 font-mono text-xs bg-white"
-                />
-                <datalist id="qr-dewan-datalist">
-                  ${allDewanMembers.filter((m) => m.aktif !== false).map((m) => `<option value="${esc(buildDewanQrPayload(m.id))}">${esc(m.nama)} — ${esc(m.fraksi || m.komisi || "")}</option>`).join("")}
-                </datalist>
-                <button type="submit" id="qr-checkin-submit" class="btn-primary text-xs py-2 px-3.5 shrink-0">
-                  ${icon("checkCircle", "w-3.5 h-3.5")}
-                  <span>Check-in Hadir</span>
-                </button>
-                <button type="button" id="qr-file-scan-btn" data-tip="Unggah gambar QR (.png / .jpg) anggota dewan untuk langsung dicatat Hadir." class="btn-secondary text-xs py-2 px-3 shrink-0">
-                  ${icon("upload", "w-3.5 h-3.5")}
-                  <span>Pindai Gambar QR</span>
-                </button>
-                <input id="qr-file-scan-input" type="file" accept="image/*" class="hidden" />
-              </form>
-              <div id="qr-checkin-status" class="hidden rounded-md border px-3 py-2 text-xs font-medium inline-bar-enter" role="status"></div>
-            </div>
-          </section>
-        ` : ""}
-
         <!-- Ringkasan Kehadiran -->
         <section aria-label="Ringkasan Kehadiran" data-motion-stagger class="bg-white border border-slate-200 rounded-lg overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-slate-200">
           <div class="px-4 py-3.5">
             <p class="text-xs font-medium text-slate-500">Terdaftar</p>
-            <p class="mt-1 text-2xl font-semibold text-slate-900 tabular-nums" data-motion-count="${summary.total}">${summary.total}</p>
+            <p data-summary-total class="mt-1 text-2xl font-semibold text-slate-900 tabular-nums" data-motion-count="${summary.total}">${summary.total}</p>
           </div>
           <div class="px-4 py-3.5">
             <p class="text-xs font-medium text-emerald-700">Hadir</p>
-            <p class="mt-1 text-2xl font-semibold text-emerald-700 tabular-nums">${summary.hadir} <span class="text-sm font-medium text-slate-500">(${summary.quorumPct}%)</span></p>
+            <p data-summary-hadir class="mt-1 text-2xl font-semibold text-emerald-700 tabular-nums">${summary.hadir} <span class="text-sm font-medium text-slate-500">(${summary.quorumPct}%)</span></p>
           </div>
           <div class="px-4 py-3.5">
             <p class="text-xs font-medium text-amber-800">Izin / Sakit</p>
-            <p class="mt-1 text-2xl font-semibold text-amber-700 tabular-nums">${summary.izin + summary.sakit} <span class="text-xs font-normal text-slate-500">(${summary.izin} izin · ${summary.sakit} sakit)</span></p>
+            <p data-summary-izinsakit class="mt-1 text-2xl font-semibold text-amber-700 tabular-nums">${summary.izin + summary.sakit} <span class="text-xs font-normal text-slate-500">(${summary.izin} izin · ${summary.sakit} sakit)</span></p>
           </div>
           <div class="px-4 py-3.5">
             <p class="text-xs font-medium text-slate-500">Belum Hadir</p>
-            <p class="mt-1 text-2xl font-semibold text-slate-700 tabular-nums" data-motion-count="${summary.belumHadir}">${summary.belumHadir}</p>
+            <p data-summary-belum class="mt-1 text-2xl font-semibold text-slate-700 tabular-nums" data-motion-count="${summary.belumHadir}">${summary.belumHadir}</p>
           </div>
         </section>
 
@@ -552,9 +493,9 @@ export function createDewanViews(ctx) {
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="text-sm font-semibold text-slate-900">Daftar Hadir Peserta</div>
               <div class="flex flex-wrap items-center gap-2">
-                ${activeMeeting && summary.belumHadir > 0 ? (
-                  state.dewan.confirmBulkHadir ? `
-                    <span class="text-xs font-medium text-emerald-800">Tandai ${summary.belumHadir} belum hadir?</span>
+                <span data-bulk-hadir-wrap class="${activeMeeting && summary.belumHadir > 0 ? "inline-flex items-center gap-2" : "hidden"}">
+                  ${state.dewan.confirmBulkHadir ? `
+                    <span class="text-xs font-medium text-emerald-800">Tandai <span data-bulk-belum-count>${summary.belumHadir}</span> belum hadir?</span>
                     <button type="button" id="dewan-bulk-hadir-confirm" class="btn-primary text-xs py-1.5 px-3 bg-emerald-700 hover:bg-emerald-800">Ya, Semua Hadir</button>
                     <button type="button" id="dewan-bulk-hadir-cancel" class="btn-ghost text-xs py-1.5 px-2">Batal</button>
                   ` : `
@@ -562,8 +503,8 @@ export function createDewanViews(ctx) {
                       ${icon("checkCircle", "w-3.5 h-3.5")}
                       <span>Tandai Semua Hadir</span>
                     </button>
-                  `
-                ) : ""}
+                  `}
+                </span>
                 <button type="button" id="dewan-toggle-populate" class="btn-secondary text-xs py-1.5 px-3" ${!activeMeeting ? "disabled" : ""}>
                   ${icon("userPlus", "w-3.5 h-3.5")}
                   <span>Muat Peserta</span>
@@ -656,117 +597,6 @@ export function createDewanViews(ctx) {
 
     container.querySelector("#dewan-add-rapat-btn")?.addEventListener("click", () => openRapatFormPage(null));
     container.querySelector("#dewan-empty-add-rapat")?.addEventListener("click", () => openRapatFormPage(null));
-    container.querySelector("#btn-toggle-qr-checkin")?.addEventListener("click", () => {
-      if (!activeMeeting) return;
-      state.dewan.showQrPanel = !state.dewan.showQrPanel;
-      renderDewanAbsensiTab();
-    });
-    container.querySelector("#btn-print-qr-cards")?.addEventListener("click", () => {
-      if (store.getDewan().length === 0) {
-        setInlineNotice("Belum ada anggota dewan aktif untuk dibuatkan Kartu QR.", { tone: "warning", autoHideMs: 4000 });
-        return;
-      }
-      navigate("dewan-qr");
-    });
-
-    if (state.dewan.showQrPanel && activeMeeting) {
-      const qrInput = container.querySelector("#qr-checkin-input");
-      const qrForm = container.querySelector("#qr-checkin-form");
-      const qrStatusEl = container.querySelector("#qr-checkin-status");
-      const qrFileBtn = container.querySelector("#qr-file-scan-btn");
-      const qrFileInput = container.querySelector("#qr-file-scan-input");
-
-      const setQrStatus = (msg, tone = "success") => {
-        if (!qrStatusEl) return;
-        const cls = tone === "error"
-          ? "bg-red-50 border-red-300 text-red-900"
-          : tone === "warning"
-            ? "bg-amber-50 border-amber-300 text-amber-900"
-            : "bg-emerald-50 border-emerald-200 text-emerald-900";
-        qrStatusEl.className = `rounded-md border px-3 py-2 text-xs font-medium inline-bar-enter ${cls}`;
-        qrStatusEl.textContent = msg;
-      };
-
-      const processQrCheckin = (rawCode) => {
-        const cleanRaw = String(rawCode || "").trim();
-        if (!cleanRaw) {
-          setQrStatus("Pindai kode QR atau masukkan kode DPRD-DEWAN terlebih dahulu.", "warning");
-          return;
-        }
-        const parsedId = parseDewanQrPayload(cleanRaw);
-        const members = store.getDewan();
-        const found = members.find((m) => m.id.toLowerCase() === parsedId)
-          || members.find((m) => m.nama.toLowerCase() === cleanRaw.toLowerCase());
-        if (!found) {
-          setQrStatus(`Kode "${cleanRaw}" tidak cocok dengan anggota dewan terdaftar.`, "error");
-          return;
-        }
-        const rec = store.setDewanAttendance(activeMeeting.id, found.id, "Hadir", {
-          verifiedBy: "QR Check-in"
-        });
-        if (!rec) return;
-        state.dewan.justUpdatedId = found.id;
-        store.logActivity({
-          aksi: "qr_checkin",
-          modul: "Kehadiran Dewan",
-          targetId: found.id,
-          targetLabel: found.nama,
-          detail: `QR Check-in Hadir pada ${activeMeeting.judul}`
-        });
-        if (qrInput) {
-          qrInput.value = "";
-          qrInput.focus();
-        }
-        setQrStatus(`${found.nama} (${found.fraksi || found.komisi || "Anggota DPRD"}) tercatat HADIR · ${formatCheckInTime(rec.checkedInAt)}`, "success");
-        setInlineNotice(`QR Check-in berhasil: ${found.nama} tercatat Hadir.`, { tone: "success", autoHideMs: 3200 });
-        const nextSummary = store.getAttendanceSummary(activeMeeting.id);
-        const summaryCards = container.querySelectorAll('section[aria-label="Ringkasan Kehadiran"] p.text-2xl');
-        if (summaryCards.length >= 4) {
-          summaryCards[0].textContent = String(nextSummary.total);
-          summaryCards[1].innerHTML = `${nextSummary.hadir} <span class="text-sm font-medium text-slate-500">(${nextSummary.quorumPct}%)</span>`;
-          summaryCards[2].innerHTML = `${nextSummary.izin + nextSummary.sakit} <span class="text-xs font-normal text-slate-500">(${nextSummary.izin} izin · ${nextSummary.sakit} sakit)</span>`;
-          summaryCards[3].textContent = String(nextSummary.belumHadir);
-        }
-        renderDewanAbsensiRowsOnly();
-        const updatedRow = document.querySelector(`[data-absensi-row="${CSS.escape(found.id)}"]`);
-        if (updatedRow) pulseElement(updatedRow);
-      };
-
-      container.querySelector("#qr-checkin-close")?.addEventListener("click", () => {
-        state.dewan.showQrPanel = false;
-        renderDewanAbsensiTab();
-      });
-
-      qrForm?.addEventListener("submit", (e) => {
-        e.preventDefault();
-        processQrCheckin(qrInput?.value);
-      });
-
-      qrFileBtn?.addEventListener("click", () => {
-        if (qrFileInput) {
-          qrFileInput.value = "";
-          qrFileInput.click();
-        }
-      });
-
-      qrFileInput?.addEventListener("change", async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        setQrStatus("Membaca kode QR dari gambar...", "warning");
-        try {
-          const decoded = await decodeQrFromImageFile(file);
-          if (!decoded) {
-            setQrStatus("Kode QR tidak terbaca pada gambar tersebut. Pastikan gambar QR jelas dan tidak terpotong.", "error");
-            return;
-          }
-          processQrCheckin(decoded);
-        } catch {
-          setQrStatus("Gagal membaca file gambar QR.", "error");
-        }
-      });
-
-      setTimeout(() => qrInput?.focus(), 40);
-    }
     container.querySelector("#dewan-edit-rapat-btn")?.addEventListener("click", () => {
       if (activeMeeting) openRapatFormPage(activeMeeting.id);
     });
@@ -927,6 +757,246 @@ export function createDewanViews(ctx) {
     renderDewanAbsensiRowsOnly();
   }
 
+  function getFilteredAbsensiRows(jadwalId) {
+    const allRows = store.getAbsensiByJadwal(jadwalId);
+    const byDropdown = allRows.filter((row) => {
+      if (state.dewan.filterKomisi !== "Semua" && row.komisi !== state.dewan.filterKomisi) return false;
+      if (state.dewan.filterFraksi !== "Semua" && row.fraksi !== state.dewan.filterFraksi) return false;
+      if (state.dewan.filterDapil !== "Semua" && row.dapil !== state.dewan.filterDapil) return false;
+      if (state.dewan.filterStatus !== "Semua" && row.status !== state.dewan.filterStatus) return false;
+      return true;
+    });
+    const q = state.dewan.search.trim();
+    const filtered = q
+      ? filterAndRankByQuery(byDropdown, q, (row) => ({
+          primary: row.nama,
+          secondary: `${row.jabatan} ${row.komisi} ${row.fraksi} ${row.dapil}`
+        }))
+      : byDropdown;
+    return { allRows, filtered };
+  }
+
+  function buildAbsensiGroups(filtered) {
+    const groupKey = state.dewan.groupBy;
+    const hasSearch = Boolean(state.dewan.search.trim());
+    const groups = new Map();
+    if (groupKey === "semua" || hasSearch) {
+      groups.set(hasSearch ? `Hasil Pencarian (${filtered.length})` : "Seluruh Anggota Terdaftar", filtered);
+      return Array.from(groups.entries());
+    }
+    filtered.forEach((row) => {
+      const label = row[groupKey] || "Lainnya";
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(row);
+    });
+    return Array.from(groups.entries()).sort((a, b) => a[0].localeCompare(b[0], "id"));
+  }
+
+  function buildRowSignature(row) {
+    return `${row.status}|${row.checkedInAt || ""}|${row.verifiedBy || ""}|${row.catatan || ""}`;
+  }
+
+  function renderNoteFormHtml(row) {
+    const isIzin = row.status === "Izin";
+    const isSakit = row.status === "Sakit";
+    if (!isIzin && !isSakit) return "";
+    return `
+      <form data-absen-note-form="${esc(row.dewanId)}" data-absen-note-status="${esc(row.status)}" novalidate class="pl-0 lg:pl-14 flex flex-wrap sm:flex-nowrap items-center gap-2 inline-bar-enter">
+        <input
+          type="text"
+          name="catatan"
+          maxlength="200"
+          value="${esc(row.catatan || "")}"
+          placeholder="Alasan ${isIzin ? "izin (misal: Dinas Luar)" : "sakit (misal: Rawat Jalan)"}..."
+          class="field-input flex-1 min-h-[32px] py-1 text-xs bg-white"
+        />
+        <button type="submit" class="btn-secondary text-xs py-1 px-2.5 min-h-[32px] shrink-0">Simpan Keterangan</button>
+      </form>
+    `;
+  }
+
+  function bindNoteFormListener(form, jadwalId) {
+    if (!form) return;
+    bindLiveErrorClear(form);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const dewanId = form.getAttribute("data-absen-note-form");
+      const status = form.getAttribute("data-absen-note-status");
+      const inputEl = form.querySelector('input[name="catatan"]');
+      const catatan = sanitizePlainInput(inputEl?.value);
+      const noteErr = validateOptionalText(catatan, "Keterangan", { min: 2, max: 200 });
+      if (noteErr) {
+        setFieldError(inputEl, noteErr);
+        inputEl?.focus();
+        return;
+      }
+      clearFieldError(inputEl);
+      store.setDewanAttendance(jadwalId, dewanId, status, {
+        catatan,
+        verifiedBy: store.getBranding().roleLabel || "Admin Sekretariat"
+      });
+      flashButtonLabel(form.querySelector('button[type="submit"]'), "Tersimpan");
+    });
+  }
+
+  function updateAttendanceSummaryInPlace(jadwalId) {
+    const container = document.getElementById("dewan-tab-content");
+    if (!container || !jadwalId) return;
+    const summary = store.getAttendanceSummary(jadwalId);
+    const elTotal = container.querySelector("[data-summary-total]");
+    const elHadir = container.querySelector("[data-summary-hadir]");
+    const elIzinSakit = container.querySelector("[data-summary-izinsakit]");
+    const elBelum = container.querySelector("[data-summary-belum]");
+    if (elTotal) elTotal.textContent = String(summary.total);
+    if (elHadir) elHadir.innerHTML = `${summary.hadir} <span class="text-sm font-medium text-slate-500">(${summary.quorumPct}%)</span>`;
+    if (elIzinSakit) elIzinSakit.innerHTML = `${summary.izin + summary.sakit} <span class="text-xs font-normal text-slate-500">(${summary.izin} izin · ${summary.sakit} sakit)</span>`;
+    if (elBelum) elBelum.textContent = String(summary.belumHadir);
+
+    const pdfBtn = container.querySelector("#dewan-export-pdf");
+    if (pdfBtn) pdfBtn.disabled = summary.total === 0;
+
+    const bulkWrap = container.querySelector("[data-bulk-hadir-wrap]");
+    if (bulkWrap) {
+      bulkWrap.classList.toggle("hidden", summary.belumHadir <= 0);
+      bulkWrap.classList.toggle("inline-flex", summary.belumHadir > 0);
+      bulkWrap.classList.toggle("items-center", summary.belumHadir > 0);
+      bulkWrap.classList.toggle("gap-2", summary.belumHadir > 0);
+      const countSpan = bulkWrap.querySelector("[data-bulk-belum-count]");
+      if (countSpan) countSpan.textContent = String(summary.belumHadir);
+    }
+  }
+
+  function patchAttendanceRowInPlace(rowEl, row, jadwalId, { animate = false, focusNote = false } = {}) {
+    if (!rowEl || !row) return;
+    const badgeCls = ABSENSI_BADGE_STYLES[row.status] || ABSENSI_BADGE_STYLES["Belum Hadir"];
+    const timeLabel = formatCheckInTime(row.checkedInAt);
+    const isHadir = row.status === "Hadir";
+    const isIzin = row.status === "Izin";
+    const isSakit = row.status === "Sakit";
+
+    rowEl.setAttribute("data-row-sig", buildRowSignature(row));
+
+    const statusBadge = rowEl.querySelector("[data-row-status-badge]");
+    if (statusBadge) {
+      statusBadge.className = `px-2.5 py-0.5 rounded-full text-xs font-semibold border transition-colors ${badgeCls}`;
+      statusBadge.textContent = row.status;
+    }
+
+    const checkInWrap = rowEl.querySelector("[data-row-checkin-meta]");
+    if (checkInWrap) {
+      if (timeLabel) {
+        checkInWrap.classList.remove("hidden");
+        checkInWrap.classList.add("inline-flex", "items-center", "gap-2");
+        checkInWrap.innerHTML = `<span>•</span><span class="font-semibold text-emerald-700 tabular-nums">Tercatat ${esc(timeLabel)}</span>`;
+      } else {
+        checkInWrap.classList.add("hidden");
+        checkInWrap.classList.remove("inline-flex", "items-center", "gap-2");
+        checkInWrap.innerHTML = "";
+      }
+    }
+
+    rowEl.querySelectorAll("[data-absen-dewan]").forEach((btn) => {
+      const st = btn.getAttribute("data-absen-status");
+      if (st === "Hadir") {
+        btn.className = `px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${isHadir ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-emerald-800 border-emerald-200 hover:bg-emerald-50"}`;
+        btn.setAttribute("aria-pressed", String(isHadir));
+      } else if (st === "Izin") {
+        btn.className = `px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${isIzin ? "bg-amber-600 text-white border-amber-600" : "bg-white text-amber-800 border-amber-200 hover:bg-amber-50"}`;
+        btn.setAttribute("aria-pressed", String(isIzin));
+      } else if (st === "Sakit") {
+        btn.className = `px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${isSakit ? "bg-sky-600 text-white border-sky-600" : "bg-white text-sky-800 border-sky-200 hover:bg-sky-50"}`;
+        btn.setAttribute("aria-pressed", String(isSakit));
+      } else if (st === "Belum Hadir") {
+        btn.classList.toggle("hidden", row.status === "Belum Hadir");
+      }
+    });
+
+    const noteWrap = rowEl.querySelector("[data-row-note-wrap]");
+    if (noteWrap) {
+      const existingForm = noteWrap.querySelector("[data-absen-note-form]");
+      const existingInput = existingForm?.querySelector('input[name="catatan"]');
+      const isUserTyping = existingInput && document.activeElement === existingInput;
+      if (isIzin || isSakit) {
+        if (!existingForm || existingForm.getAttribute("data-absen-note-status") !== row.status) {
+          noteWrap.innerHTML = renderNoteFormHtml(row);
+          const newForm = noteWrap.querySelector("[data-absen-note-form]");
+          bindNoteFormListener(newForm, jadwalId);
+        } else if (!isUserTyping && existingInput && existingInput.value !== (row.catatan || "")) {
+          existingInput.value = row.catatan || "";
+        }
+        if (focusNote) {
+          noteWrap.querySelector('input[name="catatan"]')?.focus({ preventScroll: true });
+        }
+      } else {
+        noteWrap.innerHTML = "";
+      }
+    }
+
+    if (animate) {
+      pulseElement(rowEl);
+      const savedChip = rowEl.querySelector("[data-row-saved-chip]");
+      if (savedChip) {
+        savedChip.textContent = row.status === "Belum Hadir" ? "Direset" : "Tersimpan";
+        savedChip.classList.remove("opacity-0");
+        savedChip.classList.add("opacity-100");
+        clearTimeout(savedChip._hideTimer);
+        savedChip._hideTimer = setTimeout(() => {
+          if (savedChip.isConnected) {
+            savedChip.classList.remove("opacity-100");
+            savedChip.classList.add("opacity-0");
+          }
+        }, 1250);
+      }
+    }
+  }
+
+  function syncDewanAbsensiLive() {
+    const body = document.getElementById("dewan-absensi-body");
+    const jadwalId = state.dewan.selectedJadwalId;
+    if (!body || !jadwalId || !store.getRapatById(jadwalId)) {
+      renderDewanView();
+      return;
+    }
+
+    updateAttendanceSummaryInPlace(jadwalId);
+    const { allRows, filtered } = getFilteredAbsensiRows(jadwalId);
+    const existingRowEls = Array.from(body.querySelectorAll("[data-absensi-row]"));
+    const existingIds = existingRowEls.map((el) => el.getAttribute("data-absensi-row"));
+    const nextIds = filtered.map((r) => r.dewanId);
+
+    const sameSet = allRows.length > 0 &&
+      existingIds.length === nextIds.length &&
+      existingIds.every((id, idx) => id === nextIds[idx]);
+
+    if (!sameSet) {
+      const prevScrollY = window.scrollY;
+      renderDewanAbsensiRowsOnly();
+      requestAnimationFrame(() => window.scrollTo({ top: prevScrollY, behavior: "instant" }));
+      return;
+    }
+
+    const rowMap = new Map(filtered.map((r) => [r.dewanId, r]));
+    existingRowEls.forEach((el) => {
+      const id = el.getAttribute("data-absensi-row");
+      const nextRow = rowMap.get(id);
+      if (!nextRow) return;
+      const nextSig = buildRowSignature(nextRow);
+      if (el.getAttribute("data-row-sig") !== nextSig) {
+        patchAttendanceRowInPlace(el, nextRow, jadwalId, { animate: false });
+      }
+    });
+
+    const sortedGroups = buildAbsensiGroups(filtered);
+    sortedGroups.forEach(([groupTitle, rows]) => {
+      const gBox = body.querySelector(`[data-group-box="${CSS.escape(groupTitle)}"]`);
+      const countEl = gBox?.querySelector("[data-group-hadir-count]");
+      if (countEl) {
+        const hadirCount = rows.filter((r) => r.status === "Hadir").length;
+        countEl.textContent = `Hadir ${hadirCount} / ${rows.length}`;
+      }
+    });
+  }
+
   function renderDewanAbsensiRowsOnly() {
     const body = document.getElementById("dewan-absensi-body");
     if (!body) return;
@@ -936,25 +1006,13 @@ export function createDewanViews(ctx) {
       return;
     }
 
-    const q = state.dewan.search.trim().toLowerCase();
-    const allRows = store.getAbsensiByJadwal(jadwalId);
-    const filtered = allRows.filter((row) => {
-      if (state.dewan.filterKomisi !== "Semua" && row.komisi !== state.dewan.filterKomisi) return false;
-      if (state.dewan.filterFraksi !== "Semua" && row.fraksi !== state.dewan.filterFraksi) return false;
-      if (state.dewan.filterDapil !== "Semua" && row.dapil !== state.dewan.filterDapil) return false;
-      if (state.dewan.filterStatus !== "Semua" && row.status !== state.dewan.filterStatus) return false;
-      if (q) {
-        const hay = `${row.nama} ${row.jabatan} ${row.komisi} ${row.fraksi} ${row.dapil}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
+    const { allRows, filtered } = getFilteredAbsensiRows(jadwalId);
 
     if (allRows.length === 0) {
       body.innerHTML = `
         <div class="p-8 text-center">
           <p class="text-sm font-semibold text-parliament-900">Daftar hadir rapat ini masih kosong.</p>
-          <p class="mt-1 text-xs text-slate-600">Gunakan panel "Muat Nama Anggota Dewan Otomatis" di atas untuk mengisi anggota berdasarkan Komisi, Fraksi, atau Dapil.</p>
+          <p class="mt-1 text-xs text-slate-600">Gunakan panel "Muat Peserta" di atas untuk mengisi anggota berdasarkan Komisi, Fraksi, atau Dapil.</p>
         </div>
       `;
       return;
@@ -965,17 +1023,7 @@ export function createDewanViews(ctx) {
       return;
     }
 
-    const groupKey = state.dewan.groupBy;
-    const groups = new Map();
-    if (groupKey === "semua") {
-      groups.set("Seluruh Anggota Terdaftar", filtered);
-    } else {
-      filtered.forEach((row) => {
-        const label = row[groupKey] || "Lainnya";
-        if (!groups.has(label)) groups.set(label, []);
-        groups.get(label).push(row);
-      });
-    }
+    const sortedGroupEntries = buildAbsensiGroups(filtered);
 
     const renderMemberRow = (row) => {
       const badgeCls = ABSENSI_BADGE_STYLES[row.status] || ABSENSI_BADGE_STYLES["Belum Hadir"];
@@ -985,7 +1033,7 @@ export function createDewanViews(ctx) {
       const isSakit = row.status === "Sakit";
 
       return `
-        <div data-absensi-row="${esc(row.dewanId)}" class="p-4 space-y-2.5 hover:bg-slate-50/70 transition-colors ${state.dewan.justUpdatedId === row.dewanId ? "pulse-success" : ""}">
+        <div data-absensi-row="${esc(row.dewanId)}" data-row-sig="${esc(buildRowSignature(row))}" class="p-4 space-y-2.5 hover:bg-slate-50/70 transition-colors">
           <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <button type="button" data-dewan-detail="${esc(row.dewanId)}" class="flex items-start gap-3 min-w-0 text-left group flex-1">
               ${renderDewanAvatar(row.nama, row.fotoUrl, "w-11 h-11")}
@@ -993,7 +1041,8 @@ export function createDewanViews(ctx) {
                 <div class="flex flex-wrap items-center gap-2">
                   <p class="text-sm font-semibold text-parliament-900 group-hover:underline">${esc(row.nama)}</p>
                   <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">${esc(row.jabatan)}</span>
-                  <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeCls}">${esc(row.status)}</span>
+                  <span data-row-status-badge class="px-2.5 py-0.5 rounded-full text-xs font-semibold border transition-colors ${badgeCls}">${esc(row.status)}</span>
+                  <span data-row-saved-chip class="text-[11px] font-medium text-emerald-700 opacity-0 transition-opacity duration-300 pointer-events-none" aria-live="polite"></span>
                 </div>
                 <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
                   <span class="font-medium text-parliament-800">${esc(row.komisi)}</span>
@@ -1001,7 +1050,9 @@ export function createDewanViews(ctx) {
                   <span>${esc(row.fraksi)}</span>
                   <span>•</span>
                   <span>${esc(row.dapil)}</span>
-                  ${timeLabel ? `<span>•</span><span class="font-semibold text-emerald-700 tabular-nums">Check-in ${esc(timeLabel)} (${esc(row.verifiedBy || "Admin")})</span>` : ""}
+                  <span data-row-checkin-meta class="${timeLabel ? "inline-flex items-center gap-2" : "hidden"}">
+                    ${timeLabel ? `<span>•</span><span class="font-semibold text-emerald-700 tabular-nums">Tercatat ${esc(timeLabel)}</span>` : ""}
+                  </span>
                 </div>
               </div>
             </button>
@@ -1011,6 +1062,7 @@ export function createDewanViews(ctx) {
                 type="button"
                 data-absen-dewan="${esc(row.dewanId)}"
                 data-absen-status="Hadir"
+                aria-pressed="${isHadir ? "true" : "false"}"
                 class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${isHadir ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-emerald-800 border-emerald-200 hover:bg-emerald-50"}"
               >
                 ${icon("check", "w-3.5 h-3.5 inline-block mr-1 -mt-0.5")}Hadir
@@ -1019,6 +1071,7 @@ export function createDewanViews(ctx) {
                 type="button"
                 data-absen-dewan="${esc(row.dewanId)}"
                 data-absen-status="Izin"
+                aria-pressed="${isIzin ? "true" : "false"}"
                 class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${isIzin ? "bg-amber-600 text-white border-amber-600" : "bg-white text-amber-800 border-amber-200 hover:bg-amber-50"}"
               >
                 Izin
@@ -1027,21 +1080,20 @@ export function createDewanViews(ctx) {
                 type="button"
                 data-absen-dewan="${esc(row.dewanId)}"
                 data-absen-status="Sakit"
+                aria-pressed="${isSakit ? "true" : "false"}"
                 class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${isSakit ? "bg-sky-600 text-white border-sky-600" : "bg-white text-sky-800 border-sky-200 hover:bg-sky-50"}"
               >
                 Sakit
               </button>
-              ${row.status !== "Belum Hadir" ? `
-                <button
-                  type="button"
-                  data-absen-dewan="${esc(row.dewanId)}"
-                  data-absen-status="Belum Hadir"
-                  class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-parliament-900 hover:bg-slate-100"
-                  title="Reset ke Belum Hadir"
-                >
-                  Reset
-                </button>
-              ` : ""}
+              <button
+                type="button"
+                data-absen-dewan="${esc(row.dewanId)}"
+                data-absen-status="Belum Hadir"
+                class="${row.status === "Belum Hadir" ? "hidden " : ""}px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-parliament-900 hover:bg-slate-100"
+                title="Reset ke Belum Hadir"
+              >
+                Reset
+              </button>
               <button
                 type="button"
                 data-remove-participant="${esc(row.dewanId)}"
@@ -1054,32 +1106,18 @@ export function createDewanViews(ctx) {
             </div>
           </div>
 
-          ${isIzin || isSakit ? `
-            <form data-absen-note-form="${esc(row.dewanId)}" data-absen-note-status="${esc(row.status)}" novalidate class="pl-0 lg:pl-14 flex flex-wrap sm:flex-nowrap items-center gap-2">
-              <input
-                type="text"
-                name="catatan"
-                maxlength="200"
-                value="${esc(row.catatan || "")}"
-                placeholder="Alasan ${isIzin ? "izin (misal: Dinas Luar)" : "sakit (misal: Rawat Jalan)"}..."
-                class="field-input flex-1 min-h-[32px] py-1 text-xs bg-white"
-              />
-              <button type="submit" class="btn-secondary text-xs py-1 px-2.5 min-h-[32px] shrink-0">Simpan Keterangan</button>
-            </form>
-          ` : ""}
+          <div data-row-note-wrap>${renderNoteFormHtml(row)}</div>
         </div>
       `;
     };
 
-    const sortedGroupEntries = Array.from(groups.entries()).sort((a, b) => a[0].localeCompare(b[0], "id"));
-
     body.innerHTML = sortedGroupEntries.map(([groupTitle, rows]) => {
       const hadirCount = rows.filter((r) => r.status === "Hadir").length;
       return `
-        <div class="border-b border-slate-200 last:border-b-0">
+        <div data-group-box="${esc(groupTitle)}" class="border-b border-slate-200 last:border-b-0">
           <div class="px-4 py-2.5 bg-slate-100 border-b border-slate-300 flex items-center justify-between gap-3">
             <h3 class="text-xs font-bold text-parliament-900">${esc(groupTitle)}</h3>
-            <span class="text-xs font-semibold text-slate-600 tabular-nums">Hadir ${hadirCount} / ${rows.length}</span>
+            <span data-group-hadir-count class="text-xs font-semibold text-slate-600 tabular-nums">Hadir ${hadirCount} / ${rows.length}</span>
           </div>
           <div class="divide-y divide-slate-200">
             ${rows.map(renderMemberRow).join("")}
@@ -1094,56 +1132,38 @@ export function createDewanViews(ctx) {
       });
     });
 
-    if (state.dewan.justUpdatedId) {
-      setTimeout(() => { state.dewan.justUpdatedId = null; }, 1150);
-    }
-
     body.querySelectorAll("[data-absen-dewan]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const prevScrollY = window.scrollY;
         const dewanId = btn.getAttribute("data-absen-dewan");
         const nextStatus = btn.getAttribute("data-absen-status");
+        const rowEl = btn.closest("[data-absensi-row]");
+        const existingRow = store.getAbsensiByJadwal(jadwalId).find((r) => r.dewanId === dewanId);
+        if (existingRow && existingRow.status === nextStatus) {
+          if (rowEl) pulseElement(rowEl);
+          return;
+        }
         const roleVerifier = store.getBranding().roleLabel || "Admin Sekretariat";
-        state.dewan.justUpdatedId = dewanId;
         store.setDewanAttendance(jadwalId, dewanId, nextStatus, {
           verifiedBy: roleVerifier
         });
-        requestAnimationFrame(() => window.scrollTo({ top: prevScrollY, behavior: "instant" }));
+        const updatedRow = store.getAbsensiByJadwal(jadwalId).find((r) => r.dewanId === dewanId);
+        if (rowEl && updatedRow && rowEl.isConnected) {
+          patchAttendanceRowInPlace(rowEl, updatedRow, jadwalId, {
+            animate: true,
+            focusNote: nextStatus === "Izin" || nextStatus === "Sakit"
+          });
+        }
       });
     });
 
     body.querySelectorAll("[data-absen-note-form]").forEach((form) => {
-      bindLiveErrorClear(form);
-      form.addEventListener("submit", (e) => {
-        e.preventDefault();
-        const prevScrollY = window.scrollY;
-        const dewanId = form.getAttribute("data-absen-note-form");
-        const status = form.getAttribute("data-absen-note-status");
-        const inputEl = form.querySelector('input[name="catatan"]');
-        const catatan = sanitizePlainInput(inputEl?.value);
-        const noteErr = validateOptionalText(catatan, "Keterangan", { min: 2, max: 200 });
-        if (noteErr) {
-          setFieldError(inputEl, noteErr);
-          inputEl?.focus();
-          return;
-        }
-        clearFieldError(inputEl);
-        store.setDewanAttendance(jadwalId, dewanId, status, {
-          catatan,
-          verifiedBy: store.getBranding().roleLabel || "Admin Sekretariat"
-        });
-        flashButtonLabel(form.querySelector('button[type="submit"]'), "Tersimpan");
-        requestAnimationFrame(() => window.scrollTo({ top: prevScrollY, behavior: "instant" }));
-      });
+      bindNoteFormListener(form, jadwalId);
     });
 
     body.querySelectorAll("[data-remove-participant]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const prevScrollY = window.scrollY;
         const dewanId = btn.getAttribute("data-remove-participant");
-        if (store.removeDewanFromMeeting(jadwalId, dewanId)) {
-          requestAnimationFrame(() => window.scrollTo({ top: prevScrollY, behavior: "instant" }));
-        }
+        store.removeDewanFromMeeting(jadwalId, dewanId);
       });
     });
   }
@@ -1488,17 +1508,19 @@ export function createDewanViews(ctx) {
     const body = document.getElementById("dewan-master-list-body");
     if (!body) return;
 
-    const q = state.dewan.masterSearch.trim().toLowerCase();
-    const filtered = store.getDewan().filter((d) => {
+    const q = state.dewan.masterSearch.trim();
+    const byDropdown = store.getDewan().filter((d) => {
       if (state.dewan.masterKomisi !== "Semua" && d.komisi !== state.dewan.masterKomisi) return false;
       if (state.dewan.masterFraksi !== "Semua" && d.fraksi !== state.dewan.masterFraksi) return false;
       if (state.dewan.masterDapil !== "Semua" && d.dapil !== state.dewan.masterDapil) return false;
-      if (q) {
-        const hay = `${d.nama} ${d.jabatan} ${d.komisi} ${d.fraksi} ${d.dapil}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
       return true;
     });
+    const filtered = q
+      ? filterAndRankByQuery(byDropdown, q, (d) => ({
+          primary: d.nama,
+          secondary: `${d.jabatan} ${d.komisi} ${d.fraksi} ${d.dapil}`
+        }))
+      : byDropdown;
 
     if (filtered.length === 0) {
       body.innerHTML = `<div class="p-8 text-center text-sm text-slate-600">Tidak ada anggota dewan yang sesuai filter.</div>`;
@@ -1663,12 +1685,15 @@ export function createDewanViews(ctx) {
     const grid = document.getElementById("dewan-ref-grid");
     if (!grid) return;
 
-    const q = state.dewan.refSearch.trim().toLowerCase();
+    const q = state.dewan.refSearch.trim();
 
     grid.innerHTML = DEWAN_REF_CONFIG.map((cfg) => {
       const allEntries = store.getDewanMeta(cfg.type);
       const filteredEntries = q
-        ? allEntries.filter((item) => item.nama.toLowerCase().includes(q) || cfg.label.toLowerCase().includes(q))
+        ? filterAndRankByQuery(allEntries, q, (item) => ({
+            primary: item.nama,
+            secondary: cfg.label
+          }))
         : allEntries;
 
       return `
@@ -2073,11 +2098,13 @@ export function createDewanViews(ctx) {
     dom.main.querySelectorAll("[data-page-absen]").forEach((btn) => {
       btn.addEventListener("click", () => {
         if (!activeMeetingId) return;
+        const prevY = window.scrollY;
         const nextSt = btn.getAttribute("data-page-absen");
         store.setDewanAttendance(activeMeetingId, dewanId, nextSt, {
           verifiedBy: store.getBranding().roleLabel || "Admin Sekretariat"
         });
         renderDewanDetailPageView();
+        requestAnimationFrame(() => window.scrollTo({ top: prevY, behavior: "instant" }));
       });
     });
 
@@ -2091,213 +2118,17 @@ export function createDewanViews(ctx) {
     });
   }
 
-
-  let qrCardsRenderSeq = 0;
-
-  function renderDewanQrCardsPageView() {
-    const orgName = store.getBranding().orgName || "DPRD Kabupaten Brebes";
-    const filterOpts = store.getDewanFilterOptions();
-    const allActive = store.getDewan().filter((m) => m.aktif !== false);
-    const qrFilter = state.dewan.qrFilter || { search: "", komisi: "Semua", fraksi: "Semua" };
-    state.dewan.qrFilter = qrFilter;
-
-    dom.main.innerHTML = `
-      <div class="space-y-5">
-        <div class="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <button type="button" id="qr-cards-back" class="btn-secondary text-xs py-1.5 px-3 min-h-[36px] shrink-0">
-              ${icon("arrowLeft", "w-4 h-4")}
-              <span>Kembali</span>
-            </button>
-            <div class="min-w-0">
-              <h1 class="text-xl font-semibold tracking-tight text-slate-900 truncate">Kartu QR Check-in Anggota Dewan</h1>
-              <p class="text-xs text-slate-500">Siap dicetak (A4) atau diunduh per anggota untuk pemindaian QR Check-in rapat.</p>
-            </div>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button type="button" id="qr-cards-download-html" class="btn-secondary text-xs py-2 px-3" ${allActive.length === 0 ? "disabled" : ""}>
-              ${icon("download", "w-3.5 h-3.5")}
-              <span>Unduh Lembar Cetak</span>
-            </button>
-            <button type="button" id="qr-cards-print-btn" class="btn-primary text-xs py-2 px-3.5" ${allActive.length === 0 ? "disabled" : ""}>
-              ${icon("printer", "w-3.5 h-3.5")}
-              <span>Cetak / Simpan PDF</span>
-            </button>
-          </div>
-        </div>
-
-        <section class="no-print bg-white border border-slate-300 rounded-lg shadow-panel p-4">
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-center">
-            <div class="relative">
-              ${icon("search", "w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none")}
-              <input id="qr-cards-search" type="text" value="${esc(qrFilter.search)}" placeholder="Cari nama anggota dewan..." class="field-input pl-9" />
-            </div>
-            <select id="qr-cards-komisi" class="field-input" aria-label="Filter Komisi">
-              <option value="Semua">Semua Komisi</option>
-              ${filterOpts.komisi.map((k) => `<option value="${esc(k)}" ${qrFilter.komisi === k ? "selected" : ""}>${esc(k)}</option>`).join("")}
-            </select>
-            <select id="qr-cards-fraksi" class="field-input" aria-label="Filter Fraksi">
-              <option value="Semua">Semua Fraksi</option>
-              ${filterOpts.fraksi.map((f) => `<option value="${esc(f)}" ${qrFilter.fraksi === f ? "selected" : ""}>${esc(f)}</option>`).join("")}
-            </select>
-            <div id="qr-cards-count" class="text-xs text-slate-600 lg:text-right tabular-nums"></div>
-          </div>
-        </section>
-
-        <div id="printable-qr-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
-      </div>
-    `;
-
-    const getFilteredMembers = () => {
-      const q = String(qrFilter.search || "").trim().toLowerCase();
-      return allActive.filter((m) => {
-        if (qrFilter.komisi !== "Semua" && m.komisi !== qrFilter.komisi) return false;
-        if (qrFilter.fraksi !== "Semua" && m.fraksi !== qrFilter.fraksi) return false;
-        if (q) {
-          const hay = `${m.nama} ${m.jabatan} ${m.komisi} ${m.fraksi} ${m.dapil}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      });
-    };
-
-    const renderCards = async () => {
-      const seq = ++qrCardsRenderSeq;
-      const grid = document.getElementById("printable-qr-grid");
-      const countEl = document.getElementById("qr-cards-count");
-      if (!grid) return;
-
-      const list = getFilteredMembers();
-      if (countEl) {
-        countEl.innerHTML = `<strong class="text-slate-900">${list.length}</strong> dari ${allActive.length} kartu aktif`;
-      }
-
-      if (list.length === 0) {
-        grid.innerHTML = `
-          <div class="md:col-span-2 bg-white border border-slate-300 rounded-lg p-10 text-center text-sm text-slate-600">
-            ${allActive.length === 0 ? "Belum ada anggota dewan aktif terdaftar." : "Tidak ada anggota dewan yang cocok dengan filter pencarian."}
-          </div>
-        `;
-        return;
-      }
-
-      grid.innerHTML = `<div class="md:col-span-2 py-8 text-center text-xs text-slate-500">Menyiapkan kode QR untuk ${list.length} anggota...</div>`;
-
-      const rendered = await Promise.all(
-        list.map(async (m) => {
-          const code = buildDewanQrPayload(m.id);
-          const svg = await generateQrSvg(code, 128);
-          return `
-            <article class="print-avoid-break card-elevate bg-white border border-slate-300 rounded-lg overflow-hidden shadow-panel flex flex-col justify-between">
-              <div>
-                <div class="qr-card-header bg-[#0B1F3A] text-white px-3.5 py-2 border-b-2 border-[#C99D44] flex items-center justify-between gap-2">
-                  <span class="text-[10px] font-bold uppercase tracking-[0.09em] truncate">${esc(orgName)}</span>
-                  <span class="text-[9.5px] font-bold uppercase tracking-[0.08em] text-[#E8C97E] shrink-0">QR Check-in Rapat</span>
-                </div>
-                <div class="p-3.5 flex items-center gap-3.5">
-                  <div class="w-28 h-28 shrink-0 rounded border border-slate-200 bg-white p-1 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full">
-                    ${svg}
-                  </div>
-                  <div class="min-w-0 flex-1 space-y-0.5">
-                    <h2 class="text-sm font-bold text-[#0B1F3A] leading-snug">${esc(m.nama)}</h2>
-                    <div class="text-xs font-semibold text-[#8C1D24]">${esc(m.jabatan || "Anggota DPRD")}</div>
-                    ${m.komisi ? `<div class="text-[11px] text-slate-600 truncate">${esc(m.komisi)}</div>` : ""}
-                    ${m.fraksi ? `<div class="text-[11px] text-slate-600 truncate">${esc(m.fraksi)}</div>` : ""}
-                    ${m.dapil ? `<div class="text-[11px] text-slate-500 truncate">${esc(m.dapil)}</div>` : ""}
-                    <div class="pt-1.5 font-mono text-[10px] text-slate-500 break-all">${esc(code)}</div>
-                  </div>
-                </div>
-              </div>
-              <div class="no-print px-3.5 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
-                <button type="button" data-copy-qr-code="${esc(code)}" class="btn-ghost text-[11.5px] py-1 px-2">
-                  ${icon("copy", "w-3.5 h-3.5")}
-                  <span>Salin Kode</span>
-                </button>
-                <button type="button" data-download-qr-png="${esc(code)}" data-download-qr-name="${esc(m.nama)}" class="btn-secondary text-[11.5px] py-1 px-2.5 min-h-[30px]">
-                  ${icon("download", "w-3.5 h-3.5")}
-                  <span>Unduh QR (.png)</span>
-                </button>
-              </div>
-            </article>
-          `;
-        })
-      );
-
-      if (seq !== qrCardsRenderSeq || !grid.isConnected) return;
-      grid.innerHTML = rendered.join("");
-
-      grid.querySelectorAll("[data-copy-qr-code]").forEach((btn) => {
-        btn.addEventListener("click", async () => {
-          const code = btn.getAttribute("data-copy-qr-code") || "";
-          if (await copyTextToClipboard(code)) {
-            flashButtonLabel(btn, "Tersalin");
-          }
-        });
-      });
-
-      grid.querySelectorAll("[data-download-qr-png]").forEach((btn) => {
-        btn.addEventListener("click", async () => {
-          const code = btn.getAttribute("data-download-qr-png") || "";
-          const name = btn.getAttribute("data-download-qr-name") || "dewan";
-          btn.disabled = true;
-          try {
-            const dataUrl = await generateQrDataUrl(code, 360);
-            const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "dewan";
-            const a = document.createElement("a");
-            a.href = dataUrl;
-            a.download = `qr-${slug}.png`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            flashButtonLabel(btn, "Terunduh");
-          } finally {
-            btn.disabled = false;
-          }
-        });
-      });
-    };
-
-    dom.main.querySelector("#qr-cards-back")?.addEventListener("click", () => navigate("dewan"));
-    dom.main.querySelector("#qr-cards-print-btn")?.addEventListener("click", () => window.print());
-    dom.main.querySelector("#qr-cards-download-html")?.addEventListener("click", async (ev) => {
-      const btn = ev.currentTarget;
-      btn.disabled = true;
-      try {
-        const list = getFilteredMembers();
-        if (await downloadPrintableDewanQrHtml(list, orgName)) {
-          flashButtonLabel(btn, "Terunduh");
-        }
-      } finally {
-        btn.disabled = false;
-      }
-    });
-    dom.main.querySelector("#qr-cards-search")?.addEventListener("input", (e) => {
-      qrFilter.search = e.target.value;
-      renderCards();
-    });
-    dom.main.querySelector("#qr-cards-komisi")?.addEventListener("change", (e) => {
-      qrFilter.komisi = e.target.value;
-      renderCards();
-    });
-    dom.main.querySelector("#qr-cards-fraksi")?.addEventListener("change", (e) => {
-      qrFilter.fraksi = e.target.value;
-      renderCards();
-    });
-
-    renderCards();
-  }
-
   return {
     renderDewanView,
     renderDewanAvatar,
     openRapatFormPage,
     renderRapatFormPageView,
     renderDewanAbsensiTab,
+    syncDewanAbsensiLive,
     renderDewanMasterTab,
     renderDewanMasterListOnly,
     renderDewanReferensiTab,
     openDewanDetailPage,
-    renderDewanDetailPageView,
-    renderDewanQrCardsPageView
+    renderDewanDetailPageView
   };
 }

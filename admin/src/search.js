@@ -6,6 +6,7 @@ import {
   renderCategoryBadge,
   renderStageBadge
 } from "./utils.js";
+import { scoreSmartMatch, filterAndRankByQuery, highlightSmartMatch } from "./fuzzy.js";
 import { DEWAN_REF_CONFIG } from "./views/dewan.js";
 
 export function createSearchController(ctx) {
@@ -21,14 +22,7 @@ export function createSearchController(ctx) {
   let activeSuggestionCtx = null;
 
   function highlightMatch(text, query) {
-    const raw = String(text ?? "");
-    const q = String(query || "").trim();
-    if (!q) return esc(raw);
-    const lowerRaw = raw.toLowerCase();
-    const lowerQ = q.toLowerCase();
-    const idx = lowerRaw.indexOf(lowerQ);
-    if (idx === -1) return esc(raw);
-    return `${esc(raw.slice(0, idx))}<mark class="bg-amber-100 text-parliament-900 rounded px-0.5 font-semibold">${esc(raw.slice(idx, idx + q.length))}</mark>${esc(raw.slice(idx + q.length))}`;
+    return highlightSmartMatch(text, query, esc);
   }
 
   function closeSearchSuggestions() {
@@ -197,7 +191,7 @@ export function createSearchController(ctx) {
   }
 
   function rankSuggestions(list, query, limit = 8) {
-    const q = String(query || "").trim().toLowerCase();
+    const q = String(query || "").trim();
     const seen = new Set();
     const unique = [];
     list.forEach((item) => {
@@ -209,13 +203,10 @@ export function createSearchController(ctx) {
     if (!q) return unique.slice(0, Math.min(6, limit));
     const scored = [];
     unique.forEach((item) => {
-      const titleL = String(item.title || "").toLowerCase();
-      const subL = String(item.subtitle || "").toLowerCase();
-      const badgeL = String(item.badge || "").toLowerCase();
-      let score = 0;
-      if (titleL.startsWith(q)) score = 3;
-      else if (titleL.includes(q)) score = 2;
-      else if (subL.includes(q) || badgeL.includes(q)) score = 1;
+      const score = scoreSmartMatch(q, {
+        primary: item.title || "",
+        secondary: `${item.subtitle || ""} ${item.badge || ""}`
+      });
       if (score > 0) scored.push({ item, score });
     });
     scored.sort((a, b) => b.score - a.score);
@@ -369,9 +360,10 @@ export function createSearchController(ctx) {
     if (isDewanScope) {
       const allDewan = store.getDewan();
       const matches = (q
-        ? allDewan.filter((d) =>
-            `${d.nama} ${d.jabatan} ${d.komisi} ${d.fraksi} ${d.dapil}`.toLowerCase().includes(q)
-          )
+        ? filterAndRankByQuery(allDewan, value.trim(), (d) => ({
+            primary: d.nama,
+            secondary: `${d.jabatan} ${d.komisi} ${d.fraksi} ${d.dapil}`
+          }))
         : allDewan
       ).slice(0, 6);
 
@@ -399,9 +391,10 @@ export function createSearchController(ctx) {
     } else {
       const allItems = store.getItems();
       const matches = (q
-        ? allItems.filter((item) =>
-            `${item.judul} ${item.kategori} ${item.lokasi} ${item.pic} ${item.dresscode || ""} ${item.catatan}`.toLowerCase().includes(q)
-          )
+        ? filterAndRankByQuery(allItems, value.trim(), (item) => ({
+            primary: item.judul,
+            secondary: `${item.kategori} ${item.lokasi} ${item.pic} ${item.penulis || ""} ${item.dresscode || ""} ${item.catatan}`
+          }))
         : allItems
       ).slice(0, 6);
 
@@ -439,8 +432,8 @@ export function createSearchController(ctx) {
         state.globalScope = btn.getAttribute("data-global-scope");
         if (dom.globalSearch) {
           dom.globalSearch.placeholder = state.globalScope === "dewan"
-            ? "Cari anggota dewan..."
-            : "Cari jadwal liputan...";
+            ? "Cari anggota dewan, fraksi, komisi, atau dapil..."
+            : "Cari jadwal liputan, berita, lokasi, atau tim peliput...";
         }
         handleGlobalSearchInput(dom.globalSearch?.value || "", { forceOpen: true });
         dom.globalSearch?.focus();

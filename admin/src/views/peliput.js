@@ -41,6 +41,7 @@ import {
   validateOnlineForAction
 } from "../validation.js";
 import { CONSTANTS } from "../store.js";
+import { filterAndRankByQuery } from "../fuzzy.js";
 
 const { STAGES, toISODate, getMondayOfWeek, addDays } = CONSTANTS;
 
@@ -211,9 +212,12 @@ export function createPeliputViews(ctx) {
 
     const allPeliput = store.getPeliput();
     const allItems = store.getItems();
-    const q = state.peliput.search.trim().toLowerCase();
+    const q = state.peliput.search.trim();
     const rows = q
-      ? allPeliput.filter((p) => `${p.nama} ${p.peran} ${p.noWa}`.toLowerCase().includes(q))
+      ? filterAndRankByQuery(allPeliput, q, (p) => ({
+          primary: p.nama,
+          secondary: `${p.peran} ${p.noWa}`
+        }))
       : allPeliput;
 
     if (countEl) {

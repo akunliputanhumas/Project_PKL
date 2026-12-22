@@ -4,6 +4,7 @@ import { subscribePublicData } from "./firebase.js";
 import { sanitizeRichHtml, htmlToPlainText } from "./sanitize.js";
 import { initInspectProtection } from "./protect.js";
 import { copyTextReliable, downloadOriginalImage, SHARE_ICONS, shareToVisualApp } from "./share.js";
+import { filterAndRankByQuery } from "./fuzzy.js";
 import {
   initSmoothScroll,
   scrollToTopSmooth,
@@ -1219,16 +1220,18 @@ function renderBeritaView() {
   if (!categories.includes(state.berita.category)) state.berita.category = "Semua";
   if (!months.includes(state.berita.month)) state.berita.month = "Semua";
 
-  const q = state.berita.search.trim().toLowerCase();
-  const filtered = allNews.filter((item) => {
+  const q = state.berita.search.trim();
+  const byDropdown = allNews.filter((item) => {
     if (state.berita.category !== "Semua" && String(item.kategori || "").trim() !== state.berita.category) return false;
     if (state.berita.month !== "Semua" && !String(item.tanggal || "").startsWith(state.berita.month)) return false;
-    if (q) {
-      const hay = `${item.judul || ""} ${item.subJudul || ""} ${item.kategori || ""} ${item.lokasi || ""} ${item.penulis || ""} ${item.editor || ""} ${item.publisher || ""} ${item.ringkasan || ""}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
     return true;
   });
+  const filtered = q
+    ? filterAndRankByQuery(byDropdown, q, (item) => ({
+        primary: item.judul || "",
+        secondary: `${item.subJudul || ""} ${item.kategori || ""} ${item.lokasi || ""} ${item.penulis || ""} ${item.editor || ""} ${item.publisher || ""} ${item.ringkasan || ""}`
+      }))
+    : byDropdown;
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / state.berita.pageSize));
   state.berita.page = Math.min(Math.max(1, state.berita.page), totalPages);
@@ -1504,19 +1507,21 @@ function renderKehadiranView() {
   if (!dapilList.includes(state.absensi.dapil)) state.absensi.dapil = "Semua";
   if (!["Semua", "Hadir", "Tidak Hadir"].includes(state.absensi.status)) state.absensi.status = "Semua";
 
-  const q = state.absensi.search.trim().toLowerCase();
-  const filteredRows = allRows.filter((r) => {
+  const q = state.absensi.search.trim();
+  const byDropdown = allRows.filter((r) => {
     const publicStatus = getPublicPresenceLabel(r.status);
     if (state.absensi.status !== "Semua" && publicStatus !== state.absensi.status) return false;
     if (state.absensi.komisi !== "Semua" && r.komisi !== state.absensi.komisi) return false;
     if (state.absensi.fraksi !== "Semua" && r.fraksi !== state.absensi.fraksi) return false;
     if (state.absensi.dapil !== "Semua" && r.dapil !== state.absensi.dapil) return false;
-    if (q) {
-      const hay = `${r.nama} ${r.jabatan} ${r.komisi} ${r.fraksi} ${r.dapil}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
     return true;
   });
+  const filteredRows = q
+    ? filterAndRankByQuery(byDropdown, q, (r) => ({
+        primary: r.nama,
+        secondary: `${r.jabatan} ${r.komisi} ${r.fraksi} ${r.dapil}`
+      }))
+    : byDropdown;
 
   const statusTabs = [
     { key: "Semua", label: "Semua" },
@@ -1671,16 +1676,17 @@ function renderAgendaView() {
   const stageFilters = ["Semua", "Hari Ini", "Mendatang"];
   if (!stageFilters.includes(state.agenda.status)) state.agenda.status = "Semua";
 
-  const q = state.agenda.search.trim().toLowerCase();
-  const filtered = allUpcoming.filter((item) => {
+  const q = state.agenda.search.trim();
+  const byStatus = allUpcoming.filter((item) => {
     const agendaStatus = getPublicAgendaStatus(item);
-    if (state.agenda.status !== "Semua" && agendaStatus !== state.agenda.status) return false;
-    if (q) {
-      const hay = `${item.judul || ""} ${item.kategori || ""} ${item.lokasi || ""}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
+    return state.agenda.status === "Semua" || agendaStatus === state.agenda.status;
   });
+  const filtered = q
+    ? filterAndRankByQuery(byStatus, q, (item) => ({
+        primary: item.judul || "",
+        secondary: `${item.kategori || ""} ${item.lokasi || ""}`
+      }))
+    : byStatus;
 
   return `
     ${renderErrorBanner()}
