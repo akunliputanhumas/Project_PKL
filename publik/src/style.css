@@ -470,8 +470,112 @@
 
 .article-prose hr {
   border: 0;
-  border-top: 1px solid #DDD7CB;
+  border-top: 1px solid #CBD5E1;
   margin: 1.75rem 0;
+}
+
+.article-prose h4 {
+  font-family: "Newsreader", Georgia, serif;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: #0B1F3A;
+  line-height: 1.38;
+  margin-top: 1.25rem;
+  margin-bottom: 0.45rem;
+}
+
+.article-prose sub,
+.article-prose sup {
+  font-size: 0.72em;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+}
+
+.article-prose sup { top: -0.45em; }
+.article-prose sub { bottom: -0.25em; }
+
+.article-prose figure {
+  margin: 1.6rem 0;
+  border: 1px solid #E2E8F0;
+  border-radius: 2px;
+  overflow: hidden;
+  background-color: #F8FAFC;
+}
+
+.article-prose figure img {
+  display: block;
+  width: 100%;
+  max-height: 460px;
+  object-fit: contain;
+  margin: 0 auto;
+  background-color: #F1F5F9;
+}
+
+.article-prose figcaption {
+  padding: 0.65rem 0.9rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: #475569;
+  border-top: 1px solid #E2E8F0;
+  background-color: #F8FAFC;
+}
+
+.article-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.5rem 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  display: block;
+  overflow-x: auto;
+}
+
+.article-prose th,
+.article-prose td {
+  border: 1px solid #CBD5E1;
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+  min-width: 96px;
+}
+
+.article-prose thead th,
+.article-prose tr:first-child th {
+  background-color: #0B1F3A;
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+.article-prose tbody tr:nth-child(even) td {
+  background-color: #F8FAFC;
+}
+
+.article-prose aside[data-callout] {
+  margin: 1.5rem 0;
+  padding: 1rem 1.2rem;
+  border: 1px solid #CBD5E1;
+  border-top: 2px solid #0B1F3A;
+  border-radius: 0;
+  background-color: #F8FAFC;
+  color: #1E293B;
+}
+
+.article-prose aside[data-callout="fact"] {
+  border-color: #E5D4A8;
+  border-top: 2px solid #C99D44;
+  background-color: #FFFDF7;
+}
+
+.article-prose aside[data-callout="quote"] {
+  border-color: #E6C7CA;
+  border-top: 2px solid #8C1D24;
+  background-color: #FEF7F7;
+}
+
+.article-prose aside[data-callout] > p:last-child,
+.article-prose aside[data-callout] > ul:last-child {
+  margin-bottom: 0;
 }
 
 @keyframes publicViewEnter {

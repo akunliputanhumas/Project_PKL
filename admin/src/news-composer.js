@@ -471,15 +471,97 @@ export function renderNewsComposerPage({
   };
 
   const editorMount = container.querySelector("#nc-editor-mount");
+  const autosaveKey = `dprd_news_autosave_v1_${item?.id || "new"}`;
+  let autosaveTimer = null;
+
+  const scheduleLocalAutosave = () => {
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(() => {
+      try {
+        const payload = {
+          judul: sanitizePlainInput(judulInput?.value),
+          subJudul: sanitizePlainInput(container.querySelector("#nc-subjudul")?.value),
+          ringkasan: sanitizePlainInput(ringkasanInput?.value),
+          isiBeritaHtml: richEditor.getHtml(),
+          savedAt: new Date().toISOString()
+        };
+        if (payload.judul || htmlToPlainText(payload.isiBeritaHtml).length > 10) {
+          window.localStorage.setItem(autosaveKey, JSON.stringify(payload));
+        }
+      } catch {}
+    }, 1800);
+  };
+
+  const clearLocalAutosave = () => {
+    clearTimeout(autosaveTimer);
+    try { window.localStorage.removeItem(autosaveKey); } catch {}
+  };
+
   const richEditor = createRichEditor(editorMount, {
     initialHtml: draftState.isiBeritaHtml,
     placeholder: "Mulai tulis isi berita lengkap di sini...",
+    dewanList: store.getDewan(),
+    onUploadInlineImage: async (file) => {
+      const offlineErr = validateOnlineForAction("mengunggah foto dokumentasi");
+      if (offlineErr) throw new Error(offlineErr);
+      const err = await validatePhotoFileDeep(file);
+      if (err) throw new Error(err);
+      const baseTitle = sanitizePlainInput(judulInput?.value) || "dokumentasi-berita";
+      return store.uploadBeritaThumbnail(file, `${baseTitle}-isi`);
+    },
     onChange: () => {
       bodyErrorEl?.classList.add("hidden");
       markDirty();
       updateReadiness();
+      scheduleLocalAutosave();
     }
   });
+
+  try {
+    const rawSaved = window.localStorage.getItem(autosaveKey);
+    if (rawSaved) {
+      const parsed = JSON.parse(rawSaved);
+      const savedPlain = htmlToPlainText(parsed?.isiBeritaHtml || "");
+      const currentPlain = richEditor.getPlainText();
+      if (parsed && savedPlain && savedPlain !== currentPlain) {
+        const dt = parsed.savedAt ? new Date(parsed.savedAt) : null;
+        const timeStr = dt && !Number.isNaN(dt.getTime())
+          ? dt.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
+          : "baru saja";
+        const recoveryBar = document.createElement("div");
+        recoveryBar.className = "rounded-md border border-parliament-200 bg-parliament-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-parliament-900";
+        recoveryBar.innerHTML = `
+          <span>Ditemukan draf otomatis yang belum tersimpan ke server (<strong>${esc(timeStr)} WIB</strong>).</span>
+          <div class="flex items-center gap-2">
+            <button type="button" data-act="restore" class="btn-primary h-7 min-h-0 px-2.5 text-xs">Pulihkan Draf</button>
+            <button type="button" data-act="discard" class="btn-ghost h-7 min-h-0 px-2 text-xs">Abaikan</button>
+          </div>
+        `;
+        container.querySelector("#nc-inline-status")?.insertAdjacentElement("afterend", recoveryBar);
+        recoveryBar.querySelector('[data-act="restore"]')?.addEventListener("click", () => {
+          if (parsed.judul && judulInput) {
+            judulInput.value = parsed.judul;
+            autoResizeJudul();
+          }
+          const subEl = container.querySelector("#nc-subjudul");
+          if (parsed.subJudul && subEl) subEl.value = parsed.subJudul;
+          if (parsed.ringkasan && ringkasanInput) {
+            ringkasanInput.value = parsed.ringkasan;
+            updateRingkasanCount();
+          }
+          if (parsed.isiBeritaHtml) richEditor.setHtml(parsed.isiBeritaHtml);
+          markDirty();
+          updateReadiness();
+          recoveryBar.remove();
+          setComposerNotice("Draf otomatis berhasil dipulihkan.", "success");
+        });
+        recoveryBar.querySelector('[data-act="discard"]')?.addEventListener("click", () => {
+          clearLocalAutosave();
+          recoveryBar.remove();
+        });
+      }
+    }
+  } catch {}
 
   const copilotPanel = container.querySelector("#nc-copilot-panel");
   const copilotErrEl = container.querySelector("#nc-copilot-error");
@@ -653,10 +735,12 @@ export function renderNewsComposerPage({
     autoResizeJudul();
     markDirty();
     updateReadiness();
+    scheduleLocalAutosave();
   });
   ringkasanInput?.addEventListener("input", () => {
     updateRingkasanCount();
     markDirty();
+    scheduleLocalAutosave();
   });
   formEl?.addEventListener("input", () => {
     markDirty();
@@ -894,11 +978,11 @@ export function renderNewsComposerPage({
         ${
           thumb
             ? `<figure class="mt-6 mb-8">
-                <a href="${esc(thumb)}" target="_blank" rel="noopener noreferrer" class="block bg-slate-50 rounded-[2px] border border-slate-200/80 overflow-hidden" title="Buka gambar asli di tab baru">
+                <a href="${esc(thumb)}" target="_blank" rel="noopener noreferrer" class="block bg-slate-900 rounded-[2px] border border-slate-200/80 overflow-hidden" title="Buka gambar asli di tab baru">
                   <img src="${esc(thumb)}" alt="${esc(data.judul)}" class="w-full h-auto max-h-[520px] object-contain mx-auto" />
                 </a>
-                <figcaption class="mt-2.5 flex flex-wrap items-baseline justify-between gap-2 text-xs text-slate-500">
-                  <span>${esc(data.thumbnailCaption || "Dokumentasi Humas Sekretariat DPRD Kabupaten Brebes")}</span>
+                <figcaption class="mt-2.5 flex flex-wrap items-baseline justify-between gap-2 text-xs text-slate-500 border-b border-slate-100 pb-2.5">
+                  <span><strong class="font-semibold text-slate-700">Foto:</strong> ${esc(data.thumbnailCaption || "Dokumentasi Humas Sekretariat DPRD Kabupaten Brebes")}</span>
                   <a href="${esc(thumb)}" target="_blank" rel="noopener noreferrer" class="text-slate-700 font-medium hover:text-[#0B1F3A] hover:underline shrink-0">Lihat ukuran penuh</a>
                 </figcaption>
               </figure>`
@@ -996,6 +1080,7 @@ export function renderNewsComposerPage({
       }
 
       richEditor.exitFocusMode?.();
+      clearLocalAutosave();
       dirtyNotified = false;
       onDirtyChange?.(false);
 

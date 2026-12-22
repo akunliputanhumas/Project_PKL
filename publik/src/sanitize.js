@@ -1,9 +1,12 @@
 const ALLOWED_TAGS = new Set([
   "P", "BR", "H2", "H3", "H4", "STRONG", "B", "EM", "I", "U", "S", "STRIKE",
-  "SUB", "SUP", "BLOCKQUOTE", "UL", "OL", "LI", "HR", "SPAN", "A", "DIV"
+  "SUB", "SUP", "MARK", "BLOCKQUOTE", "UL", "OL", "LI", "HR", "SPAN", "A", "DIV",
+  "FIGURE", "FIGCAPTION", "IMG", "TABLE", "THEAD", "TBODY", "TR", "TH", "TD", "ASIDE"
 ]);
 
 const ALLOWED_ALIGN = new Set(["left", "center", "right", "justify"]);
+const ALLOWED_LINE_HEIGHT = new Set(["1.4", "1.5", "1.6", "1.75", "1.8", "2", "2.0"]);
+const ALLOWED_CALLOUT = new Set(["info", "fact", "quote"]);
 
 const FONT_FAMILY_MAP = {
   "plus jakarta sans": "'Plus Jakarta Sans', system-ui, sans-serif",
@@ -111,6 +114,18 @@ function sanitizeFontSize(raw) {
   return "";
 }
 
+function safeHttpsImageSrc(raw) {
+  const s = String(raw || "").trim();
+  if (!s || s.length > 1000 || /\s/.test(s)) return "";
+  try {
+    const u = new URL(s);
+    if (u.protocol === "https:" && u.hostname && u.hostname.includes(".")) {
+      return u.href;
+    }
+  } catch {}
+  return "";
+}
+
 function sanitizeInlineStyle(el) {
   const parts = [];
   const align = String(el.style?.textAlign || "").trim().toLowerCase();
@@ -127,6 +142,9 @@ function sanitizeInlineStyle(el) {
 
   const size = sanitizeFontSize(el.style?.fontSize);
   if (size) parts.push(`font-size:${size}`);
+
+  const lh = String(el.style?.lineHeight || "").trim();
+  if (ALLOWED_LINE_HEIGHT.has(lh)) parts.push(`line-height:${lh}`);
 
   const ml = String(el.style?.marginLeft || "").trim().toLowerCase();
   if (/^(24|48|72|96)px$/.test(ml)) parts.push(`margin-left:${ml}`);
@@ -176,10 +194,34 @@ function cleanNode(node, doc, depth = 0) {
   }
 
   const outTag = tag === "DIV" ? "p" : tag === "B" ? "strong" : tag === "I" ? "em" : tag === "STRIKE" ? "s" : tag.toLowerCase();
+
+  if (outTag === "img") {
+    const src = safeHttpsImageSrc(node.getAttribute("src"));
+    if (!src) return null;
+    const img = doc.createElement("img");
+    img.setAttribute("src", src);
+    const alt = String(node.getAttribute("alt") || "").trim().slice(0, 250);
+    if (alt) img.setAttribute("alt", alt);
+    img.setAttribute("loading", "lazy");
+    return img;
+  }
+
   const out = doc.createElement(outTag);
 
   const style = sanitizeInlineStyle(node);
   if (style) out.setAttribute("style", style);
+
+  if (outTag === "aside") {
+    const callout = String(node.getAttribute("data-callout") || "info").trim().toLowerCase();
+    out.setAttribute("data-callout", ALLOWED_CALLOUT.has(callout) ? callout : "info");
+  }
+
+  if (outTag === "td" || outTag === "th") {
+    const colspan = Number(node.getAttribute("colspan") || 0);
+    const rowspan = Number(node.getAttribute("rowspan") || 0);
+    if (Number.isInteger(colspan) && colspan >= 2 && colspan <= 10) out.setAttribute("colspan", String(colspan));
+    if (Number.isInteger(rowspan) && rowspan >= 2 && rowspan <= 10) out.setAttribute("rowspan", String(rowspan));
+  }
 
   if (outTag === "a") {
     const href = safeHref(node.getAttribute("href"));
@@ -200,6 +242,10 @@ function cleanNode(node, doc, depth = 0) {
     const cleaned = cleanNode(child, doc, depth + 1);
     if (cleaned) out.appendChild(cleaned);
   });
+
+  if (outTag === "figure" && !out.querySelector("img")) {
+    return null;
+  }
 
   return out;
 }

@@ -1,9 +1,57 @@
 const ALLOWED_TAGS = new Set([
   "P", "BR", "H2", "H3", "H4", "STRONG", "B", "EM", "I", "U", "S", "STRIKE",
-  "SUB", "SUP", "BLOCKQUOTE", "UL", "OL", "LI", "HR", "SPAN", "A", "DIV"
+  "SUB", "SUP", "MARK", "BLOCKQUOTE", "UL", "OL", "LI", "HR", "SPAN", "A", "DIV",
+  "FIGURE", "FIGCAPTION", "IMG", "TABLE", "THEAD", "TBODY", "TR", "TH", "TD", "ASIDE"
 ]);
 
 const ALLOWED_ALIGN = new Set(["left", "center", "right", "justify"]);
+const ALLOWED_LINE_HEIGHT = new Set(["1.4", "1.5", "1.6", "1.75", "1.8", "2", "2.0"]);
+const ALLOWED_CALLOUT = new Set(["info", "fact", "quote"]);
+
+const SPECIAL_SYMBOLS = [
+  { label: "BREBES — ", insert: "BREBES — ", title: "Sisipkan dateline Brebes" },
+  { label: "—", insert: "—", title: "Em dash (tanda pisah panjang)" },
+  { label: "–", insert: "–", title: "En dash (rentang angka/tahun)" },
+  { label: "“…”", insert: "“...”", title: "Tanda kutip redaksi" },
+  { label: "Rp ", insert: "Rp ", title: "Rupiah" },
+  { label: "°", insert: "°", title: "Derajat" },
+  { label: "±", insert: "±", title: "Kurang lebih" },
+  { label: "×", insert: "×", title: "Kali" },
+  { label: "²", insert: "²", title: "Kuadrat" },
+  { label: "³", insert: "³", title: "Kubik" },
+  { label: "§", insert: "§", title: "Pasal" },
+  { label: "•", insert: "• ", title: "Poin peluru" },
+  { label: "→", insert: "→", title: "Panah kanan" },
+  { label: "©", insert: "©", title: "Hak cipta" }
+];
+
+const NEWS_TEMPLATES = [
+  {
+    id: "paripurna",
+    label: "Rapat Paripurna",
+    html: `<p>BREBES — Dewan Perwakilan Rakyat Daerah (DPRD) Kabupaten Brebes menggelar Rapat Paripurna dengan agenda [tulis agenda utama] di Ruang Sidang Utama Gedung DPRD Kabupaten Brebes.</p><p>Rapat yang dipimpin oleh [nama pimpinan sidang] tersebut dihadiri oleh jajaran anggota dewan lintas fraksi, perwakilan Pemerintah Kabupaten Brebes, serta unsur Forkopimda.</p><h2>Pokok Pembahasan dan Keputusan</h2><p>[Uraikan poin keputusan utama, pandangan fraksi, atau kesepakatan strategis dalam sidang.]</p><blockquote>"[Masukkan kutipan langsung pimpinan rapat atau juru bicara fraksi di sini.]"</blockquote><p>Selanjutnya, hasil keputusan Rapat Paripurna ini akan ditindaklanjuti sesuai mekanisme peraturan perundang-undangan yang berlaku.</p>`
+  },
+  {
+    id: "komisi",
+    label: "Rapat Kerja Komisi / Banggar",
+    html: `<p>BREBES — [Komisi I/II/III/IV / Badan Anggaran] DPRD Kabupaten Brebes melaksanakan rapat kerja bersama [nama OPD mitra kerja] di Ruang Rapat Gedung DPRD Kabupaten Brebes.</p><p>Rapat kerja difokuskan pada evaluasi capaian program berjalan, serapan anggaran, serta pemetaan kendala teknis pelayanan masyarakat di lapangan.</p><h2>Catatan dan Rekomendasi Dewan</h2><ul><li>[Poin rekomendasi atau catatan pertama]</li><li>[Poin rekomendasi atau catatan kedua]</li><li>[Target tindak lanjut bersama perangkat daerah]</li></ul><blockquote>"[Masukkan kutipan langsung Ketua/Anggota Komisi di sini.]"</blockquote><p>Komisi menjadwalkan pemantauan lanjutan guna memastikan seluruh rekomendasi dijalankan secara terukur.</p>`
+  },
+  {
+    id: "kunker",
+    label: "Kunjungan Kerja / Sidak",
+    html: `<p>BREBES — Jajaran [Komisi / Pimpinan] DPRD Kabupaten Brebes melaksanakan kunjungan kerja lapangan ke [nama lokasi/fasilitas/daerah] guna meninjau langsung kondisi di lapangan.</p><p>Dalam peninjauan tersebut, rombongan berdialog bersama pengelola, petugas teknis, dan warga setempat untuk menghimpun data faktual mengenai mutu layanan dan kebutuhan mendesak.</p><h2>Temuan Lapangan</h2><p>[Uraikan kondisi riil yang ditemukan di lokasi serta masukan masyarakat.]</p><aside data-callout="fact"><p><strong>Fakta Singkat Kunjungan:</strong></p><ul><li>Lokasi: [Isi lokasi]</li><li>Fokus Peninjauan: [Isi fokus]</li><li>Tindak Lanjut: [Isi rencana tindak lanjut]</li></ul></aside><p>Seluruh catatan lapangan akan dibawa ke rapat kerja bersama perangkat daerah terkait untuk segera ditindaklanjuti.</p>`
+  },
+  {
+    id: "reses",
+    label: "Reses & Serap Aspirasi",
+    html: `<p>BREBES — Anggota DPRD Kabupaten Brebes menggelar kegiatan reses di [nama desa/kecamatan, Daerah Pemilihan ...] untuk menjaring secara langsung aspirasi dan usulan pembangunan masyarakat.</p><p>Dialog terbuka yang dihadiri perangkat desa, tokoh masyarakat, kelompok tani, dan perwakilan warga tersebut menampung berbagai usulan prioritas di bidang infrastruktur, pendidikan, kesehatan, serta pemberdayaan ekonomi.</p><h2>Usulan Prioritas Warga</h2><ul><li>[Usulan infrastruktur/irigasi/jalan]</li><li>[Usulan layanan publik/ekonomi lokal]</li></ul><blockquote>"[Masukkan kutipan langsung anggota dewan saat dialog reses.]"</blockquote><p>Seluruh masukan masyarakat dihimpun dalam Pokok-Pokok Pikiran (Pokir) DPRD untuk dikawal dalam penyusunan rencana kerja pemerintah daerah.</p>`
+  },
+  {
+    id: "audiensi",
+    label: "Audiensi Masyarakat",
+    html: `<p>BREBES — DPRD Kabupaten Brebes menerima audiensi dari [nama organisasi/komunitas/perwakilan warga] di Gedung DPRD Kabupaten Brebes guna mendengarkan penyampaian aspirasi secara langsung.</p><p>Pertemuan diterima oleh [pimpinan/komisi penerima] bersama perangkat daerah terkait untuk mencari solusi bersama yang konstruktif dan sesuai ketentuan berlaku.</p><h2>Hasil Pertemuan</h2><p>[Rangkum poin tuntutan/masukan warga serta tanggapan resmi dari DPRD dan OPD terkait.]</p><blockquote>"[Masukkan kutipan resmi tanggapan DPRD.]"</blockquote><p>DPRD Kabupaten Brebes berkomitmen terus mengawal tindak lanjut hasil audiensi hingga terealisasi di lapangan.</p>`
+  }
+];
 
 export const EDITOR_FONT_OPTIONS = [
   { label: "Default (Sans)", value: "Plus Jakarta Sans", key: "plus jakarta sans", stack: "'Plus Jakarta Sans', system-ui, sans-serif" },
@@ -163,6 +211,18 @@ function sanitizeFontSize(raw) {
   return "";
 }
 
+function safeHttpsImageSrc(raw) {
+  const s = String(raw || "").trim();
+  if (!s || s.length > 1000 || /\s/.test(s)) return "";
+  try {
+    const u = new URL(s);
+    if (u.protocol === "https:" && u.hostname && u.hostname.includes(".")) {
+      return u.href;
+    }
+  } catch {}
+  return "";
+}
+
 function sanitizeInlineStyle(el) {
   const parts = [];
   const align = String(el.style?.textAlign || "").trim().toLowerCase();
@@ -179,6 +239,9 @@ function sanitizeInlineStyle(el) {
 
   const size = sanitizeFontSize(el.style?.fontSize);
   if (size) parts.push(`font-size:${size}`);
+
+  const lh = String(el.style?.lineHeight || "").trim();
+  if (ALLOWED_LINE_HEIGHT.has(lh)) parts.push(`line-height:${lh}`);
 
   const ml = String(el.style?.marginLeft || "").trim().toLowerCase();
   if (/^(24|48|72|96)px$/.test(ml)) parts.push(`margin-left:${ml}`);
@@ -228,10 +291,34 @@ function cleanNode(node, doc, depth = 0) {
   }
 
   const outTag = tag === "DIV" ? "p" : tag === "B" ? "strong" : tag === "I" ? "em" : tag === "STRIKE" ? "s" : tag.toLowerCase();
+
+  if (outTag === "img") {
+    const src = safeHttpsImageSrc(node.getAttribute("src"));
+    if (!src) return null;
+    const img = doc.createElement("img");
+    img.setAttribute("src", src);
+    const alt = String(node.getAttribute("alt") || "").trim().slice(0, 250);
+    if (alt) img.setAttribute("alt", alt);
+    img.setAttribute("loading", "lazy");
+    return img;
+  }
+
   const out = doc.createElement(outTag);
 
   const style = sanitizeInlineStyle(node);
   if (style) out.setAttribute("style", style);
+
+  if (outTag === "aside") {
+    const callout = String(node.getAttribute("data-callout") || "info").trim().toLowerCase();
+    out.setAttribute("data-callout", ALLOWED_CALLOUT.has(callout) ? callout : "info");
+  }
+
+  if (outTag === "td" || outTag === "th") {
+    const colspan = Number(node.getAttribute("colspan") || 0);
+    const rowspan = Number(node.getAttribute("rowspan") || 0);
+    if (Number.isInteger(colspan) && colspan >= 2 && colspan <= 10) out.setAttribute("colspan", String(colspan));
+    if (Number.isInteger(rowspan) && rowspan >= 2 && rowspan <= 10) out.setAttribute("rowspan", String(rowspan));
+  }
 
   if (outTag === "a") {
     const href = safeHref(node.getAttribute("href"));
@@ -252,6 +339,10 @@ function cleanNode(node, doc, depth = 0) {
     const cleaned = cleanNode(child, doc, depth + 1);
     if (cleaned) out.appendChild(cleaned);
   });
+
+  if (outTag === "figure" && !out.querySelector("img")) {
+    return null;
+  }
 
   return out;
 }
@@ -323,21 +414,36 @@ function btnIcon(name) {
     highlighter: `<svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>`,
     chevronDown: `<svg viewBox="0 0 24 24" class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`,
     maximize: `<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
-    minimize: `<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`
+    minimize: `<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
+    image: `<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`,
+    table: `<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>`,
+    callout: `<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="11" y1="9" x2="17" y2="9"/><line x1="11" y1="13" x2="17" y2="13"/></svg>`,
+    users: `<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+    template: `<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>`,
+    search: `<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`,
+    copy: `<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
+    omega: `<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h5v-2a7 7 0 1 1 6 0v2h5"/></svg>`
   };
   return map[name] || "";
 }
 
-export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mulai tulis naskah berita di sini...", onChange = null } = {}) {
+export function createRichEditor(mountEl, {
+  initialHtml = "",
+  placeholder = "Mulai tulis naskah berita di sini...",
+  onChange = null,
+  onUploadInlineImage = null,
+  dewanList = []
+} = {}) {
   if (!mountEl) return null;
 
   let activeTextColor = "#8C1D24";
   let activeHiliteColor = "#FEF08A";
   let isFocusMode = false;
+  let caseCycleIdx = 0;
 
   mountEl.innerHTML = `
     <div data-role="editor-shell" class="editor-shell rounded-lg border border-slate-300 bg-white min-w-0 flex flex-col">
-      <div data-role="toolbar" class="lg:sticky lg:top-[121px] z-10 bg-[#FAF8F4] border-b border-slate-200 px-2.5 sm:px-3 py-2 space-y-1.5 rounded-t-lg" role="toolbar" aria-label="Format Naskah">
+      <div data-role="toolbar" class="lg:sticky lg:top-[121px] z-10 bg-[#F8FAFC] border-b border-slate-200 px-2.5 sm:px-3 py-2 space-y-1.5 rounded-t-lg" role="toolbar" aria-label="Format Naskah">
         <div class="flex flex-wrap items-center gap-1">
           <div class="editor-tool-group">
             <button type="button" data-cmd="undo" class="editor-tool-btn" title="Urungkan (Ctrl+Z)" aria-label="Urungkan">${btnIcon("undo")}</button>
@@ -349,20 +455,27 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
           <div class="editor-tool-group">
             <select data-role="block-style" aria-label="Gaya Paragraf" title="Gaya Paragraf" class="editor-tool-select">
               <option value="P">Paragraf</option>
-              <option value="H2">Judul Bagian</option>
-              <option value="H3">Subjudul</option>
+              <option value="H2">Judul Bagian (H2)</option>
+              <option value="H3">Subjudul (H3)</option>
+              <option value="H4">Sub-Subjudul (H4)</option>
               <option value="BLOCKQUOTE">Kutipan</option>
             </select>
-            <select data-role="font-family" aria-label="Jenis Huruf" title="Jenis Huruf" class="editor-tool-select w-[150px]">
+            <select data-role="font-family" aria-label="Jenis Huruf" title="Jenis Huruf" class="editor-tool-select w-[138px]">
               ${EDITOR_FONT_OPTIONS.map((f) => `<option value="${f.value}" style="font-family:${f.stack};">${f.label}</option>`).join("")}
             </select>
             <div class="inline-flex items-center rounded border border-slate-300 bg-white overflow-hidden">
               <button type="button" data-action="size-dec" class="inline-flex items-center justify-center w-[24px] h-[28px] text-[11px] font-bold text-slate-600 hover:bg-slate-100 border-r border-slate-200" title="Perkecil Huruf" aria-label="Perkecil Huruf">A-</button>
-              <select data-role="font-size" aria-label="Ukuran Huruf" title="Ukuran Huruf (px)" class="h-[28px] bg-white px-1.5 text-xs font-semibold text-slate-800 focus:outline-none tabular-nums w-[52px]">
+              <select data-role="font-size" aria-label="Ukuran Huruf" title="Ukuran Huruf (px)" class="h-[28px] bg-white px-1 text-xs font-semibold text-slate-800 focus:outline-none tabular-nums w-[48px]">
                 ${EDITOR_SIZE_OPTIONS.map((s) => `<option value="${s.value}" ${s.value === "15px" ? "selected" : ""}>${s.label}</option>`).join("")}
               </select>
               <button type="button" data-action="size-inc" class="inline-flex items-center justify-center w-[24px] h-[28px] text-[11px] font-bold text-slate-700 hover:bg-slate-100 border-l border-slate-200" title="Perbesar Huruf" aria-label="Perbesar Huruf">A+</button>
             </div>
+            <select data-role="line-height" aria-label="Spasi Baris" title="Spasi Baris" class="editor-tool-select w-[66px] tabular-nums">
+              <option value="1.4">1.4×</option>
+              <option value="1.6">1.6×</option>
+              <option value="1.75" selected>1.75×</option>
+              <option value="2.0">2.0×</option>
+            </select>
           </div>
 
           <span class="editor-tool-sep" aria-hidden="true"></span>
@@ -372,6 +485,9 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
             <button type="button" data-cmd="italic" class="editor-tool-btn italic font-serif text-[14px]" title="Miring (Ctrl+I)" aria-label="Miring">I</button>
             <button type="button" data-cmd="underline" class="editor-tool-btn underline text-[13px]" title="Garis Bawah (Ctrl+U)" aria-label="Garis Bawah">U</button>
             <button type="button" data-cmd="strikeThrough" class="editor-tool-btn line-through text-[13px]" title="Coret" aria-label="Coret">S</button>
+            <button type="button" data-cmd="subscript" class="editor-tool-btn text-[11px] font-semibold" title="Subskrip (X₂)" aria-label="Subskrip">X<sub>2</sub></button>
+            <button type="button" data-cmd="superscript" class="editor-tool-btn text-[11px] font-semibold" title="Superskrip (X²)" aria-label="Superskrip">X<sup>2</sup></button>
+            <button type="button" data-action="cycle-case" class="editor-tool-btn text-[12px] font-bold" title="Ubah Huruf Besar / Kecil / Kapital Kata" aria-label="Ubah Kapitalisasi">Aa</button>
           </div>
 
           <span class="editor-tool-sep" aria-hidden="true"></span>
@@ -443,9 +559,9 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
               </div>
             </div>
           </div>
+        </div>
 
-          <span class="editor-tool-sep" aria-hidden="true"></span>
-
+        <div class="pt-1.5 border-t border-slate-200/80 flex flex-wrap items-center gap-1">
           <div class="editor-tool-group">
             <button type="button" data-cmd="justifyLeft" class="editor-tool-btn" title="Rata Kiri" aria-label="Rata Kiri">${btnIcon("alignLeft")}</button>
             <button type="button" data-cmd="justifyCenter" class="editor-tool-btn" title="Rata Tengah" aria-label="Rata Tengah">${btnIcon("alignCenter")}</button>
@@ -466,9 +582,27 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
           <span class="editor-tool-sep" aria-hidden="true"></span>
 
           <div class="editor-tool-group">
+            <button type="button" data-panel-toggle="image-bar" class="editor-tool-btn gap-1 px-2 text-[11.5px] font-semibold" title="Sisipkan Foto Dokumentasi di Dalam Naskah" aria-label="Sisipkan Foto">${btnIcon("image")}<span class="hidden sm:inline">Foto</span></button>
+            <button type="button" data-panel-toggle="table-bar" class="editor-tool-btn gap-1 px-2 text-[11.5px] font-semibold" title="Sisipkan Tabel Data" aria-label="Sisipkan Tabel">${btnIcon("table")}<span class="hidden sm:inline">Tabel</span></button>
+            <button type="button" data-panel-toggle="callout-bar" class="editor-tool-btn gap-1 px-2 text-[11.5px] font-semibold" title="Sisipkan Kotak Info / Fakta Singkat" aria-label="Sisipkan Kotak Info">${btnIcon("callout")}<span class="hidden md:inline">Kotak Info</span></button>
             <button type="button" data-action="toggle-link" class="editor-tool-btn" title="Sisipkan / Sunting Tautan" aria-label="Sisipkan Tautan">${btnIcon("link")}</button>
             <button type="button" data-cmd="insertHorizontalRule" class="editor-tool-btn" title="Garis Pemisah" aria-label="Garis Pemisah">${btnIcon("hr")}</button>
+          </div>
+
+          <span class="editor-tool-sep" aria-hidden="true"></span>
+
+          <div class="editor-tool-group">
+            <button type="button" data-panel-toggle="dewan-bar" class="editor-tool-btn gap-1 px-2 text-[11.5px] font-semibold text-parliament-900" title="Sisipkan Nama Anggota / Pimpinan DPRD Resmi dari Database" aria-label="Sisipkan Nama Dewan">${btnIcon("users")}<span class="hidden sm:inline">Nama Dewan</span></button>
+            <button type="button" data-panel-toggle="template-bar" class="editor-tool-btn gap-1 px-2 text-[11.5px] font-semibold" title="Sisipkan Kerangka Template Berita Resmi" aria-label="Template Berita">${btnIcon("template")}<span class="hidden md:inline">Template</span></button>
+            <button type="button" data-panel-toggle="symbol-bar" class="editor-tool-btn" title="Sisipkan Simbol & Dateline" aria-label="Simbol Khusus">${btnIcon("omega")}</button>
+            <button type="button" data-panel-toggle="find-bar" class="editor-tool-btn" title="Cari & Ganti Kata (Ctrl+H)" aria-label="Cari dan Ganti">${btnIcon("search")}</button>
+          </div>
+
+          <span class="editor-tool-sep" aria-hidden="true"></span>
+
+          <div class="editor-tool-group">
             <button type="button" data-cmd="removeFormat" class="editor-tool-btn" title="Hapus Format" aria-label="Hapus Format">${btnIcon("clear")}</button>
+            <button type="button" data-action="copy-plain" class="editor-tool-btn" title="Salin Naskah Polos ke Papan Klip" aria-label="Salin Naskah">${btnIcon("copy")}</button>
           </div>
 
           <div class="editor-tool-group ml-auto">
@@ -480,7 +614,7 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
         </div>
       </div>
 
-      <div data-role="link-bar" class="hidden bg-slate-50 border-b border-slate-200 px-3 py-2 flex flex-wrap items-center gap-2">
+      <div data-role="link-bar" data-resource-bar class="hidden bg-slate-50 border-b border-slate-200 px-3 py-2 flex flex-wrap items-center gap-2">
         <input type="url" data-role="link-input" placeholder="https://dprd.brebeskab.go.id/..." class="field-input flex-1 min-w-[200px] h-8 text-xs" />
         <button type="button" data-action="apply-link" class="btn-primary h-8 min-h-0 px-3 text-xs">Pasang</button>
         <button type="button" data-action="unlink" class="hidden btn-ghost h-8 min-h-0 px-2.5 text-xs text-red-700 hover:bg-red-50">Hapus Tautan</button>
@@ -488,7 +622,89 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
         <span data-role="link-error" class="w-full text-xs text-red-700 hidden"></span>
       </div>
 
-      <div data-role="sheet-wrap" class="bg-[#EDEAE2] p-3 sm:p-6 overflow-x-hidden min-w-0 flex-1">
+      <div data-role="image-bar" data-resource-bar class="hidden bg-slate-50 border-b border-slate-200 px-3 py-2.5 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-bold text-[#0B1F3A]">Sisipkan Foto Dokumentasi dalam Naskah</span>
+          <div class="flex items-center gap-2">
+            <input type="file" data-role="inline-img-file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+            <button type="button" data-action="upload-inline-img" class="btn-primary h-8 min-h-0 px-3 text-xs">Unggah Foto</button>
+            <button type="button" data-close-bars class="btn-ghost h-8 min-h-0 px-2 text-xs">Tutup</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input type="url" data-role="inline-img-url" placeholder="Atau tempel tautan foto https://..." class="field-input h-8 text-xs" />
+          <input type="text" data-role="inline-img-caption" maxlength="250" placeholder="Keterangan foto (mis: Suasana rapat kerja di Ruang Komisi III)" class="field-input h-8 text-xs" />
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span data-role="inline-img-status" class="text-xs text-slate-600">Pilih berkas JPG/PNG/WebP atau tempel tautan HTTPS lalu klik Sisipkan.</span>
+          <button type="button" data-action="insert-inline-img" class="btn-secondary h-8 min-h-0 px-3 text-xs">Sisipkan ke Naskah</button>
+        </div>
+      </div>
+
+      <div data-role="table-bar" data-resource-bar class="hidden bg-slate-50 border-b border-slate-200 px-3 py-2.5 flex flex-wrap items-center gap-2.5">
+        <span class="text-xs font-bold text-[#0B1F3A]">Sisipkan Tabel Data:</span>
+        <label class="inline-flex items-center gap-1.5 text-xs text-slate-700">
+          <span>Baris</span>
+          <input type="number" data-role="tbl-rows" min="2" max="12" value="3" class="field-input h-8 w-16 text-xs text-center tabular-nums" />
+        </label>
+        <label class="inline-flex items-center gap-1.5 text-xs text-slate-700">
+          <span>Kolom</span>
+          <input type="number" data-role="tbl-cols" min="2" max="6" value="3" class="field-input h-8 w-16 text-xs text-center tabular-nums" />
+        </label>
+        <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+          <input type="checkbox" data-role="tbl-header" checked class="rounded border-slate-300 text-parliament-900" />
+          <span>Baris Judul</span>
+        </label>
+        <button type="button" data-action="insert-table" class="btn-primary h-8 min-h-0 px-3 text-xs">Sisipkan Tabel</button>
+        <button type="button" data-close-bars class="btn-ghost h-8 min-h-0 px-2 text-xs ml-auto">Tutup</button>
+      </div>
+
+      <div data-role="callout-bar" data-resource-bar class="hidden bg-slate-50 border-b border-slate-200 px-3 py-2.5 flex flex-wrap items-center gap-2">
+        <span class="text-xs font-bold text-[#0B1F3A]">Pilih Jenis Kotak Info:</span>
+        <button type="button" data-insert-callout="info" class="btn-secondary h-8 min-h-0 px-3 text-xs gap-2"><span class="w-1.5 h-3.5 rounded-[1px] bg-[#0B1F3A] shrink-0" aria-hidden="true"></span><span>Info Resmi</span></button>
+        <button type="button" data-insert-callout="fact" class="btn-secondary h-8 min-h-0 px-3 text-xs gap-2"><span class="w-1.5 h-3.5 rounded-[1px] bg-[#C99D44] shrink-0" aria-hidden="true"></span><span>Fakta &amp; Angka</span></button>
+        <button type="button" data-insert-callout="quote" class="btn-secondary h-8 min-h-0 px-3 text-xs gap-2"><span class="w-1.5 h-3.5 rounded-[1px] bg-[#8C1D24] shrink-0" aria-hidden="true"></span><span>Sorotan Pernyataan</span></button>
+        <button type="button" data-close-bars class="btn-ghost h-8 min-h-0 px-2 text-xs ml-auto">Tutup</button>
+      </div>
+
+      <div data-role="dewan-bar" data-resource-bar class="hidden bg-slate-50 border-b border-slate-200 px-3 py-2.5 space-y-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="search" data-role="dewan-search" placeholder="Ketik nama anggota/pimpinan DPRD, komisi, atau fraksi..." class="field-input h-8 text-xs flex-1 min-w-[200px]" />
+          <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer shrink-0">
+            <input type="checkbox" data-role="dewan-with-role" checked class="rounded border-slate-300 text-parliament-900" />
+            <span>Sertakan Jabatan</span>
+          </label>
+          <button type="button" data-close-bars class="btn-ghost h-8 min-h-0 px-2 text-xs">Tutup</button>
+        </div>
+        <div data-role="dewan-results" class="flex flex-wrap gap-1.5 max-h-[120px] overflow-y-auto overscroll-contain"></div>
+      </div>
+
+      <div data-role="template-bar" data-resource-bar class="hidden bg-slate-50 border-b border-slate-200 px-3 py-2.5 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-bold text-[#0B1F3A]">Sisipkan Kerangka Berita Standar DPRD:</span>
+          <button type="button" data-close-bars class="btn-ghost h-7 min-h-0 px-2 text-xs">Tutup</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${NEWS_TEMPLATES.map((tpl) => `<button type="button" data-insert-tpl="${tpl.id}" class="btn-secondary h-8 min-h-0 px-3 text-xs">${tpl.label}</button>`).join("")}
+        </div>
+      </div>
+
+      <div data-role="symbol-bar" data-resource-bar class="hidden bg-slate-50 border-b border-slate-200 px-3 py-2 flex flex-wrap items-center gap-1.5">
+        <span class="text-xs font-bold text-[#0B1F3A] mr-1">Simbol &amp; Dateline:</span>
+        ${SPECIAL_SYMBOLS.map((s, idx) => `<button type="button" data-insert-sym="${idx}" title="${s.title}" class="px-2 py-1 rounded border border-slate-300 bg-white hover:border-[#0B1F3A] hover:text-[#0B1F3A] text-xs font-semibold text-slate-800">${s.label}</button>`).join("")}
+        <button type="button" data-close-bars class="btn-ghost h-7 min-h-0 px-2 text-xs ml-auto">Tutup</button>
+      </div>
+
+      <div data-role="find-bar" data-resource-bar class="hidden bg-slate-50 border-b border-slate-200 px-3 py-2.5 flex flex-wrap items-center gap-2">
+        <input type="text" data-role="find-query" placeholder="Cari kata..." class="field-input h-8 text-xs w-40 sm:w-48" />
+        <input type="text" data-role="replace-query" placeholder="Ganti dengan..." class="field-input h-8 text-xs w-40 sm:w-48" />
+        <button type="button" data-action="replace-one" class="btn-secondary h-8 min-h-0 px-2.5 text-xs">Ganti Satu</button>
+        <button type="button" data-action="replace-all" class="btn-primary h-8 min-h-0 px-2.5 text-xs">Ganti Semua</button>
+        <span data-role="find-status" class="text-xs text-slate-600 tabular-nums"></span>
+        <button type="button" data-close-bars class="btn-ghost h-8 min-h-0 px-2 text-xs ml-auto">Tutup</button>
+      </div>
+
+      <div data-role="sheet-wrap" class="bg-[#F1F5F9] p-3 sm:p-6 overflow-x-hidden min-w-0 flex-1">
         <div
           data-role="canvas"
           contenteditable="true"
@@ -514,6 +730,7 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
   const blockSelect = mountEl.querySelector('[data-role="block-style"]');
   const fontSelect = mountEl.querySelector('[data-role="font-family"]');
   const sizeSelect = mountEl.querySelector('[data-role="font-size"]');
+  const lineHeightSelect = mountEl.querySelector('[data-role="line-height"]');
   const foreMenu = mountEl.querySelector('[data-role="fore-menu"]');
   const hiliteMenu = mountEl.querySelector('[data-role="hilite-menu"]');
   const foreIndicator = mountEl.querySelector('[data-role="fore-indicator"]');
@@ -675,7 +892,7 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
 
   const syncToolbarState = () => {
     captureSelection();
-    const cmds = ["bold", "italic", "underline", "strikeThrough", "justifyLeft", "justifyCenter", "justifyRight", "justifyFull", "insertUnorderedList", "insertOrderedList"];
+    const cmds = ["bold", "italic", "underline", "strikeThrough", "subscript", "superscript", "justifyLeft", "justifyCenter", "justifyRight", "justifyFull", "insertUnorderedList", "insertOrderedList"];
     cmds.forEach((cmd) => {
       const btn = mountEl.querySelector(`[data-cmd="${cmd}"]`);
       if (!btn) return;
@@ -687,7 +904,7 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
     const quoteBtn = mountEl.querySelector('[data-action="quote"]');
     try {
       const fmt = String(document.queryCommandValue("formatBlock") || "p").replace(/[<>]/g, "").toUpperCase();
-      blockSelect.value = ["P", "H2", "H3", "BLOCKQUOTE"].includes(fmt) ? fmt : "P";
+      blockSelect.value = ["P", "H2", "H3", "H4", "BLOCKQUOTE"].includes(fmt) ? fmt : "P";
       quoteBtn?.classList.toggle("is-active", fmt === "BLOCKQUOTE");
     } catch {}
 
@@ -908,12 +1125,15 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
     if (e.key === "Escape") {
       if (!foreMenu?.classList.contains("hidden") || !hiliteMenu?.classList.contains("hidden")) {
         closeColorMenus();
-      } else if (!linkBar?.classList.contains("hidden")) {
-        linkBar.classList.add("hidden");
+      } else if (Array.from(mountEl.querySelectorAll("[data-resource-bar]")).some((el) => !el.classList.contains("hidden"))) {
+        closeResourceBars();
         restoreSelection();
       } else if (isFocusMode) {
         setFocusMode(false);
       }
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "h" && canvas.contains(document.activeElement)) {
+      e.preventDefault();
+      openResourceBar("find-bar");
     }
   };
   document.addEventListener("keydown", onDocKeyDown);
@@ -1064,13 +1284,317 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
     setFocusMode(!isFocusMode);
   });
 
+  const closeResourceBars = () => {
+    mountEl.querySelectorAll("[data-resource-bar]").forEach((bar) => bar.classList.add("hidden"));
+    mountEl.querySelectorAll("[data-panel-toggle]").forEach((btn) => btn.classList.remove("is-active"));
+  };
+
+  const openResourceBar = (roleName) => {
+    closeColorMenus();
+    captureSelection();
+    const target = mountEl.querySelector(`[data-role="${roleName}"]`);
+    if (!target) return;
+    const willOpen = target.classList.contains("hidden");
+    closeResourceBars();
+    if (willOpen) {
+      target.classList.remove("hidden");
+      mountEl.querySelector(`[data-panel-toggle="${roleName}"]`)?.classList.add("is-active");
+      const firstInput = target.querySelector("input:not([type='file']):not([type='checkbox'])");
+      if (firstInput) firstInput.focus();
+      if (roleName === "dewan-bar") renderDewanPickerResults("");
+    }
+  };
+
+  mountEl.querySelectorAll("[data-panel-toggle]").forEach((btn) => {
+    btn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      captureSelection();
+    });
+    btn.addEventListener("click", () => {
+      openResourceBar(btn.getAttribute("data-panel-toggle"));
+    });
+  });
+
+  mountEl.querySelectorAll("[data-close-bars]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      closeResourceBars();
+      restoreSelection();
+    });
+  });
+
+  const escHtmlStr = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+  // Line height control
+  lineHeightSelect?.addEventListener("mousedown", captureSelection);
+  lineHeightSelect?.addEventListener("change", () => {
+    const val = String(lineHeightSelect.value || "1.75").trim();
+    if (!ALLOWED_LINE_HEIGHT.has(val)) return;
+    restoreSelection();
+    const el = getActiveElementAtCursor();
+    const block = el?.closest?.("p, h2, h3, h4, blockquote, li, aside") || canvas;
+    if (block && block !== canvas) {
+      block.style.lineHeight = val;
+    } else {
+      canvas.querySelectorAll("p").forEach((p) => { p.style.lineHeight = val; });
+    }
+    emitChange();
+  });
+
+  // Cycle text case (UPPER -> lower -> Title Case -> Sentence)
+  mountEl.querySelector('[data-action="cycle-case"]')?.addEventListener("mousedown", (e) => e.preventDefault());
+  mountEl.querySelector('[data-action="cycle-case"]')?.addEventListener("click", () => {
+    closeColorMenus();
+    restoreSelection();
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed) return;
+    const text = sel.toString();
+    if (!text.trim()) return;
+    const mode = caseCycleIdx % 3;
+    caseCycleIdx += 1;
+    let next = text;
+    if (mode === 0) next = text.toUpperCase();
+    else if (mode === 1) next = text.toLowerCase();
+    else next = text.toLowerCase().replace(/(^|\s)([a-zà-ÿ])/g, (_, sp, ch) => `${sp}${ch.toUpperCase()}`);
+    exec("insertText", next, { restore: false });
+  });
+
+  // Inline documentation image upload & insertion
+  const inlineImgFile = mountEl.querySelector('[data-role="inline-img-file"]');
+  const inlineImgUrlInput = mountEl.querySelector('[data-role="inline-img-url"]');
+  const inlineImgCapInput = mountEl.querySelector('[data-role="inline-img-caption"]');
+  const inlineImgStatus = mountEl.querySelector('[data-role="inline-img-status"]');
+  const inlineImgUploadBtn = mountEl.querySelector('[data-action="upload-inline-img"]');
+
+  const insertInlineFigure = (src, captionText) => {
+    const safeSrc = safeHttpsImageSrc(src);
+    if (!safeSrc) {
+      if (inlineImgStatus) {
+        inlineImgStatus.textContent = "Masukkan tautan foto berawalan https:// yang valid atau unggah file gambar.";
+        inlineImgStatus.className = "text-xs text-red-700 font-medium";
+      }
+      return false;
+    }
+    const cleanCap = String(captionText || "").trim() || "Dokumentasi Humas Sekretariat DPRD Kabupaten Brebes";
+    const figHtml = `<figure><img src="${escHtmlStr(safeSrc)}" alt="${escHtmlStr(cleanCap)}" loading="lazy" /><figcaption>Foto: ${escHtmlStr(cleanCap)}</figcaption></figure><p><br></p>`;
+    exec("insertHTML", figHtml, { restore: true });
+    if (inlineImgUrlInput) inlineImgUrlInput.value = "";
+    if (inlineImgCapInput) inlineImgCapInput.value = "";
+    closeResourceBars();
+    return true;
+  };
+
+  inlineImgUploadBtn?.addEventListener("click", () => {
+    if (typeof onUploadInlineImage !== "function") {
+      if (inlineImgStatus) {
+        inlineImgStatus.textContent = "Fitur unggah langsung belum tersedia; tempel URL HTTPS foto di kolom di bawah.";
+        inlineImgStatus.className = "text-xs text-amber-800";
+      }
+      return;
+    }
+    if (inlineImgFile) {
+      inlineImgFile.value = "";
+      inlineImgFile.click();
+    }
+  });
+
+  inlineImgFile?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || typeof onUploadInlineImage !== "function") return;
+    inlineImgUploadBtn.disabled = true;
+    inlineImgUploadBtn.textContent = "Mengunggah...";
+    if (inlineImgStatus) {
+      inlineImgStatus.textContent = "Mengompresi & mengunggah foto dokumentasi...";
+      inlineImgStatus.className = "text-xs text-parliament-900 font-medium";
+    }
+    try {
+      const res = await onUploadInlineImage(file);
+      const url = res?.fotoUrl || (typeof res === "string" ? res : "");
+      if (url) {
+        if (inlineImgUrlInput) inlineImgUrlInput.value = url;
+        insertInlineFigure(url, inlineImgCapInput?.value || "");
+      }
+    } catch (err) {
+      if (inlineImgStatus) {
+        inlineImgStatus.textContent = err?.message || "Gagal mengunggah foto dokumentasi.";
+        inlineImgStatus.className = "text-xs text-red-700 font-medium";
+      }
+    } finally {
+      inlineImgUploadBtn.disabled = false;
+      inlineImgUploadBtn.textContent = "Unggah Foto";
+      if (inlineImgFile) inlineImgFile.value = "";
+    }
+  });
+
+  mountEl.querySelector('[data-action="insert-inline-img"]')?.addEventListener("click", () => {
+    insertInlineFigure(inlineImgUrlInput?.value || "", inlineImgCapInput?.value || "");
+  });
+
+  // Table insertion
+  mountEl.querySelector('[data-action="insert-table"]')?.addEventListener("click", () => {
+    const rows = Math.min(12, Math.max(2, Number(mountEl.querySelector('[data-role="tbl-rows"]')?.value || 3)));
+    const cols = Math.min(6, Math.max(2, Number(mountEl.querySelector('[data-role="tbl-cols"]')?.value || 3)));
+    const withHead = Boolean(mountEl.querySelector('[data-role="tbl-header"]')?.checked);
+    let html = "<table>";
+    if (withHead) {
+      html += "<thead><tr>" + Array.from({ length: cols }, (_, c) => `<th>Kolom ${c + 1}</th>`).join("") + "</tr></thead>";
+    }
+    const bodyRows = withHead ? Math.max(1, rows - 1) : rows;
+    html += "<tbody>";
+    for (let r = 0; r < bodyRows; r += 1) {
+      html += "<tr>" + Array.from({ length: cols }, () => "<td>Data...</td>").join("") + "</tr>";
+    }
+    html += "</tbody></table><p><br></p>";
+    exec("insertHTML", html, { restore: true });
+    closeResourceBars();
+  });
+
+  // Callout box insertion
+  mountEl.querySelectorAll("[data-insert-callout]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const kind = btn.getAttribute("data-insert-callout") || "info";
+      const titles = {
+        info: "Informasi Penting",
+        fact: "Fakta & Angka Singkat",
+        quote: "Sorotan Pernyataan Pimpinan"
+      };
+      const html = `<aside data-callout="${kind}"><p><strong>${titles[kind] || "Informasi"}:</strong> Tulis ringkasan poin penting di sini.</p></aside><p><br></p>`;
+      exec("insertHTML", html, { restore: true });
+      closeResourceBars();
+    });
+  });
+
+  // Official DPRD Brebes Member Picker
+  const dewanSearchInput = mountEl.querySelector('[data-role="dewan-search"]');
+  const dewanWithRoleChk = mountEl.querySelector('[data-role="dewan-with-role"]');
+  const dewanResultsEl = mountEl.querySelector('[data-role="dewan-results"]');
+
+  const renderDewanPickerResults = (query) => {
+    if (!dewanResultsEl) return;
+    const list = Array.isArray(dewanList) ? dewanList.filter((d) => d && d.aktif !== false) : [];
+    const q = String(query || "").trim().toLowerCase();
+    const matched = q
+      ? list.filter((d) => `${d.nama} ${d.jabatan} ${d.komisi} ${d.fraksi}`.toLowerCase().includes(q)).slice(0, 12)
+      : list.slice(0, 10);
+    if (!matched.length) {
+      dewanResultsEl.innerHTML = `<span class="text-xs text-slate-500">Tidak ada nama anggota dewan yang cocok.</span>`;
+      return;
+    }
+    dewanResultsEl.innerHTML = matched.map((d, idx) => `
+      <button type="button" data-pick-dewan-idx="${idx}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-slate-300 bg-white hover:border-[#0B1F3A] hover:bg-parliament-50 text-xs text-slate-800 transition-colors">
+        <span class="font-semibold text-[#0B1F3A]">${escHtmlStr(d.nama)}</span>
+        <span class="text-[10.5px] text-slate-500">${escHtmlStr(d.jabatan || "Anggota")}</span>
+      </button>
+    `).join("");
+    dewanResultsEl.querySelectorAll("[data-pick-dewan-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const picked = matched[Number(btn.getAttribute("data-pick-dewan-idx"))];
+        if (!picked) return;
+        const includeRole = Boolean(dewanWithRoleChk?.checked);
+        const jab = String(picked.jabatan || "").trim();
+        const komisiShort = picked.komisi ? picked.komisi.split("(")[0].trim() : "";
+        const rolePart = jab && jab !== "Anggota"
+          ? (/dprd/i.test(jab) ? `${jab} Kabupaten Brebes` : `${jab} DPRD Kabupaten Brebes`)
+          : `Anggota ${komisiShort ? `${komisiShort} DPRD` : "DPRD"} Kabupaten Brebes`;
+        const text = includeRole ? `${picked.nama} (${rolePart})` : picked.nama;
+        exec("insertText", text, { restore: true });
+        closeResourceBars();
+      });
+    });
+  };
+  dewanSearchInput?.addEventListener("input", () => renderDewanPickerResults(dewanSearchInput.value));
+
+  // News Templates insertion
+  mountEl.querySelectorAll("[data-insert-tpl]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tpl = NEWS_TEMPLATES.find((t) => t.id === btn.getAttribute("data-insert-tpl"));
+      if (!tpl) return;
+      exec("insertHTML", tpl.html, { restore: true });
+      closeResourceBars();
+    });
+  });
+
+  // Special Symbols & Dateline insertion
+  mountEl.querySelectorAll("[data-insert-sym]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const sym = SPECIAL_SYMBOLS[Number(btn.getAttribute("data-insert-sym"))];
+      if (!sym) return;
+      exec("insertText", sym.insert, { restore: true });
+    });
+  });
+
+  // Find & Replace
+  const findInput = mountEl.querySelector('[data-role="find-query"]');
+  const replaceInput = mountEl.querySelector('[data-role="replace-query"]');
+  const findStatus = mountEl.querySelector('[data-role="find-status"]');
+
+  const runFindReplace = (replaceAll = false) => {
+    const query = String(findInput?.value || "");
+    const replacement = String(replaceInput?.value || "");
+    if (!query) {
+      if (findStatus) findStatus.textContent = "Ketik kata yang ingin dicari.";
+      findInput?.focus();
+      return;
+    }
+    const walker = document.createTreeWalker(canvas, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    let n = walker.nextNode();
+    while (n) {
+      textNodes.push(n);
+      n = walker.nextNode();
+    }
+    const escapedRe = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(escapedRe, replaceAll ? "gi" : "i");
+    let count = 0;
+    for (const tn of textNodes) {
+      const val = tn.nodeValue || "";
+      if (re.test(val)) {
+        re.lastIndex = 0;
+        const matches = val.match(new RegExp(escapedRe, "gi")) || [];
+        if (replaceAll) {
+          tn.nodeValue = val.replace(re, replacement);
+          count += matches.length;
+        } else {
+          tn.nodeValue = val.replace(re, replacement);
+          count = 1;
+          break;
+        }
+      }
+    }
+    if (count > 0) {
+      emitChange();
+      if (findStatus) findStatus.textContent = `${count} kecocokan berhasil diganti.`;
+    } else if (findStatus) {
+      findStatus.textContent = `Kata "${query}" tidak ditemukan.`;
+    }
+  };
+  mountEl.querySelector('[data-action="replace-one"]')?.addEventListener("click", () => runFindReplace(false));
+  mountEl.querySelector('[data-action="replace-all"]')?.addEventListener("click", () => runFindReplace(true));
+
+  // Copy plain text
+  const copyPlainBtn = mountEl.querySelector('[data-action="copy-plain"]');
+  copyPlainBtn?.addEventListener("mousedown", (e) => e.preventDefault());
+  copyPlainBtn?.addEventListener("click", async () => {
+    const plain = htmlToPlainText(canvas.innerHTML);
+    if (!plain) return;
+    try {
+      await navigator.clipboard?.writeText(plain);
+      if (formatReadoutEl) {
+        const prev = formatReadoutEl.textContent;
+        formatReadoutEl.textContent = "Naskah polos tersalin ke papan klip";
+        setTimeout(() => { if (formatReadoutEl.isConnected) formatReadoutEl.textContent = prev; }, 2200);
+      }
+    } catch {}
+  });
+
   mountEl.querySelector('[data-action="toggle-link"]')?.addEventListener("mousedown", (e) => e.preventDefault());
   mountEl.querySelector('[data-action="toggle-link"]')?.addEventListener("click", () => {
     closeColorMenus();
     captureSelection();
     const existingAnchor = getClosestAnchor();
-    const hidden = linkBar.classList.toggle("hidden");
-    if (!hidden) {
+    const willOpen = linkBar.classList.contains("hidden");
+    closeResourceBars();
+    if (willOpen) {
+      linkBar.classList.remove("hidden");
       linkError.classList.add("hidden");
       linkInput.value = existingAnchor?.getAttribute("href") || "";
       unlinkBtn?.classList.toggle("hidden", !existingAnchor);
