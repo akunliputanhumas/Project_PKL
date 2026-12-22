@@ -900,7 +900,7 @@ const DPRDCloud = {
         {
           komisi: "berita",
           fraksi: toISODate(new Date()),
-          nama: judul || `berita-${Date.now()}`,
+          nama: judul || "berita-dprd",
           ext: compressed.ext
         },
         { authToken }
@@ -982,6 +982,27 @@ const DPRDCloud = {
       return this._trackWrite(
         DPRDCloud.firebase.saveDocument(this.cloudConfig.firebase, collectionName, docId, payload),
         "Gagal menyimpan ke server"
+      );
+    }
+
+    _fbUpdateDoc(collectionName, docId, payload) {
+      if (!this.isFirebaseLive()) return Promise.resolve({ ok: true });
+      this._setCloudStatus({ firebaseState: "syncing", lastError: null });
+      return this._trackWrite(
+        DPRDCloud.firebase.updateDocument(this.cloudConfig.firebase, collectionName, docId, payload),
+        "Gagal memperbarui data di server"
+      );
+    }
+
+    _fbUpdateRapatMeta(jadwalId, meta) {
+      if (!this.isFirebaseLive() || !jadwalId) return Promise.resolve({ ok: true });
+      this._setCloudStatus({ firebaseState: "syncing", lastError: null });
+      return this._trackWrite(
+        DPRDCloud.firebase.updateKehadiranMeta(this.cloudConfig.firebase, jadwalId, meta).catch(() => {
+          const docData = this._buildKehadiranMeetingDoc(jadwalId);
+          return DPRDCloud.firebase.saveKehadiranRapat(this.cloudConfig.firebase, docData);
+        }),
+        "Gagal memperbarui agenda rapat di server"
       );
     }
 
@@ -1098,8 +1119,9 @@ const DPRDCloud = {
       ]);
       const safeAksi = allowedAksi.has(aksi) ? aksi : "update";
       const now = new Date().toISOString();
-      const rand = Math.random().toString(36).slice(2, 6);
-      const id = slugifyId(`${now.slice(0, 19).replace(/[^0-9]/g, "")}-${safeAksi}-${rand}`, 96);
+      const stamp = now.slice(0, 19).replace(/[^0-9]/g, "");
+      const targetPart = slugifyId(targetId || targetLabel || modul || "sistem", 40);
+      const id = this._generateSlugId(`${stamp}-${safeAksi}-${targetPart}`, this.activityLogs || []);
       const entry = {
         id,
         aksi: safeAksi,
@@ -1133,7 +1155,12 @@ const DPRDCloud = {
       });
       this.items[idx] = updated;
       this._persistItems();
-      this._fbSaveDoc("jadwal_liputan", updated.id, updated);
+      this._fbUpdateDoc("jadwal_liputan", updated.id, {
+        peliputStatus: updated.peliputStatus,
+        peliputStatusAt: updated.peliputStatusAt,
+        peliputStatusNote: updated.peliputStatusNote,
+        updatedAt: updated.updatedAt
+      });
       this.logActivity({
         aksi: "peliput_status",
         modul: "Konfirmasi Peliput",
@@ -1155,7 +1182,10 @@ const DPRDCloud = {
       });
       this.items[idx] = updated;
       this._persistItems();
-      this._fbSaveDoc("jadwal_liputan", updated.id, updated);
+      this._fbUpdateDoc("jadwal_liputan", updated.id, {
+        reminderSentAt: updated.reminderSentAt,
+        updatedAt: updated.updatedAt
+      });
       return { ...updated };
     }
 
@@ -1602,9 +1632,14 @@ const DPRDCloud = {
         updatedAt: now
       });
 
+      const prevThumb = current.thumbnailUrl;
       this.items[idx] = updated;
       this._persistItems();
-      this._fbSaveDoc("jadwal_liputan", updated.id, updated);
+      const { id: _id, createdAt: _createdAt, viewCount: _viewCount, ...mutableFields } = updated;
+      this._fbUpdateDoc("jadwal_liputan", updated.id, mutableFields);
+      if (updates.thumbnailUrl !== undefined && prevThumb && prevThumb !== updated.thumbnailUrl) {
+        this.removePhotoByUrl(prevThumb).catch(() => {});
+      }
       const isNowPub = nextStatus === "Publikasi" && current.status !== "Publikasi";
       const isNowUnpub = nextStatus !== "Publikasi" && current.status === "Publikasi";
       this.logActivity({
@@ -1642,7 +1677,11 @@ const DPRDCloud = {
 
       this.items[idx] = updated;
       this._persistItems();
-      this._fbSaveDoc("jadwal_liputan", updated.id, updated);
+      this._fbUpdateDoc("jadwal_liputan", updated.id, {
+        status: updated.status,
+        publishedAt: updated.publishedAt,
+        updatedAt: updated.updatedAt
+      });
       this.logActivity({
         aksi: targetStage === "Publikasi" ? "publish" : "unpublish",
         modul: "Produksi Konten",
@@ -1729,7 +1768,10 @@ const DPRDCloud = {
               pic: item.pic === prevNama ? updated.nama : item.pic,
               penulis: item.penulis === prevNama ? updated.nama : item.penulis
             };
-            this._fbSaveDoc("jadwal_liputan", nextItem.id, nextItem);
+            this._fbUpdateDoc("jadwal_liputan", nextItem.id, {
+              pic: nextItem.pic,
+              penulis: nextItem.penulis
+            });
             return nextItem;
           }
           return item;
@@ -1740,7 +1782,11 @@ const DPRDCloud = {
       }
 
       this._persistPeliput();
-      this._fbSaveDoc("tim_peliput", updated.id, updated);
+      this._fbUpdateDoc("tim_peliput", updated.id, {
+        nama: updated.nama,
+        peran: updated.peran,
+        noWa: updated.noWa
+      });
       return { ...updated };
     }
 
@@ -1884,7 +1930,13 @@ const DPRDCloud = {
       if (!updated.judul) return null;
       this.rapat[idx] = updated;
       this._persistRapat();
-      this._fbSaveKehadiran(updated.id);
+      this._fbUpdateRapatMeta(updated.id, {
+        judulRapat: updated.judul,
+        jenisRapat: updated.jenisRapat,
+        tanggal: updated.tanggal,
+        waktu: updated.waktu,
+        lokasi: updated.lokasi
+      });
       return { ...updated };
     }
 
@@ -2069,7 +2121,7 @@ const DPRDCloud = {
           affectedMembers += 1;
           affectedMemberIds.add(d.id);
           const nextMember = { ...d, [type]: "-" };
-          this._fbSaveDoc("anggota_dewan", nextMember.id, nextMember);
+          this._fbUpdateDoc("anggota_dewan", nextMember.id, { [type]: "-" });
           return nextMember;
         }
         return d;
@@ -2119,15 +2171,22 @@ const DPRDCloud = {
     updateDewan(id, partial) {
       const idx = this.dewan.findIndex((d) => d.id === id);
       if (idx === -1) return null;
+      const prev = this.dewan[idx];
       const updated = this._normalizeDewan({
-        ...this.dewan[idx],
+        ...prev,
         ...partial,
         id
       });
       if (!updated.nama) return null;
       this.dewan[idx] = updated;
       this._persistDewan();
-      this._fbSaveDoc("anggota_dewan", updated.id, updated);
+      const { id: _id, ...mutableDewan } = updated;
+      this._fbUpdateDoc("anggota_dewan", updated.id, mutableDewan);
+      if (prev.fotoPath && prev.fotoPath !== updated.fotoPath) {
+        this.removeDewanPhoto(prev.fotoPath).catch(() => {});
+      } else if (prev.fotoUrl && prev.fotoUrl !== updated.fotoUrl && !updated.fotoPath) {
+        this.removePhotoByUrl(prev.fotoUrl).catch(() => {});
+      }
       const affectedJadwalIds = Array.from(
         new Set(this.absensi.filter((a) => a.dewanId === id).map((a) => a.jadwalId))
       );
@@ -2152,6 +2211,8 @@ const DPRDCloud = {
         this._fbDeleteDoc("anggota_dewan", id);
         if (target?.fotoPath) {
           this.removeDewanPhoto(target.fotoPath).catch(() => {});
+        } else if (target?.fotoUrl) {
+          this.removePhotoByUrl(target.fotoUrl).catch(() => {});
         }
         affectedJadwalIds.forEach((jid) => this._fbSaveKehadiran(jid));
         this._notify();

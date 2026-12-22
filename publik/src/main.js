@@ -123,7 +123,12 @@ const state = {
     status: "Semua",
     komisi: "Semua",
     fraksi: "Semua",
-    dapil: "Semua"
+    dapil: "Semua",
+    viewMode: "komisi",
+    autoPlay: true,
+    collapsedKomisi: {},
+    cylinderKomisi: "Semua",
+    cylinderBatch: 0
   },
   agenda: {
     search: "",
@@ -131,7 +136,12 @@ const state = {
   },
   signage: {
     selectedMeetingId: "",
-    userPicked: false
+    userPicked: false,
+    displayMode: "komisi",
+    autoPlay: true,
+    collapsedKomisi: {},
+    cylinderKomisi: "Semua",
+    cylinderBatch: 0
   }
 };
 
@@ -294,9 +304,520 @@ function icon(name, cls = "w-4 h-4") {
     download: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>`,
     arrowLeft: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>`,
     arrowRight: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`,
+    chevronDown: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`,
+    play: `<svg class="${cls}" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
+    pause: `<svg class="${cls}" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>`,
+    layers: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
+    orbit: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="10" ry="4.5"/><path d="M12 2v20"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>`,
+    grid: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
     x: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`
   };
   return icons[name] || "";
+}
+
+function updateTopbarBreaking() {
+  const linkEl = document.getElementById("topbar-breaking-link");
+  if (!linkEl) return;
+  const latest = getPublishedNews()[0];
+  if (!latest) return;
+  linkEl.textContent = latest.judul;
+  linkEl.href = `#berita/${encodeURIComponent(latest.id)}`;
+  linkEl.setAttribute("data-open-article", latest.id);
+}
+
+function parseKomisiParts(rawKomisi) {
+  const label = String(rawKomisi || "").trim() || "Lainnya";
+  const m = label.match(/^([^(]+?)\s*\(([^)]+)\)\s*$/);
+  if (m) return { full: label, title: m[1].trim(), subtitle: m[2].trim() };
+  return { full: label, title: label, subtitle: "" };
+}
+
+function getKomisiSortRank(rawKomisi) {
+  const s = String(rawKomisi || "").toLowerCase();
+  if (s.includes("pimpinan")) return 0;
+  if (/\bkomisi\s*i\b/.test(s) && !/\bkomisi\s*i[iv]/.test(s)) return 1;
+  if (/\bkomisi\s*ii\b/.test(s) && !/\bkomisi\s*iii\b/.test(s)) return 2;
+  if (/\bkomisi\s*iii\b/.test(s)) return 3;
+  if (/\bkomisi\s*iv\b/.test(s)) return 4;
+  return 9;
+}
+
+function groupRowsByKomisi(rows) {
+  const map = new Map();
+  (rows || []).forEach((row) => {
+    const raw = String(row.komisi || "").trim() || "Lainnya";
+    const key = raw.toLowerCase();
+    if (!map.has(key)) {
+      const parts = parseKomisiParts(raw);
+      map.set(key, {
+        key,
+        full: parts.full,
+        title: parts.title,
+        subtitle: parts.subtitle,
+        rank: getKomisiSortRank(raw),
+        rows: []
+      });
+    }
+    map.get(key).rows.push(row);
+  });
+  return Array.from(map.values())
+    .sort((a, b) => a.rank - b.rank || a.full.localeCompare(b.full, "id"))
+    .map((group) => ({
+      ...group,
+      rows: [...group.rows].sort(compareDewanByJabatan)
+    }));
+}
+
+function renderAttendanceKomisiBoxes(rows, { theme = "light", collapsedMap = {}, clickable = true, showStatus = true } = {}) {
+  const groups = groupRowsByKomisi(rows);
+  const isDark = theme === "dark";
+  const gridCls = isDark
+    ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 items-start"
+    : "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start";
+
+  return `
+    <section aria-label="Daftar Kehadiran Per Komisi" class="${gridCls}">
+      ${groups.map((grp) => {
+        const isCollapsed = Boolean(collapsedMap[grp.key]);
+        const boxCls = isDark
+          ? "rounded-lg bg-[#0B1F3A] border border-[#C99D44]/35 overflow-hidden flex flex-col"
+          : "panel-card overflow-hidden flex flex-col shadow-[0_1px_2px_rgba(11,31,58,0.04)]";
+        const headCls = isDark
+          ? "w-full px-3.5 py-3 bg-[#10294C] hover:bg-[#14335E] border-b border-[#C99D44]/30 flex items-center justify-between gap-2 text-left transition-colors"
+          : "w-full px-4 py-3 bg-[#0B1F3A] hover:bg-[#132D52] text-white flex items-center justify-between gap-2 text-left transition-colors";
+        const bodyH = isDark ? "h-[430px]" : "max-h-[340px]";
+
+        return `
+          <div class="komisi-box ${isCollapsed ? "is-collapsed" : ""} ${boxCls}" data-komisi-box="${esc(grp.key)}">
+            <button type="button" data-komisi-toggle="${esc(grp.key)}" aria-expanded="${!isCollapsed}" class="${headCls}">
+              <div class="min-w-0">
+                <div class="text-xs sm:text-[13px] font-bold tracking-tight ${isDark ? "text-[#F3D78E]" : "text-white"} truncate">${esc(grp.title)}</div>
+                ${grp.subtitle ? `<div class="text-[10.5px] ${isDark ? "text-slate-300" : "text-slate-300"} truncate mt-0.5">${esc(grp.subtitle)}</div>` : ""}
+              </div>
+              <span class="komisi-chevron w-7 h-7 rounded-md ${isDark ? "bg-white/10 text-[#F3D78E]" : "bg-white/10 text-white"} flex items-center justify-center shrink-0" aria-hidden="true">
+                ${icon("chevronDown", "w-4 h-4")}
+              </span>
+            </button>
+
+            <div class="${isCollapsed ? "hidden " : ""}komisi-scroll-viewport ${bodyH} ${isDark ? "divide-y divide-white/10 bg-[#091A31]" : "divide-y divide-slate-200/80 bg-white"}" data-komisi-autoscroll="${esc(grp.key)}">
+              ${grp.rows.map((row) => {
+                const present = isPresentStatus(row.status);
+                const photo = safeHttpUrl(row.fotoUrl || "");
+                const avatar = photo
+                  ? `<div class="w-10 h-10 rounded-md overflow-hidden border ${isDark ? "border-white/15 bg-[#132D52]" : "border-slate-200 bg-parliament-100"} shrink-0">
+                      <img src="${esc(photo)}" alt="${esc(row.nama)}" loading="lazy" data-dewan-img="true" class="w-full h-full object-cover object-top" />
+                      <div class="hidden w-full h-full ${isDark ? "bg-[#132D52] text-[#E8C97E]" : "bg-parliament-100 text-parliament-900"} font-bold text-xs items-center justify-center">${esc(getInitials(row.nama))}</div>
+                    </div>`
+                  : `<div class="w-10 h-10 rounded-md ${isDark ? "bg-[#132D52] text-[#E8C97E] border border-[#C99D44]/30" : "bg-parliament-100 text-parliament-900 border border-[#C6D8EF]"} font-bold text-xs flex items-center justify-center shrink-0">${esc(getInitials(row.nama))}</div>`;
+
+                const statusBadge = showStatus
+                  ? (isDark
+                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border shrink-0 ${present ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40" : "bg-slate-800/80 text-slate-300 border-slate-600/60"}"><span class="w-1.5 h-1.5 rounded-full ${present ? "bg-emerald-400" : "bg-slate-400"}"></span>${present ? "Hadir" : "Tidak Hadir"}</span>`
+                    : renderAttendanceBadge(row.status))
+                  : "";
+
+                const rowAttrs = clickable && row.dewanId
+                  ? `role="button" tabindex="0" data-dewan-detail="${esc(row.dewanId)}"`
+                  : "";
+                const rowHover = clickable
+                  ? (isDark ? "hover:bg-white/5 cursor-pointer" : "hover:bg-slate-50 cursor-pointer")
+                  : "";
+
+                return `
+                  <article ${rowAttrs} class="px-3.5 py-2.5 flex items-center gap-3 transition-colors ${rowHover}">
+                    ${avatar}
+                    <div class="min-w-0 flex-1">
+                      <div class="text-[13px] font-semibold ${isDark ? "text-white" : "text-slate-900"} leading-snug line-clamp-2">${esc(row.nama)}</div>
+                      <div class="mt-0.5 text-[11px] font-medium ${isDark ? "text-[#E8C97E]" : "text-[#0B1F3A]"} truncate">${esc(row.jabatan || "Anggota")}</div>
+                      <div class="text-[10.5px] ${isDark ? "text-slate-400" : "text-slate-500"} truncate">${esc(row.fraksi || "")}</div>
+                    </div>
+                    ${statusBadge}
+                  </article>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        `;
+      }).join("")}
+    </section>
+  `;
+}
+
+function renderAttendanceCylinder3D(rows, { theme = "light", komisiFilter = "Semua", batchIndex = 0, autoPlay = true, clickable = true, showStatus = true } = {}) {
+  const isDark = theme === "dark";
+  const groups = groupRowsByKomisi(rows);
+  const komisiChoices = ["Semua", ...groups.map((g) => g.full)];
+  const activeKomisi = komisiChoices.includes(komisiFilter) ? komisiFilter : "Semua";
+  const scopedRows = activeKomisi === "Semua"
+    ? rows
+    : (groups.find((g) => g.full === activeKomisi)?.rows || rows);
+
+  const slotSize = 12;
+  const totalBatches = Math.max(1, Math.ceil(scopedRows.length / slotSize));
+  const safeBatch = ((batchIndex % totalBatches) + totalBatches) % totalBatches;
+  const ringRows = scopedRows.slice(safeBatch * slotSize, safeBatch * slotSize + slotSize);
+  const firstRow = ringRows[0] || null;
+
+  const panelCls = isDark
+    ? "rounded-xl bg-gradient-to-b from-[#0B1F3A] via-[#08172C] to-[#0B1F3A] border border-[#C99D44]/35 p-4 sm:p-5 space-y-4"
+    : "rounded-xl bg-gradient-to-b from-[#F8FAFC] via-[#EEF2F7] to-[#F8FAFC] border border-slate-200 p-4 sm:p-5 space-y-4";
+
+  const pillCls = (active) => {
+    if (isDark) {
+      return active
+        ? "bg-[#C99D44] text-[#071426] border-[#C99D44] font-bold"
+        : "bg-[#10294C] text-slate-200 border-white/15 hover:border-[#C99D44]/60";
+    }
+    return active
+      ? "bg-[#0B1F3A] text-white border-[#0B1F3A] font-bold"
+      : "bg-white text-slate-700 border-slate-300 hover:border-[#0B1F3A]";
+  };
+
+  return `
+    <section aria-label="Tampilan Silinder 3D Kehadiran Dewan" class="${panelCls}" data-cylinder-root data-cylinder-total-batches="${totalBatches}" data-cylinder-batch="${safeBatch}" data-cylinder-theme="${theme}">
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-1.5 max-w-full">
+          ${komisiChoices.map((k) => {
+            const label = k === "Semua" ? "Semua Komisi" : parseKomisiParts(k).title;
+            return `<button type="button" data-cyl-komisi="${esc(k)}" class="px-2.5 py-1 rounded-md text-[11.5px] sm:text-xs border transition-colors whitespace-nowrap ${pillCls(k === activeKomisi)}">${esc(label)}</button>`;
+          }).join("")}
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+          ${totalBatches > 1 ? `
+            <div class="inline-flex items-center gap-1 mr-1">
+              <button type="button" data-cyl-batch-step="-1" class="px-2 py-1 rounded-md text-xs font-semibold border ${isDark ? "border-white/15 bg-white/5 text-white hover:bg-white/15" : "border-slate-300 bg-white text-slate-700 hover:border-[#0B1F3A]"}" aria-label="Kelompok sebelumnya">&laquo;</button>
+              <span class="text-[11px] font-mono tabular-nums px-1.5 ${isDark ? "text-[#E8C97E]" : "text-slate-600"}">Bagian ${safeBatch + 1}/${totalBatches}</span>
+              <button type="button" data-cyl-batch-step="1" class="px-2 py-1 rounded-md text-xs font-semibold border ${isDark ? "border-white/15 bg-white/5 text-white hover:bg-white/15" : "border-slate-300 bg-white text-slate-700 hover:border-[#0B1F3A]"}" aria-label="Kelompok berikutnya">&raquo;</button>
+            </div>
+          ` : ""}
+          <button type="button" data-cyl-step="-1" class="px-2.5 py-1 rounded-md text-xs font-semibold border ${isDark ? "border-white/15 bg-white/10 text-white hover:bg-white/20" : "border-slate-300 bg-white text-slate-700 hover:border-[#0B1F3A]"}" aria-label="Putar kiri">&larr;</button>
+          <button type="button" data-cyl-toggle-play class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold border ${isDark ? "border-[#C99D44]/50 bg-[#10294C] text-[#F3D78E] hover:bg-[#173866]" : "border-[#0B1F3A] bg-[#0B1F3A] text-white hover:bg-[#132D52]"}">
+            ${icon(autoPlay ? "pause" : "play", "w-3 h-3")}
+            <span>${autoPlay ? "Jeda Putar" : "Putar 3D"}</span>
+          </button>
+          <button type="button" data-cyl-step="1" class="px-2.5 py-1 rounded-md text-xs font-semibold border ${isDark ? "border-white/15 bg-white/10 text-white hover:bg-white/20" : "border-slate-300 bg-white text-slate-700 hover:border-[#0B1F3A]"}" aria-label="Putar kanan">&rarr;</button>
+        </div>
+      </div>
+
+      <div class="cyl-stage ${isDark ? "is-tv" : ""}" data-cyl-stage>
+        <div class="cyl-ring" data-cyl-ring data-cyl-count="${ringRows.length}">
+          ${ringRows.map((row, idx) => {
+            const present = isPresentStatus(row.status);
+            const photo = safeHttpUrl(row.fotoUrl || "");
+            const cardBorder = isDark
+              ? (present && showStatus ? "border-emerald-400/60 bg-[#0D2444]" : "border-[#C99D44]/35 bg-[#0B1F3A]")
+              : (present && showStatus ? "border-emerald-500/60 bg-white" : "border-slate-300 bg-white");
+            const badgeHtml = showStatus
+              ? (isDark
+                ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${present ? "bg-emerald-500/25 text-emerald-200 border-emerald-400/50" : "bg-slate-900/80 text-slate-200 border-slate-500/60"}"><span class="w-1.5 h-1.5 rounded-full ${present ? "bg-emerald-400" : "bg-slate-400"}"></span>${present ? "Hadir" : "Tidak Hadir"}</span>`
+                : renderAttendanceBadge(row.status))
+              : "";
+
+            return `
+              <article
+                class="cyl-card rounded-xl border-2 shadow-lg overflow-hidden flex flex-col ${cardBorder} ${clickable ? "cursor-pointer" : ""}"
+                data-cyl-card="${idx}"
+                data-cyl-name="${esc(row.nama)}"
+                data-cyl-jabatan="${esc(row.jabatan || "Anggota")}"
+                data-cyl-komisi="${esc(parseKomisiParts(row.komisi).title)}"
+                data-cyl-fraksi="${esc(row.fraksi || "")}"
+                data-cyl-status="${showStatus ? (present ? "Hadir" : "Tidak Hadir") : ""}"
+                ${clickable && row.dewanId ? `data-cyl-dewan-id="${esc(row.dewanId)}"` : ""}
+              >
+                <div class="relative flex-1 min-h-0 ${isDark ? "bg-[#132D52]" : "bg-slate-100"} overflow-hidden">
+                  ${photo
+                    ? `<img src="${esc(photo)}" alt="${esc(row.nama)}" draggable="false" data-dewan-img="true" class="w-full h-full object-cover object-top pointer-events-none" />
+                       <div class="hidden w-full h-full ${isDark ? "bg-[#132D52] text-[#F3D78E]" : "bg-[#E8EEF7] text-[#0B1F3A]"} font-serif text-3xl font-bold items-center justify-center">${esc(getInitials(row.nama))}</div>`
+                    : `<div class="w-full h-full ${isDark ? "bg-gradient-to-br from-[#132D52] to-[#08172C] text-[#F3D78E]" : "bg-gradient-to-br from-[#E8EEF7] to-[#D6E2F2] text-[#0B1F3A]"} font-serif text-3xl font-bold flex items-center justify-center">${esc(getInitials(row.nama))}</div>`}
+                  ${badgeHtml ? `<div class="absolute top-2 right-2 shadow-sm">${badgeHtml}</div>` : ""}
+                </div>
+                <div class="p-2.5 sm:p-3 ${isDark ? "bg-[#0B1F3A] border-t border-white/10" : "bg-white border-t border-slate-200"}">
+                  <div class="text-xs sm:text-[13px] font-bold ${isDark ? "text-white" : "text-slate-900"} leading-snug line-clamp-2">${esc(row.nama)}</div>
+                  <div class="mt-0.5 text-[10.5px] font-semibold ${isDark ? "text-[#E8C97E]" : "text-[#8C1D24]"} truncate">${esc(row.jabatan || "Anggota")}</div>
+                  <div class="text-[10px] ${isDark ? "text-slate-400" : "text-slate-500"} truncate">${esc(row.fraksi || parseKomisiParts(row.komisi).title)}</div>
+                </div>
+              </article>
+            `;
+          }).join("")}
+        </div>
+      </div>
+
+      ${firstRow ? `
+        <div data-cyl-spotlight class="rounded-lg border ${isDark ? "border-white/10 bg-[#071426]/80 text-white" : "border-slate-200 bg-white text-slate-900"} px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="min-w-0">
+            <span data-cyl-spot-name class="font-bold">${esc(firstRow.nama)}</span>
+            <span class="${isDark ? "text-slate-400" : "text-slate-400"} mx-1.5">&middot;</span>
+            <span data-cyl-spot-meta class="${isDark ? "text-slate-300" : "text-slate-600"}">${esc([firstRow.jabatan, parseKomisiParts(firstRow.komisi).title, firstRow.fraksi].filter(Boolean).join(" · "))}</span>
+          </div>
+          <span data-cyl-spot-status class="font-semibold ${isDark ? "text-[#F3D78E]" : "text-[#0B1F3A]"} shrink-0">
+            ${showStatus ? (isPresentStatus(firstRow.status) ? "Hadir" : "Tidak Hadir") : ""}
+          </span>
+        </div>
+      ` : ""}
+    </section>
+  `;
+}
+
+let attendanceAnimRaf = null;
+let attendanceAnimCleanup = [];
+
+function stopAttendanceAnimations() {
+  if (attendanceAnimRaf) {
+    cancelAnimationFrame(attendanceAnimRaf);
+    attendanceAnimRaf = null;
+  }
+  attendanceAnimCleanup.forEach((fn) => {
+    try { fn(); } catch {}
+  });
+  attendanceAnimCleanup = [];
+}
+
+function initAttendanceAnimations(root, { autoPlay = true, isSignage = false, onAutoNextBatch = null, onCardOpen = null } = {}) {
+  stopAttendanceAnimations();
+  if (!root) return;
+
+  const prefersReduced = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const scrollBoxes = Array.from(root.querySelectorAll("[data-komisi-autoscroll]")).map((el) => {
+    const item = { el, paused: false, pauseUntil: 0, pos: el.scrollTop || 0 };
+    const pause = () => { item.paused = true; };
+    const resume = () => {
+      item.pos = el.scrollTop;
+      item.paused = false;
+      item.pauseUntil = performance.now() + 900;
+    };
+    const onWheel = () => {
+      item.pos = el.scrollTop;
+      item.pauseUntil = performance.now() + 2600;
+    };
+    el.addEventListener("mouseenter", pause);
+    el.addEventListener("mouseleave", resume);
+    el.addEventListener("touchstart", pause, { passive: true });
+    el.addEventListener("touchend", resume, { passive: true });
+    el.addEventListener("focusin", pause);
+    el.addEventListener("focusout", resume);
+    el.addEventListener("wheel", onWheel, { passive: true });
+    attendanceAnimCleanup.push(() => {
+      el.removeEventListener("mouseenter", pause);
+      el.removeEventListener("mouseleave", resume);
+      el.removeEventListener("touchstart", pause);
+      el.removeEventListener("touchend", resume);
+      el.removeEventListener("focusin", pause);
+      el.removeEventListener("focusout", resume);
+      el.removeEventListener("wheel", onWheel);
+    });
+    return item;
+  });
+
+  const cylRoot = root.querySelector("[data-cylinder-root]");
+  const cylStage = cylRoot?.querySelector("[data-cyl-stage]");
+  const cylRing = cylRoot?.querySelector("[data-cyl-ring]");
+  const cylCards = cylRing ? Array.from(cylRing.querySelectorAll("[data-cyl-card]")) : [];
+
+  let cylState = null;
+  if (cylStage && cylRing && cylCards.length > 0) {
+    const count = cylCards.length;
+    const stepDeg = 360 / Math.max(count, 1);
+    const totalBatches = Number(cylRoot.getAttribute("data-cylinder-total-batches") || "1");
+    cylState = {
+      angle: 0,
+      targetAngle: null,
+      accumulatedDeg: 0,
+      paused: false,
+      dragging: false,
+      dragStartX: 0,
+      dragStartAngle: 0,
+      dragMoved: false,
+      radius: 260,
+      stepDeg,
+      count,
+      totalBatches
+    };
+
+    const computeRadius = () => {
+      const stageW = cylStage.clientWidth || 640;
+      const cardW = cylCards[0]?.offsetWidth || 160;
+      const ideal = count <= 2
+        ? Math.round(cardW * 0.85)
+        : Math.round((cardW + 24) / (2 * Math.tan(Math.PI / count)));
+      const maxFit = stageW < 460
+        ? Math.max(150, Math.round(stageW * 0.56))
+        : Math.max(185, Math.round(stageW * (isSignage ? 0.42 : 0.39)));
+      cylState.radius = Math.max(145, Math.min(430, Math.min(ideal, maxFit)));
+    };
+    computeRadius();
+
+    const spotName = cylRoot.querySelector("[data-cyl-spot-name]");
+    const spotMeta = cylRoot.querySelector("[data-cyl-spot-meta]");
+    const spotStatus = cylRoot.querySelector("[data-cyl-spot-status]");
+
+    const paintCylinder = () => {
+      const r = cylState.radius;
+      cylRing.style.transform = `translateZ(${-r}px) rotateY(${-cylState.angle}deg)`;
+      let bestCos = -2;
+      let frontCard = cylCards[0];
+
+      cylCards.forEach((card, i) => {
+        const cardDeg = i * cylState.stepDeg;
+        const relRad = ((cardDeg - cylState.angle) * Math.PI) / 180;
+        const cosVal = Math.cos(relRad);
+        const opacity = cosVal >= 0
+          ? 0.62 + cosVal * 0.38
+          : Math.max(0.2, 0.62 + cosVal * 0.42);
+        const scale = 0.84 + ((cosVal + 1) * 0.08);
+        card.style.transform = `rotateY(${cardDeg}deg) translateZ(${r}px) scale(${scale.toFixed(3)})`;
+        card.style.opacity = opacity.toFixed(3);
+        card.style.zIndex = String(Math.round((cosVal + 1) * 50));
+        if (cosVal > bestCos) {
+          bestCos = cosVal;
+          frontCard = card;
+        }
+      });
+
+      if (frontCard && spotName) {
+        spotName.textContent = frontCard.getAttribute("data-cyl-name") || "";
+        if (spotMeta) {
+          spotMeta.textContent = [
+            frontCard.getAttribute("data-cyl-jabatan"),
+            frontCard.getAttribute("data-cyl-komisi"),
+            frontCard.getAttribute("data-cyl-fraksi")
+          ].filter(Boolean).join(" · ");
+        }
+        if (spotStatus) {
+          spotStatus.textContent = frontCard.getAttribute("data-cyl-status") || "";
+        }
+      }
+    };
+
+    paintCylinder();
+
+    const onResize = () => {
+      computeRadius();
+      paintCylinder();
+    };
+    window.addEventListener("resize", onResize, { passive: true });
+
+    const onPointerDown = (e) => {
+      cylState.dragging = true;
+      cylState.dragStartX = e.clientX;
+      cylState.dragStartAngle = cylState.angle;
+      cylState.dragMoved = false;
+      cylState.targetAngle = null;
+    };
+    const onPointerMove = (e) => {
+      if (!cylState.dragging) return;
+      const dx = e.clientX - cylState.dragStartX;
+      if (Math.abs(dx) > 6) cylState.dragMoved = true;
+      cylState.angle = cylState.dragStartAngle - dx * 0.32;
+      paintCylinder();
+    };
+    const onPointerUp = () => {
+      cylState.dragging = false;
+    };
+    const onEnter = () => { cylState.paused = true; };
+    const onLeave = () => { cylState.paused = false; cylState.dragging = false; };
+
+    cylStage.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    cylStage.addEventListener("mouseenter", onEnter);
+    cylStage.addEventListener("mouseleave", onLeave);
+
+    cylCards.forEach((card, idx) => {
+      const onCardClick = () => {
+        if (cylState.dragMoved) return;
+        const cardDeg = idx * cylState.stepDeg;
+        const diff = ((((cardDeg - cylState.angle) % 360) + 540) % 360) - 180;
+        if (Math.abs(diff) < Math.max(18, cylState.stepDeg * 0.55)) {
+          const dewanId = card.getAttribute("data-cyl-dewan-id");
+          if (dewanId && typeof onCardOpen === "function") onCardOpen(dewanId);
+        } else {
+          cylState.targetAngle = cylState.angle + diff;
+        }
+      };
+      card.addEventListener("click", onCardClick);
+      attendanceAnimCleanup.push(() => card.removeEventListener("click", onCardClick));
+    });
+
+    cylRoot.querySelectorAll("[data-cyl-step]").forEach((btn) => {
+      const handler = () => {
+        const dir = Number(btn.getAttribute("data-cyl-step") || "1");
+        const base = cylState.targetAngle !== null ? cylState.targetAngle : cylState.angle;
+        cylState.targetAngle = Math.round(base / cylState.stepDeg) * cylState.stepDeg + dir * cylState.stepDeg;
+      };
+      btn.addEventListener("click", handler);
+      attendanceAnimCleanup.push(() => btn.removeEventListener("click", handler));
+    });
+
+    attendanceAnimCleanup.push(() => {
+      window.removeEventListener("resize", onResize);
+      cylStage.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      cylStage.removeEventListener("mouseenter", onEnter);
+      cylStage.removeEventListener("mouseleave", onLeave);
+    });
+
+    cylState.paint = paintCylinder;
+  }
+
+  if (scrollBoxes.length === 0 && !cylState) return;
+
+  let lastTs = performance.now();
+  const tick = (now) => {
+    const dt = Math.min(0.06, Math.max(0, (now - lastTs) / 1000));
+    lastTs = now;
+
+    if (autoPlay && !prefersReduced && scrollBoxes.length > 0) {
+      scrollBoxes.forEach((box) => {
+        if (box.paused || now < box.pauseUntil || !box.el.isConnected) return;
+        const maxScroll = box.el.scrollHeight - box.el.clientHeight;
+        if (maxScroll <= 6) return;
+        box.pos += dt * (isSignage ? 26 : 22);
+        if (box.pos >= maxScroll) {
+          box.el.scrollTop = maxScroll;
+          box.pos = 0;
+          box.pauseUntil = now + 2200;
+          setTimeout(() => {
+            if (box.el.isConnected && !box.paused) {
+              box.el.scrollTo({ top: 0, behavior: "smooth" });
+            }
+          }, 1600);
+        } else {
+          box.el.scrollTop = box.pos;
+        }
+      });
+    }
+
+    if (cylState && cylRing.isConnected) {
+      let changed = false;
+      if (cylState.targetAngle !== null && !cylState.dragging) {
+        const diff = cylState.targetAngle - cylState.angle;
+        if (Math.abs(diff) < 0.15) {
+          cylState.angle = cylState.targetAngle;
+          cylState.targetAngle = null;
+        } else {
+          cylState.angle += diff * Math.min(1, dt * 8);
+        }
+        changed = true;
+      } else if (autoPlay && !prefersReduced && !cylState.paused && !cylState.dragging && cylState.count > 1) {
+        const delta = dt * (isSignage ? 15 : 13);
+        cylState.angle += delta;
+        cylState.accumulatedDeg += delta;
+        changed = true;
+        if (cylState.totalBatches > 1 && cylState.accumulatedDeg >= 360 && typeof onAutoNextBatch === "function") {
+          cylState.accumulatedDeg = 0;
+          onAutoNextBatch();
+          return;
+        }
+      }
+      if (changed) cylState.paint();
+    }
+
+    attendanceAnimRaf = requestAnimationFrame(tick);
+  };
+
+  attendanceAnimRaf = requestAnimationFrame(tick);
 }
 
 function getPublishedNews() {
@@ -900,7 +1421,10 @@ function getFeaturedCouncilMembers() {
 }
 
 function renderSidebarWidgets(allNews, upcoming, _meetings, excludeArticleId = "") {
-  const latestFive = allNews.filter((it) => it.id !== excludeArticleId).slice(0, 5);
+  const popularSource = allNews.filter((it) => it.id !== excludeArticleId);
+  const popularFive = [...popularSource]
+    .sort((a, b) => (Number(b.viewCount) || 0) - (Number(a.viewCount) || 0) || String(b.publishedAt || b.tanggal || "").localeCompare(String(a.publishedAt || a.tanggal || "")))
+    .slice(0, 5);
   const nextThree = upcoming.slice(0, 3);
   const featuredDewan = getFeaturedCouncilMembers();
   const allCats = getNewsCategoryList(allNews);
@@ -912,8 +1436,8 @@ function renderSidebarWidgets(allNews, upcoming, _meetings, excludeArticleId = "
 
   const kategoriWidgetHtml = `
     <section class="space-y-3" data-gsap-reveal>
-      <div class="pb-2 border-b border-slate-200 flex items-baseline justify-between gap-2">
-        <h2 class="text-xs font-bold uppercase tracking-[0.06em] text-slate-900">Rubrik</h2>
+      <div class="news-section-head">
+        <h2 class="news-section-title">Rubrik Berita</h2>
       </div>
       <div class="flex flex-wrap gap-1.5">
         ${allCats
@@ -924,10 +1448,10 @@ function renderSidebarWidgets(allNews, upcoming, _meetings, excludeArticleId = "
               <button
                 type="button"
                 data-sidebar-cat="${esc(cat)}"
-                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors ${
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] text-xs font-semibold border transition-colors ${
                   isActive
                     ? "bg-[#0B1F3A] border-[#0B1F3A] text-white"
-                    : "bg-white border-slate-200 text-slate-700 hover:border-slate-400 hover:text-slate-950"
+                    : "bg-white border-slate-200 text-slate-700 hover:border-[#0B1F3A] hover:text-[#0B1F3A]"
                 }"
               >
                 <span>${esc(cat)}</span>
@@ -943,10 +1467,10 @@ function renderSidebarWidgets(allNews, upcoming, _meetings, excludeArticleId = "
   let dewanWidgetHtml = "";
   if (featuredDewan.length > 0) {
     dewanWidgetHtml = `
-      <section class="space-y-2" data-gsap-reveal>
-        <div class="pb-2 border-b border-slate-200 flex items-baseline justify-between gap-2">
-          <h2 class="text-xs font-bold uppercase tracking-[0.06em] text-slate-900">Pimpinan &amp; Anggota</h2>
-          <button type="button" data-nav-jump="kehadiran" class="text-xs font-medium text-[#8C1D24] hover:underline">Daftar Hadir</button>
+      <section class="space-y-2.5" data-gsap-reveal>
+        <div class="news-section-head">
+          <h2 class="news-section-title">Pimpinan DPRD</h2>
+          <button type="button" data-nav-jump="kehadiran" class="text-xs font-semibold text-[#8C1D24] hover:underline">Daftar Hadir &rarr;</button>
         </div>
         <div class="divide-y divide-slate-100">
           ${featuredDewan
@@ -956,11 +1480,11 @@ function renderSidebarWidgets(allNews, upcoming, _meetings, excludeArticleId = "
                 <button type="button" data-dewan-detail="${esc(m.id)}" class="group w-full text-left py-2.5 flex items-center gap-3 hover:opacity-90 transition-opacity">
                   ${
                     photo
-                      ? `<div class="w-10 h-11 rounded-[2px] overflow-hidden border border-slate-200 bg-slate-100 shrink-0">
+                      ? `<div class="w-10 h-11 rounded-[3px] overflow-hidden border border-slate-200 bg-slate-100 shrink-0">
                           <img src="${esc(photo)}" alt="${esc(m.nama)}" loading="lazy" data-dewan-img="true" class="w-full h-full object-cover object-top" />
                           <div class="hidden w-full h-full bg-slate-100 text-slate-700 font-bold text-xs items-center justify-center">${esc(getInitials(m.nama))}</div>
                         </div>`
-                      : `<div class="w-10 h-11 rounded-[2px] bg-slate-100 text-slate-700 border border-slate-200 font-bold text-xs flex items-center justify-center shrink-0">${esc(getInitials(m.nama))}</div>`
+                      : `<div class="w-10 h-11 rounded-[3px] bg-slate-100 text-slate-700 border border-slate-200 font-bold text-xs flex items-center justify-center shrink-0">${esc(getInitials(m.nama))}</div>`
                   }
                   <div class="min-w-0 flex-1">
                     <div class="text-[13px] font-semibold text-slate-900 group-hover:text-[#8C1D24] transition-colors truncate">${esc(m.nama)}</div>
@@ -977,30 +1501,35 @@ function renderSidebarWidgets(allNews, upcoming, _meetings, excludeArticleId = "
 
   return `
     <aside class="lg:col-span-4 lg:pl-7 lg:border-l lg:border-slate-200 space-y-8" aria-label="Informasi Lainnya">
-      <section class="space-y-2" data-gsap-reveal>
-        <div class="pb-2 border-b border-slate-200 flex items-baseline justify-between gap-2">
-          <h2 class="text-xs font-bold uppercase tracking-[0.06em] text-slate-900">${excludeArticleId ? "Berita Lainnya" : "Terbaru"}</h2>
+      <section class="space-y-1" data-gsap-reveal>
+        <div class="news-section-head">
+          <h2 class="news-section-title">${excludeArticleId ? "Berita Lainnya" : "Terpopuler"}</h2>
         </div>
         ${
-          latestFive.length
-            ? `<ul class="divide-y divide-slate-100">
-                ${latestFive
-                  .map((it) => `
-                    <li class="py-3 first:pt-1">
-                      <a href="#berita/${esc(encodeURIComponent(it.id))}" data-open-article="${esc(it.id)}" class="group block">
-                        <div class="font-serif text-[15px] font-semibold text-slate-900 group-hover:text-[#8C1D24] transition-colors leading-[1.35] line-clamp-2">
-                          ${esc(it.judul)}
-                        </div>
-                        <div class="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
-                          <span class="font-medium text-[#8C1D24]">${esc(it.kategori)}</span>
-                          <span aria-hidden="true">&middot;</span>
-                          <span class="tabular-nums">${esc(formatDateShort(it.publishedAt || it.tanggal))}</span>
+          popularFive.length
+            ? `<ol class="divide-y divide-slate-200/80">
+                ${popularFive
+                  .map((it, idx) => `
+                    <li class="py-3 first:pt-2.5">
+                      <a href="#berita/${esc(encodeURIComponent(it.id))}" data-open-article="${esc(it.id)}" class="group flex items-start gap-3">
+                        <span class="font-serif text-2xl font-bold leading-none tabular-nums w-7 shrink-0 ${idx < 3 ? "text-[#8C1D24]" : "text-slate-300"} pt-0.5">
+                          ${String(idx + 1).padStart(2, "0")}
+                        </span>
+                        <div class="min-w-0 flex-1">
+                          <div class="font-serif text-[15px] font-bold text-slate-900 group-hover:text-[#8C1D24] transition-colors leading-[1.34] line-clamp-2">
+                            ${esc(it.judul)}
+                          </div>
+                          <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11.5px] text-slate-500">
+                            <span class="font-semibold text-[#8C1D24]">${esc(it.kategori)}</span>
+                            <span aria-hidden="true">&middot;</span>
+                            <span class="tabular-nums">${esc(formatDateShort(it.publishedAt || it.tanggal))}</span>
+                          </div>
                         </div>
                       </a>
                     </li>
                   `)
                   .join("")}
-              </ul>`
+              </ol>`
             : `<p class="py-3 text-xs text-slate-500">Belum ada berita lainnya.</p>`
         }
       </section>
@@ -1008,9 +1537,9 @@ function renderSidebarWidgets(allNews, upcoming, _meetings, excludeArticleId = "
       ${kategoriWidgetHtml}
 
       <section class="space-y-2" data-gsap-reveal>
-        <div class="pb-2 border-b border-slate-200 flex items-baseline justify-between gap-2">
-          <h2 class="text-xs font-bold uppercase tracking-[0.06em] text-slate-900">Agenda Mendatang</h2>
-          ${upcoming.length ? `<button type="button" data-nav-jump="agenda" class="text-xs font-medium text-[#8C1D24] hover:underline">Semua</button>` : ""}
+        <div class="news-section-head">
+          <h2 class="news-section-title">Agenda Mendatang</h2>
+          ${upcoming.length ? `<button type="button" data-nav-jump="agenda" class="text-xs font-semibold text-[#8C1D24] hover:underline">Semua &rarr;</button>` : ""}
         </div>
         ${
           nextThree.length
@@ -1022,9 +1551,9 @@ function renderSidebarWidgets(allNews, upcoming, _meetings, excludeArticleId = "
                     const monthShort = dt ? ID_MONTHS_SHORT[dt.getMonth()] : "";
                     return `
                       <button type="button" data-open-agenda="${esc(ag.id)}" class="group w-full text-left py-3 flex items-start gap-3">
-                        <div class="w-10 shrink-0 rounded bg-slate-100 border border-slate-200 text-slate-900 py-1 text-center">
+                        <div class="w-11 shrink-0 rounded-[3px] bg-[#0B1F3A] text-white py-1.5 text-center">
                           <div class="text-sm font-bold leading-none tabular-nums">${esc(dayNum)}</div>
-                          <div class="mt-0.5 text-[10px] font-semibold uppercase text-slate-500">${esc(monthShort)}</div>
+                          <div class="mt-0.5 text-[9.5px] font-bold uppercase tracking-wider text-[#F3D78E]">${esc(monthShort)}</div>
                         </div>
                         <div class="min-w-0 flex-1">
                           <div class="text-[13px] font-semibold text-slate-900 group-hover:text-[#8C1D24] transition-colors leading-snug line-clamp-2">${esc(ag.judul)}</div>
@@ -1080,21 +1609,24 @@ function renderArticlePageView() {
   const shareUrl = getArticleShareUrl(item.id);
   const shareSummary = `${item.judul}\n${shareUrl}`;
   const waHref = `https://wa.me/?text=${encodeURIComponent(shareSummary)}`;
-  const related = allNews.filter((n) => n.id !== item.id).slice(0, 2);
+  const related = allNews.filter((n) => n.id !== item.id).slice(0, 3);
+  const readMins = estimateReadMinutes(item);
 
   return `
-    <div id="read-progress-bar" class="fixed top-0 left-0 z-50 h-[2px] bg-[#8C1D24] transition-[width] duration-75" style="width:0%;"></div>
+    <div id="read-progress-bar" class="fixed top-0 left-0 z-50 h-[3px] bg-[#8C1D24] transition-[width] duration-75" style="width:0%;"></div>
     ${renderErrorBanner()}
 
-    <div class="mb-6 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+    <div class="mb-5 pb-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
       <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-1.5">
-        <a href="#berita" data-nav-jump="berita" class="hover:text-slate-900 transition-colors">Berita</a>
+        <a href="#berita" data-nav-jump="berita" class="hover:text-[#0B1F3A] font-medium transition-colors">Beranda</a>
         <span aria-hidden="true">/</span>
-        <span class="font-semibold text-[#8C1D24]">${esc(item.kategori)}</span>
+        <a href="#berita" data-nav-jump="berita" class="hover:text-[#0B1F3A] font-medium transition-colors">Berita</a>
+        <span aria-hidden="true">/</span>
+        <span class="font-bold text-[#8C1D24]">${esc(item.kategori)}</span>
       </nav>
-      <a href="#berita" data-nav-jump="berita" class="inline-flex items-center gap-1 font-medium text-slate-600 hover:text-slate-950 transition-colors">
+      <a href="#berita" data-nav-jump="berita" class="inline-flex items-center gap-1 font-semibold text-slate-600 hover:text-[#0B1F3A] transition-colors">
         ${icon("arrowLeft", "w-3.5 h-3.5")}
-        <span>Kembali</span>
+        <span>Indeks Berita</span>
       </a>
     </div>
 
@@ -1102,35 +1634,36 @@ function renderArticlePageView() {
       <div class="lg:col-span-8 min-w-0">
         <article>
           <header class="pb-5 border-b border-slate-200">
-            <h1 class="font-serif text-[28px] sm:text-[36px] lg:text-[40px] font-bold text-slate-950 leading-[1.15] tracking-[-0.02em] text-balance">
+            <div class="mb-2.5">${renderSolidRubricTag(item.kategori)}</div>
+            <h1 class="font-serif text-[28px] sm:text-[36px] lg:text-[40px] font-bold text-[#0B1F3A] leading-[1.15] tracking-[-0.02em] text-balance">
               ${esc(item.judul)}
             </h1>
 
-            ${item.subJudul ? `<p class="mt-3 text-[16px] sm:text-[17px] text-slate-600 leading-relaxed text-pretty">${esc(item.subJudul)}</p>` : ""}
+            ${item.subJudul ? `<p class="mt-3 text-[16px] sm:text-[17.5px] text-slate-600 leading-relaxed text-pretty">${esc(item.subJudul)}</p>` : ""}
 
-            <div class="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-slate-500">
-              <span class="font-semibold text-[#8C1D24]">${esc(item.kategori)}</span>
-              <span aria-hidden="true">&middot;</span>
-              <time class="tabular-nums">${esc(formatDateLong(item.tanggal))}, ${esc(formatTimeWib(item.waktu))}</time>
+            <div class="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-[13px] text-slate-500">
+              <time class="tabular-nums font-medium text-slate-700">${esc(formatDateLong(item.tanggal))}, ${esc(formatTimeWib(item.waktu))}</time>
               ${item.lokasi ? `<span aria-hidden="true">&middot;</span><span>${esc(item.lokasi)}</span>` : ""}
+              <span aria-hidden="true">&middot;</span>
+              <span class="tabular-nums">${readMins} mnt baca</span>
               ${(Number(item.viewCount) || 0) > 0 ? `<span aria-hidden="true">&middot;</span><span class="tabular-nums">${Number(item.viewCount).toLocaleString("id-ID")} kali dibaca</span>` : ""}
             </div>
           </header>
 
           ${
             thumbUrl
-              ? `<figure class="mt-6 mb-8">
-                  <a href="${esc(thumbUrl)}" target="_blank" rel="noopener noreferrer" class="block bg-slate-50 rounded-[2px] border border-slate-200/80 overflow-hidden" title="Buka gambar asli di tab baru">
+              ? `<figure class="mt-6 mb-8 rounded-[4px] overflow-hidden border border-slate-200 bg-slate-950/[0.03]">
+                  <a href="${esc(thumbUrl)}" target="_blank" rel="noopener noreferrer" class="block bg-slate-100/70" title="Buka gambar asli di tab baru">
                     <img
                       src="${esc(thumbUrl)}"
                       alt="${esc(item.judul)}"
                       class="w-full h-auto max-h-[540px] object-contain mx-auto"
                     />
                   </a>
-                  <figcaption class="mt-2.5 flex flex-wrap items-baseline justify-between gap-2 text-xs text-slate-500">
-                    <span>${esc(item.thumbnailCaption || "Dokumentasi Humas Sekretariat DPRD Kabupaten Brebes")}</span>
+                  <figcaption class="px-3.5 py-2.5 bg-[#F8F8F6] border-t border-slate-200 flex flex-wrap items-baseline justify-between gap-2 text-xs text-slate-600">
+                    <span><strong class="font-semibold text-slate-800">Foto:</strong> ${esc(item.thumbnailCaption || "Dokumentasi Humas Sekretariat DPRD Kabupaten Brebes")}</span>
                     <div class="flex items-center gap-3.5 shrink-0">
-                      <button type="button" id="article-download-photo" class="inline-flex items-center gap-1 text-slate-700 font-medium hover:text-[#0B1F3A] hover:underline transition-colors">
+                      <button type="button" id="article-download-photo" class="inline-flex items-center gap-1 text-[#0B1F3A] font-semibold hover:underline transition-colors">
                         ${icon("download", "w-3.5 h-3.5")}
                         <span>Unduh foto</span>
                       </button>
@@ -1147,23 +1680,23 @@ function renderArticlePageView() {
             ${bodyHtml}
           </div>
 
-          <footer class="mt-10 pt-5 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-[13px] text-slate-500">
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <footer class="mt-10 rounded-[4px] bg-[#F8F8F6] border border-slate-200 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-[13px] text-slate-600">
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-1">
               <span>Penulis: <strong class="font-semibold text-slate-900">${esc(penulisName)}</strong></span>
               <span>Editor: <strong class="font-semibold text-slate-900">${esc(editorName)}</strong></span>
             </div>
-            <div class="text-xs text-slate-500">${esc(publisherName)}</div>
+            <div class="text-xs font-medium text-slate-500">${esc(publisherName)}</div>
           </footer>
 
-          <section id="article-share-section" class="mt-6 pt-5 border-t border-slate-100 space-y-3">
+          <section id="article-share-section" class="mt-6 pt-5 border-t border-slate-200 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-3">
-              <span class="text-xs font-semibold text-slate-600">Bagikan artikel</span>
+              <span class="text-xs font-bold uppercase tracking-[0.06em] text-slate-600">Bagikan Berita</span>
               <div class="flex flex-wrap items-center gap-2">
-                <a href="${esc(waHref)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded border border-slate-200 bg-white hover:border-emerald-600 hover:text-emerald-700 text-slate-700 text-xs font-medium transition-colors">
+                <a href="${esc(waHref)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] rounded-[4px] border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-semibold transition-colors">
                   <span class="w-3.5 h-3.5 flex items-center justify-center text-emerald-700 [&>svg]:w-3.5 [&>svg]:h-3.5">${SHARE_ICONS.whatsapp}</span>
                   <span>WhatsApp</span>
                 </a>
-                <button type="button" id="article-copy-link" class="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded border border-slate-300 bg-slate-50 hover:bg-white hover:border-slate-500 text-slate-800 text-xs font-medium transition-colors">
+                <button type="button" id="article-copy-link" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] rounded-[4px] border border-slate-300 bg-white hover:border-[#0B1F3A] text-slate-800 text-xs font-semibold transition-colors">
                   ${icon("copy", "w-3.5 h-3.5")}
                   <span>Salin Tautan</span>
                 </button>
@@ -1175,28 +1708,27 @@ function renderArticlePageView() {
 
         ${
           related.length
-            ? `<section class="mt-12 pt-8 border-t border-slate-200 space-y-5">
-                <h2 class="text-xs font-bold uppercase tracking-[0.06em] text-slate-900">Baca Juga</h2>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            ? `<section class="mt-12 space-y-5">
+                <div class="news-section-head">
+                  <h2 class="news-section-title">Berita Terkait</h2>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
                   ${related
                     .map((rel) => {
                       const relThumb = safeHttpsUrl(rel.thumbnailUrl);
                       return `
-                        <article class="group card-interactive">
+                        <article class="group card-interactive flex flex-col">
                           ${
                             relThumb
-                              ? `<a href="#berita/${esc(encodeURIComponent(rel.id))}" data-open-article="${esc(rel.id)}" class="card-media block w-full aspect-[16/10] rounded-[2px] bg-slate-100 overflow-hidden">
+                              ? `<a href="#berita/${esc(encodeURIComponent(rel.id))}" data-open-article="${esc(rel.id)}" class="card-media relative block w-full aspect-[16/10] rounded-[3px] bg-slate-100 overflow-hidden">
                                   <img src="${esc(relThumb)}" alt="${esc(rel.judul)}" loading="lazy" class="w-full h-full object-cover object-center" />
+                                  <span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-[2px] bg-[#8C1D24] text-white text-[9.5px] font-bold uppercase tracking-[0.08em]">${esc(rel.kategori)}</span>
                                 </a>`
                               : ""
                           }
-                          <div class="mt-3">
-                            <div class="flex items-center gap-1.5 text-xs text-slate-500">
-                              <span class="font-semibold text-[#8C1D24]">${esc(rel.kategori)}</span>
-                              <span aria-hidden="true">&middot;</span>
-                              <span class="tabular-nums">${esc(formatDateShort(rel.publishedAt || rel.tanggal))}</span>
-                            </div>
-                            <h3 class="mt-1.5 font-serif text-[18px] font-bold text-slate-900 leading-snug line-clamp-2">
+                          <div class="mt-2.5 flex-1">
+                            <div class="text-[11px] text-slate-500 tabular-nums">${esc(formatDateShort(rel.publishedAt || rel.tanggal))}</div>
+                            <h3 class="mt-1 font-serif text-[16px] font-bold text-slate-900 leading-snug line-clamp-3">
                               <a href="#berita/${esc(encodeURIComponent(rel.id))}" data-open-article="${esc(rel.id)}" class="group-hover:text-[#8C1D24] transition-colors">
                                 ${esc(rel.judul)}
                               </a>
@@ -1269,31 +1801,34 @@ function renderBeritaView() {
     const thumbUrl = safeHttpsUrl(lead.thumbnailUrl);
     const pubDate = formatDateLong(lead.publishedAt || lead.tanggal);
     const excerpt = buildArticleExcerpt(lead);
+    const leadReadMins = estimateReadMinutes(lead);
 
     frontComplexHtml = `
-      <section aria-label="Berita Utama" class="grid grid-cols-1 lg:grid-cols-12 gap-8 pb-8 mb-8 border-b border-slate-200 items-start">
-        <article data-gsap-hero class="${spotlight.length ? "lg:col-span-8" : "lg:col-span-12"} group card-interactive">
+      <section aria-label="Headline Utama" class="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-8 mb-8 border-b border-slate-200 items-stretch">
+        <article data-gsap-hero class="${spotlight.length ? "lg:col-span-8" : "lg:col-span-12"} group card-interactive relative rounded-[4px] overflow-hidden bg-[#0B1F3A] border border-slate-200 min-h-[320px] sm:min-h-[410px] flex flex-col justify-end">
           ${
             thumbUrl
-              ? `<a href="#berita/${esc(encodeURIComponent(lead.id))}" data-open-article="${esc(lead.id)}" class="card-media block w-full aspect-[16/9] rounded-[2px] overflow-hidden bg-slate-100">
+              ? `<a href="#berita/${esc(encodeURIComponent(lead.id))}" data-open-article="${esc(lead.id)}" class="card-media absolute inset-0 block">
                   <img src="${esc(thumbUrl)}" alt="${esc(lead.judul)}" class="w-full h-full object-cover object-center" />
+                  <div class="hero-scrim absolute inset-0" aria-hidden="true"></div>
                 </a>`
-              : ""
+              : `<div class="absolute inset-0 bg-gradient-to-br from-[#0B1F3A] to-[#132D52]" aria-hidden="true"></div>`
           }
-          <div class="${thumbUrl ? "mt-4" : ""}">
-            <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-              <span class="font-semibold uppercase tracking-[0.06em] text-[#8C1D24]">${esc(lead.kategori)}</span>
-              <span aria-hidden="true">&middot;</span>
+          <div class="relative z-10 p-5 sm:p-7 pointer-events-none">
+            <div class="flex flex-wrap items-center gap-2 text-xs text-slate-200">
+              <span class="px-2.5 py-0.5 rounded-[2px] bg-[#8C1D24] text-white font-bold uppercase tracking-[0.1em] text-[10.5px]">${esc(lead.kategori)}</span>
               <span class="tabular-nums">${esc(pubDate)}</span>
+              <span aria-hidden="true">&middot;</span>
+              <span class="tabular-nums">${leadReadMins} mnt baca</span>
             </div>
 
-            <h1 class="mt-2 font-serif text-[26px] sm:text-[34px] font-bold leading-[1.16] tracking-[-0.02em] text-slate-950 text-balance">
-              <a href="#berita/${esc(encodeURIComponent(lead.id))}" data-open-article="${esc(lead.id)}" class="group-hover:text-[#8C1D24] transition-colors">
+            <h1 class="mt-2.5 font-serif text-[23px] sm:text-[31px] font-bold leading-[1.16] tracking-[-0.02em] text-white text-balance">
+              <a href="#berita/${esc(encodeURIComponent(lead.id))}" data-open-article="${esc(lead.id)}" class="pointer-events-auto hover:text-[#F3D78E] transition-colors">
                 ${esc(lead.judul)}
               </a>
             </h1>
 
-            <p class="mt-2.5 text-[15px] text-slate-600 leading-[1.65] line-clamp-2 max-w-2xl">
+            <p class="mt-2.5 text-sm sm:text-[14.5px] text-slate-200/90 leading-[1.6] line-clamp-2 max-w-2xl">
               ${esc(excerpt)}
             </p>
           </div>
@@ -1301,35 +1836,40 @@ function renderBeritaView() {
 
         ${
           spotlight.length
-            ? `<div data-gsap-hero class="lg:col-span-4 lg:pl-7 lg:border-l lg:border-slate-200 divide-y divide-slate-200">
-                ${spotlight
-                  .map((sp) => {
-                    const spThumb = safeHttpsUrl(sp.thumbnailUrl);
-                    return `
-                      <article class="group card-interactive py-4 first:pt-0 last:pb-0 flex items-start gap-3.5">
-                        <div class="min-w-0 flex-1">
-                          <div class="flex items-center gap-1.5 text-xs text-slate-500">
-                            <span class="font-semibold text-[#8C1D24]">${esc(sp.kategori)}</span>
-                            <span aria-hidden="true">&middot;</span>
-                            <span class="tabular-nums">${esc(formatDateShort(sp.publishedAt || sp.tanggal))}</span>
+            ? `<div data-gsap-hero class="lg:col-span-4 border border-slate-200 border-t-2 border-t-[#0B1F3A] bg-white p-4 flex flex-col">
+                <div class="pb-2.5 mb-1 border-b border-slate-200 flex items-center justify-between gap-2">
+                  <h2 class="news-section-title">Sorotan Utama</h2>
+                </div>
+                <div class="divide-y divide-slate-200/80 flex-1 flex flex-col justify-between">
+                  ${spotlight
+                    .map((sp) => {
+                      const spThumb = safeHttpsUrl(sp.thumbnailUrl);
+                      return `
+                        <article class="group card-interactive py-3.5 first:pt-2.5 last:pb-1 flex items-start gap-3">
+                          <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5 text-[11px] text-slate-500">
+                              <span class="font-bold uppercase tracking-wide text-[#8C1D24]">${esc(sp.kategori)}</span>
+                              <span aria-hidden="true">&middot;</span>
+                              <span class="tabular-nums">${esc(formatDateShort(sp.publishedAt || sp.tanggal))}</span>
+                            </div>
+                            <h3 class="mt-1 font-serif text-[15.5px] font-bold text-slate-900 leading-[1.3] line-clamp-3">
+                              <a href="#berita/${esc(encodeURIComponent(sp.id))}" data-open-article="${esc(sp.id)}" class="group-hover:text-[#8C1D24] transition-colors">
+                                ${esc(sp.judul)}
+                              </a>
+                            </h3>
                           </div>
-                          <h2 class="mt-1 font-serif text-[16.5px] font-bold text-slate-900 leading-[1.3] line-clamp-3">
-                            <a href="#berita/${esc(encodeURIComponent(sp.id))}" data-open-article="${esc(sp.id)}" class="group-hover:text-[#8C1D24] transition-colors">
-                              ${esc(sp.judul)}
-                            </a>
-                          </h2>
-                        </div>
-                        ${
-                          spThumb
-                            ? `<a href="#berita/${esc(encodeURIComponent(sp.id))}" data-open-article="${esc(sp.id)}" class="card-media block w-24 aspect-[4/3] shrink-0 rounded-[2px] overflow-hidden bg-slate-100 mt-0.5">
-                                <img src="${esc(spThumb)}" alt="${esc(sp.judul)}" loading="lazy" class="w-full h-full object-cover object-center" />
-                              </a>`
-                            : ""
-                        }
-                      </article>
-                    `;
-                  })
-                  .join("")}
+                          ${
+                            spThumb
+                              ? `<a href="#berita/${esc(encodeURIComponent(sp.id))}" data-open-article="${esc(sp.id)}" class="card-media block w-24 aspect-[4/3] shrink-0 rounded-[3px] overflow-hidden bg-slate-100 mt-0.5">
+                                  <img src="${esc(spThumb)}" alt="${esc(sp.judul)}" loading="lazy" class="w-full h-full object-cover object-center" />
+                                </a>`
+                              : ""
+                          }
+                        </article>
+                      `;
+                    })
+                    .join("")}
+                </div>
               </div>`
             : ""
         }
@@ -1337,45 +1877,56 @@ function renderBeritaView() {
     `;
   }
 
-  const feedHtml = rest.length
+  const feedItems = rest.length ? rest : (lead ? [lead] : []);
+  const feedHtml = feedItems.length
     ? `
       <div>
-        <div class="pb-3 border-b border-slate-200 flex items-baseline justify-between gap-3">
-          <h2 class="text-xs font-bold uppercase tracking-[0.06em] text-slate-900">${state.berita.category === "Semua" ? "Indeks Berita" : esc(state.berita.category)}</h2>
-          <span class="text-xs text-slate-500 tabular-nums">${filtered.length} artikel</span>
+        <div class="news-section-head mb-5">
+          <h2 class="news-section-title">${state.berita.category === "Semua" ? "Berita Terbaru" : esc(state.berita.category)}</h2>
+          <span class="text-xs font-medium text-slate-500 tabular-nums">${filtered.length} artikel</span>
         </div>
 
-        <div class="divide-y divide-slate-200 stagger-grid">
-          ${rest
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 stagger-grid">
+          ${feedItems
             .map((item) => {
               const thumbUrl = safeHttpsUrl(item.thumbnailUrl);
               const excerpt = buildArticleExcerpt(item);
+              const readMins = estimateReadMinutes(item);
               return `
-                <article data-gsap-reveal class="group card-interactive py-5 first:pt-5 flex flex-col sm:flex-row gap-4 sm:gap-6 items-start">
+                <article data-gsap-reveal class="group card-interactive rounded-[4px] border border-slate-200 bg-white overflow-hidden flex flex-col hover:border-slate-300 hover:shadow-md transition-all">
                   ${
                     thumbUrl
-                      ? `<a href="#berita/${esc(encodeURIComponent(item.id))}" data-open-article="${esc(item.id)}" class="card-media block w-full sm:w-[235px] aspect-[16/10] shrink-0 rounded-[2px] overflow-hidden bg-slate-100">
+                      ? `<a href="#berita/${esc(encodeURIComponent(item.id))}" data-open-article="${esc(item.id)}" class="card-media relative block w-full aspect-[16/10] overflow-hidden bg-slate-100">
                           <img src="${esc(thumbUrl)}" alt="${esc(item.judul)}" loading="lazy" class="w-full h-full object-cover object-center" />
+                          <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-[2px] bg-[#0B1F3A]/90 text-white text-[10px] font-bold uppercase tracking-[0.08em]">${esc(item.kategori)}</span>
                         </a>`
                       : ""
                   }
-                  <div class="min-w-0 flex-1">
-                    <div class="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                      <span class="font-semibold text-[#8C1D24]">${esc(item.kategori)}</span>
-                      <span aria-hidden="true">&middot;</span>
-                      <span class="tabular-nums">${esc(formatDateShort(item.publishedAt || item.tanggal))}</span>
-                      ${item.lokasi ? `<span aria-hidden="true">&middot;</span><span class="truncate max-w-[240px]">${esc(item.lokasi)}</span>` : ""}
+                  <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+                    <div>
+                      <div class="flex flex-wrap items-center gap-1.5 text-[11.5px] text-slate-500">
+                        ${!thumbUrl ? `<span class="font-bold text-[#8C1D24]">${esc(item.kategori)}</span><span aria-hidden="true">&middot;</span>` : ""}
+                        <span class="tabular-nums">${esc(formatDateShort(item.publishedAt || item.tanggal))}</span>
+                        <span aria-hidden="true">&middot;</span>
+                        <span class="tabular-nums">${readMins} mnt baca</span>
+                      </div>
+
+                      <h3 class="mt-1.5 font-serif text-[18.5px] font-bold text-[#0B1F3A] leading-[1.28] tracking-[-0.015em] line-clamp-2 text-balance">
+                        <a href="#berita/${esc(encodeURIComponent(item.id))}" data-open-article="${esc(item.id)}" class="group-hover:text-[#8C1D24] transition-colors">
+                          ${esc(item.judul)}
+                        </a>
+                      </h3>
+
+                      <p class="mt-2 text-[13.5px] text-slate-600 leading-[1.6] line-clamp-2 text-pretty">
+                        ${esc(excerpt)}
+                      </p>
                     </div>
 
-                    <h3 class="mt-1.5 font-serif text-[20px] sm:text-[22px] font-bold text-slate-950 leading-[1.26] tracking-[-0.015em] line-clamp-2 text-balance">
-                      <a href="#berita/${esc(encodeURIComponent(item.id))}" data-open-article="${esc(item.id)}" class="group-hover:text-[#8C1D24] transition-colors">
-                        ${esc(item.judul)}
-                      </a>
-                    </h3>
-
-                    <p class="mt-2 text-sm text-slate-600 leading-[1.65] line-clamp-2 text-pretty">
-                      ${esc(excerpt)}
-                    </p>
+                    ${item.lokasi ? `
+                      <div class="pt-2.5 border-t border-slate-100 text-[11px] text-slate-500 truncate">
+                        ${esc(item.lokasi)}
+                      </div>
+                    ` : ""}
                   </div>
                 </article>
               `;
@@ -1480,8 +2031,22 @@ function renderBeritaView() {
 function renderKehadiranView() {
   updateDocumentMeta(null);
   const meetings = getSortedMeetings();
+  const hasMeeting = meetings.length > 0;
+  const activeDewanFallback = [...state.dewan]
+    .filter((d) => d && d.aktif !== false)
+    .sort(compareDewanByJabatan)
+    .map((m) => ({
+      dewanId: m.id,
+      nama: m.nama,
+      jabatan: m.jabatan || "Anggota",
+      komisi: m.komisi || "",
+      fraksi: m.fraksi || "",
+      dapil: m.dapil || "",
+      fotoUrl: safeHttpUrl(m.fotoUrl || ""),
+      status: ""
+    }));
 
-  if (!meetings.length) {
+  if (!hasMeeting && activeDewanFallback.length === 0) {
     return `
       ${renderErrorBanner()}
       <section class="mb-6 pb-4 border-b border-slate-200">
@@ -1496,12 +2061,15 @@ function renderKehadiranView() {
     `;
   }
 
-  if (!state.absensi.selectedMeetingId || !meetings.some((m) => m.id === state.absensi.selectedMeetingId)) {
-    state.absensi.selectedMeetingId = meetings[0].id;
+  let activeMeeting = null;
+  if (hasMeeting) {
+    if (!state.absensi.selectedMeetingId || !meetings.some((m) => m.id === state.absensi.selectedMeetingId)) {
+      state.absensi.selectedMeetingId = meetings[0].id;
+    }
+    activeMeeting = meetings.find((m) => m.id === state.absensi.selectedMeetingId) || meetings[0];
   }
 
-  const activeMeeting = meetings.find((m) => m.id === state.absensi.selectedMeetingId) || meetings[0];
-  const allRows = buildMeetingAttendanceRows(activeMeeting);
+  const allRows = activeMeeting ? buildMeetingAttendanceRows(activeMeeting) : activeDewanFallback;
   const total = allRows.length;
 
   const komisiList = mergeReferenceOptions(
@@ -1522,12 +2090,11 @@ function renderKehadiranView() {
   if (!komisiList.includes(state.absensi.komisi)) state.absensi.komisi = "Semua";
   if (!fraksiList.includes(state.absensi.fraksi)) state.absensi.fraksi = "Semua";
   if (!dapilList.includes(state.absensi.dapil)) state.absensi.dapil = "Semua";
-  if (!["Semua", "Hadir", "Tidak Hadir"].includes(state.absensi.status)) state.absensi.status = "Semua";
+  if (!hasMeeting || !["Semua", "Hadir", "Tidak Hadir"].includes(state.absensi.status)) state.absensi.status = "Semua";
 
   const q = state.absensi.search.trim();
   const byDropdown = allRows.filter((r) => {
-    const publicStatus = getPublicPresenceLabel(r.status);
-    if (state.absensi.status !== "Semua" && publicStatus !== state.absensi.status) return false;
+    if (hasMeeting && state.absensi.status !== "Semua" && getPublicPresenceLabel(r.status) !== state.absensi.status) return false;
     if (state.absensi.komisi !== "Semua" && r.komisi !== state.absensi.komisi) return false;
     if (state.absensi.fraksi !== "Semua" && r.fraksi !== state.absensi.fraksi) return false;
     if (state.absensi.dapil !== "Semua" && r.dapil !== state.absensi.dapil) return false;
@@ -1550,41 +2117,48 @@ function renderKehadiranView() {
     ${renderErrorBanner()}
 
     <section data-gsap-hero class="mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-slate-200">
-      <h1 class="font-serif text-[26px] sm:text-[30px] font-bold text-[#0B1F3A] tracking-tight leading-tight">
-        Daftar Hadir Anggota DPRD Kabupaten Brebes
-      </h1>
-
-      <div class="w-full lg:w-[420px]">
-        <label for="meeting-selector" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Pilih Agenda Rapat</label>
-        <select id="meeting-selector" class="field-input font-medium">
-          ${meetings
-            .map(
-              (m) => `
-                <option value="${esc(m.id)}" ${m.id === activeMeeting.id ? "selected" : ""}>
-                  ${esc(formatDateShort(m.tanggal))} — ${esc(m.judulRapat)} (${esc(m.jenisRapat)})
-                </option>
-              `
-            )
-            .join("")}
-        </select>
+      <div>
+        <h1 class="font-serif text-[26px] sm:text-[30px] font-bold text-[#0B1F3A] tracking-tight leading-tight">
+          Daftar Hadir Anggota DPRD Kabupaten Brebes
+        </h1>
+        ${!hasMeeting ? `<p class="mt-1 text-xs text-slate-500">Menunggu pencatatan agenda rapat aktif — menampilkan seluruh anggota DPRD berdasarkan komisi.</p>` : ""}
       </div>
+
+      ${hasMeeting ? `
+        <div class="w-full lg:w-[420px]">
+          <label for="meeting-selector" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Pilih Agenda Rapat</label>
+          <select id="meeting-selector" class="field-input font-medium">
+            ${meetings
+              .map(
+                (m) => `
+                  <option value="${esc(m.id)}" ${m.id === activeMeeting.id ? "selected" : ""}>
+                    ${esc(formatDateShort(m.tanggal))} — ${esc(m.judulRapat)} (${esc(m.jenisRapat)})
+                  </option>
+                `
+              )
+              .join("")}
+          </select>
+        </div>
+      ` : ""}
     </section>
 
-    <section data-gsap-hero class="panel-card p-5 mb-5">
-      <div class="min-w-0">
-        <div class="flex flex-wrap items-center gap-2 mb-1.5">
-          <span class="inline-flex items-center px-2.5 py-0.5 rounded-[3px] text-[11px] font-bold bg-[#0B1F3A] text-white">
-            ${esc(activeMeeting.jenisRapat)}
-          </span>
-          <span class="font-mono text-xs text-slate-500 tabular-nums">${esc(formatDateLong(activeMeeting.tanggal))}</span>
+    ${activeMeeting ? `
+      <section data-gsap-hero class="panel-card p-5 mb-5">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2 mb-1.5">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-[3px] text-[11px] font-bold bg-[#0B1F3A] text-white">
+              ${esc(activeMeeting.jenisRapat)}
+            </span>
+            <span class="font-mono text-xs text-slate-500 tabular-nums">${esc(formatDateLong(activeMeeting.tanggal))}</span>
+          </div>
+          <h2 class="font-serif text-[20px] sm:text-[22px] font-bold text-[#0B1F3A] leading-snug">${esc(activeMeeting.judulRapat)}</h2>
+          <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+            <span class="inline-flex items-center gap-1.5 tabular-nums">${icon("clock", "w-3.5 h-3.5 text-[#8C1D24]")}${esc(formatTimeWib(activeMeeting.waktu))}</span>
+            <span class="inline-flex items-center gap-1.5">${icon("pin", "w-3.5 h-3.5 text-[#8C1D24]")}${esc(activeMeeting.lokasi || "Ruang Rapat DPRD Kabupaten Brebes")}</span>
+          </div>
         </div>
-        <h2 class="font-serif text-[20px] sm:text-[22px] font-bold text-[#0B1F3A] leading-snug">${esc(activeMeeting.judulRapat)}</h2>
-        <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-          <span class="inline-flex items-center gap-1.5 tabular-nums">${icon("clock", "w-3.5 h-3.5 text-[#8C1D24]")}${esc(formatTimeWib(activeMeeting.waktu))}</span>
-          <span class="inline-flex items-center gap-1.5">${icon("pin", "w-3.5 h-3.5 text-[#8C1D24]")}${esc(activeMeeting.lokasi || "Ruang Rapat DPRD Kabupaten Brebes")}</span>
-        </div>
-      </div>
-    </section>
+      </section>
+    ` : ""}
 
     <section class="panel-card p-4 mb-5">
       <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
@@ -1612,17 +2186,45 @@ function renderKehadiranView() {
         </div>
       </div>
 
-      <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          ${statusTabs
-            .map(
-              (st) => `
-                <button type="button" data-absensi-status="${esc(st.key)}" class="pill-filter ${st.key === state.absensi.status ? "is-active" : ""}">
-                  ${esc(st.label)}
-                </button>
-              `
-            )
-            .join("")}
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-2.5">
+        ${hasMeeting ? `
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            ${statusTabs
+              .map(
+                (st) => `
+                  <button type="button" data-absensi-status="${esc(st.key)}" class="pill-filter ${st.key === state.absensi.status ? "is-active" : ""}">
+                    ${esc(st.label)}
+                  </button>
+                `
+              )
+              .join("")}
+          </div>
+        ` : `<div></div>`}
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <div class="inline-flex items-center rounded-[4px] border border-slate-300 bg-slate-50 p-0.5" role="tablist" aria-label="Mode tampilan daftar hadir">
+            <button type="button" role="tab" aria-selected="${state.absensi.viewMode === "komisi"}" data-absensi-mode="komisi" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] text-xs font-semibold transition-colors ${state.absensi.viewMode === "komisi" ? "bg-[#0B1F3A] text-white" : "text-slate-600 hover:text-slate-900"}">
+              ${icon("layers", "w-3.5 h-3.5")}
+              <span>Per Komisi</span>
+            </button>
+            <button type="button" role="tab" aria-selected="${state.absensi.viewMode === "cylinder"}" data-absensi-mode="cylinder" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] text-xs font-semibold transition-colors ${state.absensi.viewMode === "cylinder" ? "bg-[#0B1F3A] text-white" : "text-slate-600 hover:text-slate-900"}">
+              ${icon("orbit", "w-3.5 h-3.5")}
+              <span>Silinder 3D</span>
+            </button>
+            <button type="button" role="tab" aria-selected="${state.absensi.viewMode === "grid"}" data-absensi-mode="grid" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] text-xs font-semibold transition-colors ${state.absensi.viewMode === "grid" ? "bg-[#0B1F3A] text-white" : "text-slate-600 hover:text-slate-900"}">
+              ${icon("grid", "w-3.5 h-3.5")}
+              <span>Grid</span>
+            </button>
+          </div>
+          ${state.absensi.viewMode === "komisi" ? `
+            <button type="button" id="absensi-toggle-autoplay" class="pill-filter ${state.absensi.autoPlay ? "is-active" : ""}">
+              ${icon(state.absensi.autoPlay ? "pause" : "play", "w-3 h-3")}
+              <span>${state.absensi.autoPlay ? "Auto-Jalan" : "Dijeda"}</span>
+            </button>
+            <button type="button" id="absensi-toggle-all-komisi" class="pill-filter">
+              ${Object.values(state.absensi.collapsedKomisi || {}).some(Boolean) ? "Buka Semua" : "Tutup Semua"}
+            </button>
+          ` : ""}
         </div>
       </div>
     </section>
@@ -1630,49 +2232,67 @@ function renderKehadiranView() {
     <div id="absensi-results-zone">
     ${
       filteredRows.length
-        ? `
-          <section aria-label="Daftar Kartu Kehadiran Anggota Dewan" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-            ${filteredRows
-              .map((row) => {
-                const avatarHtml = row.fotoUrl
-                  ? `<div class="w-11 h-11 rounded-lg overflow-hidden border border-slate-200 bg-parliament-100 shrink-0">
-                      <img src="${esc(row.fotoUrl)}" alt="${esc(row.nama)}" loading="lazy" data-dewan-img="true" class="w-full h-full object-cover object-top" />
-                      <div class="hidden w-full h-full bg-parliament-100 text-parliament-900 font-bold text-xs items-center justify-center">${esc(getInitials(row.nama))}</div>
-                    </div>`
-                  : `<div class="w-11 h-11 rounded-lg bg-parliament-100 text-parliament-900 border border-[#C6D8EF] font-bold text-xs flex items-center justify-center shrink-0">${esc(getInitials(row.nama))}</div>`;
-
-                const metaLine = [row.komisi, row.fraksi].filter(Boolean).join(" · ");
-                const footText = row.dapil || "—";
-
-                return `
-                  <article role="button" tabindex="0" data-gsap-reveal data-motion-card data-dewan-detail="${esc(row.dewanId)}" class="panel-card p-2.5 sm:p-3.5 min-w-0 flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer hover:border-parliament-900/50 hover:shadow-md transition-colors text-left">
-                    <div class="min-w-0">
-                      <div class="flex items-start justify-between gap-1.5 sm:gap-2">
-                        ${avatarHtml}
-                        ${renderAttendanceBadge(row.status)}
-                      </div>
-                      <h3 class="mt-2.5 text-[13.5px] font-semibold text-slate-900 leading-snug line-clamp-2">
-                        ${esc(row.nama)}
-                      </h3>
-                      <div class="mt-0.5 text-[11.5px] font-medium text-parliament-900 truncate">
-                        ${esc(row.jabatan)}
-                      </div>
-                      ${
-                        metaLine
-                          ? `<div class="mt-1 text-[11px] text-slate-500 line-clamp-2">${esc(metaLine)}</div>`
-                          : ""
-                      }
-                    </div>
-                    <div class="pt-2 border-t border-slate-200 flex items-center justify-between gap-1 text-[11px] text-slate-500">
-                      <span class="truncate">${esc(footText)}</span>
-                      <span class="text-parliament-900 font-semibold shrink-0">Detail</span>
-                    </div>
-                  </article>
-                `;
+        ? (
+          state.absensi.viewMode === "komisi"
+            ? renderAttendanceKomisiBoxes(filteredRows, {
+                theme: "light",
+                collapsedMap: state.absensi.collapsedKomisi,
+                clickable: true,
+                showStatus: hasMeeting
               })
-              .join("")}
-          </section>
-        `
+            : state.absensi.viewMode === "cylinder"
+              ? renderAttendanceCylinder3D(filteredRows, {
+                  theme: "light",
+                  komisiFilter: state.absensi.cylinderKomisi,
+                  batchIndex: state.absensi.cylinderBatch,
+                  autoPlay: state.absensi.autoPlay,
+                  clickable: true,
+                  showStatus: hasMeeting
+                })
+              : `
+                <section aria-label="Daftar Kartu Kehadiran Anggota Dewan" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                  ${filteredRows
+                    .map((row) => {
+                      const avatarHtml = row.fotoUrl
+                        ? `<div class="w-11 h-11 rounded-lg overflow-hidden border border-slate-200 bg-parliament-100 shrink-0">
+                            <img src="${esc(row.fotoUrl)}" alt="${esc(row.nama)}" loading="lazy" data-dewan-img="true" class="w-full h-full object-cover object-top" />
+                            <div class="hidden w-full h-full bg-parliament-100 text-parliament-900 font-bold text-xs items-center justify-center">${esc(getInitials(row.nama))}</div>
+                          </div>`
+                        : `<div class="w-11 h-11 rounded-lg bg-parliament-100 text-parliament-900 border border-[#C6D8EF] font-bold text-xs flex items-center justify-center shrink-0">${esc(getInitials(row.nama))}</div>`;
+
+                      const metaLine = [row.komisi, row.fraksi].filter(Boolean).join(" · ");
+                      const footText = row.dapil || "—";
+
+                      return `
+                        <article role="button" tabindex="0" data-gsap-reveal data-motion-card data-dewan-detail="${esc(row.dewanId)}" class="panel-card p-2.5 sm:p-3.5 min-w-0 flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer hover:border-parliament-900/50 hover:shadow-md transition-colors text-left">
+                          <div class="min-w-0">
+                            <div class="flex items-start justify-between gap-1.5 sm:gap-2">
+                              ${avatarHtml}
+                              ${hasMeeting ? renderAttendanceBadge(row.status) : ""}
+                            </div>
+                            <h3 class="mt-2.5 text-[13.5px] font-semibold text-slate-900 leading-snug line-clamp-2">
+                              ${esc(row.nama)}
+                            </h3>
+                            <div class="mt-0.5 text-[11.5px] font-medium text-parliament-900 truncate">
+                              ${esc(row.jabatan)}
+                            </div>
+                            ${
+                              metaLine
+                                ? `<div class="mt-1 text-[11px] text-slate-500 line-clamp-2">${esc(metaLine)}</div>`
+                                : ""
+                            }
+                          </div>
+                          <div class="pt-2 border-t border-slate-200 flex items-center justify-between gap-1 text-[11px] text-slate-500">
+                            <span class="truncate">${esc(footText)}</span>
+                            <span class="text-parliament-900 font-semibold shrink-0">Detail</span>
+                          </div>
+                        </article>
+                      `;
+                    })
+                    .join("")}
+                </section>
+              `
+        )
         : total === 0
           ? `
             <div class="panel-card p-10 text-center">
@@ -1874,8 +2494,82 @@ function renderSignageView() {
     </optgroup>
   `;
 
+  const signageModeBarHtml = (showAutoPlay = true) => `
+    <div class="flex flex-wrap items-center gap-1.5 max-w-full">
+      <div class="inline-flex flex-wrap items-center rounded-md border border-[#C99D44]/40 bg-[#071426] p-0.5 max-w-full" role="tablist" aria-label="Mode tampilan layar ruang sidang">
+        <button type="button" data-signage-mode="komisi" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded text-[11px] sm:text-xs font-semibold transition-colors ${state.signage.displayMode === "komisi" ? "bg-[#C99D44] text-[#071426]" : "text-slate-300 hover:text-white"}">
+          ${icon("layers", "w-3.5 h-3.5")}
+          <span>Per Komisi</span>
+        </button>
+        <button type="button" data-signage-mode="cylinder" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded text-[11px] sm:text-xs font-semibold transition-colors ${state.signage.displayMode === "cylinder" ? "bg-[#C99D44] text-[#071426]" : "text-slate-300 hover:text-white"}">
+          ${icon("orbit", "w-3.5 h-3.5")}
+          <span>Silinder 3D</span>
+        </button>
+        <button type="button" data-signage-mode="grid" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded text-[11px] sm:text-xs font-semibold transition-colors ${state.signage.displayMode === "grid" ? "bg-[#C99D44] text-[#071426]" : "text-slate-300 hover:text-white"}">
+          ${icon("grid", "w-3.5 h-3.5")}
+          <span>Grid</span>
+        </button>
+      </div>
+      ${showAutoPlay && state.signage.displayMode === "komisi" ? `
+        <button type="button" id="signage-toggle-autoplay" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-white/10 hover:bg-white/20 text-[11px] sm:text-xs font-semibold text-[#F3D78E] transition-colors shrink-0">
+          ${icon(state.signage.autoPlay ? "pause" : "play", "w-3 h-3")}
+          <span>${state.signage.autoPlay ? "Auto-Jalan" : "Dijeda"}</span>
+        </button>
+      ` : ""}
+    </div>
+  `;
+
   let mainZoneHtml = "";
   if (activeMeeting) {
+    const meetingBodyHtml = rows.length
+      ? (state.signage.displayMode === "komisi"
+        ? renderAttendanceKomisiBoxes(rows, {
+            theme: "dark",
+            collapsedMap: state.signage.collapsedKomisi,
+            clickable: false,
+            showStatus: true
+          })
+        : state.signage.displayMode === "cylinder"
+          ? renderAttendanceCylinder3D(rows, {
+              theme: "dark",
+              komisiFilter: state.signage.cylinderKomisi,
+              batchIndex: state.signage.cylinderBatch,
+              autoPlay: state.signage.autoPlay,
+              clickable: false,
+              showStatus: true
+            })
+          : `
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-10 gap-2">
+              ${rows.map((row) => {
+                const present = isPresentStatus(row.status);
+                const badgeStyle = present
+                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
+                  : "bg-slate-800/80 text-slate-300 border-slate-600/60";
+                const dotStyle = present ? "bg-emerald-400" : "bg-slate-400";
+                return `
+                  <div class="rounded-md bg-[#0B1F3A] border ${present ? "border-emerald-500/40" : "border-white/10"} p-2.5 flex flex-col justify-between gap-2 min-w-0">
+                    <div class="flex items-start justify-between gap-1.5">
+                      ${row.fotoUrl
+                        ? `<img src="${esc(row.fotoUrl)}" alt="${esc(row.nama)}" loading="lazy" data-dewan-img="true" class="w-9 h-9 rounded object-cover object-top border border-white/15 shrink-0" />
+                           <div class="hidden w-9 h-9 rounded bg-[#132D52] text-[#E8C97E] border border-[#C99D44]/30 items-center justify-center text-xs font-bold shrink-0">${esc(getInitials(row.nama))}</div>`
+                        : `<div class="w-9 h-9 rounded bg-[#132D52] text-[#E8C97E] border border-[#C99D44]/30 flex items-center justify-center text-xs font-bold shrink-0">${esc(getInitials(row.nama))}</div>`}
+                      <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border ${badgeStyle} shrink-0">
+                        <span class="w-1.5 h-1.5 rounded-full ${dotStyle}"></span>
+                        ${present ? "Hadir" : "Tidak Hadir"}
+                      </span>
+                    </div>
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold text-white leading-snug line-clamp-2">${esc(row.nama)}</div>
+                      <div class="mt-0.5 text-[10.5px] font-medium text-[#E8C97E] truncate">${esc(row.jabatan || "Anggota")}</div>
+                      <div class="text-[10px] text-slate-400 truncate">${esc(row.fraksi || row.komisi || "")}</div>
+                    </div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          `)
+      : `<div class="rounded-lg bg-[#0B1F3A] border border-white/10 p-8 text-center text-sm text-slate-300">Menunggu pencatatan kehadiran anggota dewan pada agenda ini.</div>`;
+
     mainZoneHtml = `
       <section class="flex flex-col gap-4 min-w-0">
         <div class="rounded-lg bg-[#0B1F3A] border border-[#C99D44]/40 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -1896,47 +2590,75 @@ function renderSignageView() {
               <span>${esc(activeMeeting.lokasi || "Gedung DPRD Kabupaten Brebes")}</span>
             </div>
           </div>
-          ${meetings.length > 1 ? `
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" id="signage-prev-meeting" class="px-2.5 py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition-colors" aria-label="Agenda sebelumnya">&larr; Sebelumnya</button>
-              <button type="button" id="signage-next-meeting" class="px-2.5 py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition-colors" aria-label="Agenda berikutnya">Berikutnya &rarr;</button>
-            </div>
-          ` : ""}
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            ${signageModeBarHtml(true)}
+            ${meetings.length > 1 ? `
+              <div class="flex items-center gap-1.5">
+                <button type="button" id="signage-prev-meeting" class="px-2.5 py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition-colors" aria-label="Agenda sebelumnya">&larr;</button>
+                <button type="button" id="signage-next-meeting" class="px-2.5 py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition-colors" aria-label="Agenda berikutnya">&rarr;</button>
+              </div>
+            ` : ""}
+          </div>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-10 gap-2">
-          ${rows.length
-            ? rows.map((row) => {
-              const present = isPresentStatus(row.status);
-              const badgeStyle = present
-                ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
-                : "bg-slate-800/80 text-slate-300 border-slate-600/60";
-              const dotStyle = present ? "bg-emerald-400" : "bg-slate-400";
-              return `
-                <div class="rounded-md bg-[#0B1F3A] border ${present ? "border-emerald-500/40" : "border-white/10"} p-2.5 flex flex-col justify-between gap-2 min-w-0">
-                  <div class="flex items-start justify-between gap-1.5">
-                    ${row.fotoUrl
-                      ? `<img src="${esc(row.fotoUrl)}" alt="${esc(row.nama)}" loading="lazy" data-dewan-img="true" class="w-9 h-9 rounded object-cover object-top border border-white/15 shrink-0" />
-                         <div class="hidden w-9 h-9 rounded bg-[#132D52] text-[#E8C97E] border border-[#C99D44]/30 items-center justify-center text-xs font-bold shrink-0">${esc(getInitials(row.nama))}</div>`
-                      : `<div class="w-9 h-9 rounded bg-[#132D52] text-[#E8C97E] border border-[#C99D44]/30 flex items-center justify-center text-xs font-bold shrink-0">${esc(getInitials(row.nama))}</div>`}
-                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border ${badgeStyle} shrink-0">
-                      <span class="w-1.5 h-1.5 rounded-full ${dotStyle}"></span>
-                      ${present ? "Hadir" : "Tidak Hadir"}
-                    </span>
-                  </div>
-                  <div class="min-w-0">
-                    <div class="text-xs font-semibold text-white leading-snug line-clamp-2">${esc(row.nama)}</div>
-                    <div class="mt-0.5 text-[10.5px] font-medium text-[#E8C97E] truncate">${esc(row.jabatan || "Anggota")}</div>
-                    <div class="text-[10px] text-slate-400 truncate">${esc(row.fraksi || row.komisi || "")}</div>
-                  </div>
-                </div>
-              `;
-            }).join("")
-            : `<div class="col-span-full rounded-lg bg-[#0B1F3A] border border-white/10 p-8 text-center text-sm text-slate-300">Menunggu pencatatan kehadiran anggota dewan pada agenda ini.</div>`}
-        </div>
+        ${meetingBodyHtml}
       </section>
     `;
   } else if (state.signage.selectedMeetingId === "__all_dewan__") {
+    const allDewanRows = allActiveDewan.map((m) => ({
+      dewanId: m.id,
+      nama: m.nama,
+      jabatan: m.jabatan,
+      komisi: m.komisi,
+      fraksi: m.fraksi,
+      dapil: m.dapil,
+      fotoUrl: m.fotoUrl || "",
+      status: ""
+    }));
+    const allDewanBodyHtml = allDewanRows.length
+      ? (state.signage.displayMode === "komisi"
+        ? renderAttendanceKomisiBoxes(allDewanRows, {
+            theme: "dark",
+            collapsedMap: state.signage.collapsedKomisi,
+            clickable: false,
+            showStatus: false
+          })
+        : state.signage.displayMode === "cylinder"
+          ? renderAttendanceCylinder3D(allDewanRows, {
+              theme: "dark",
+              komisiFilter: state.signage.cylinderKomisi,
+              batchIndex: state.signage.cylinderBatch,
+              autoPlay: state.signage.autoPlay,
+              clickable: false,
+              showStatus: false
+            })
+          : `
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-10 gap-2">
+              ${allActiveDewan.map((m) => {
+                const photo = safeHttpUrl(m.fotoUrl || "");
+                return `
+                  <div class="rounded-md bg-[#0B1F3A] border border-white/10 p-2.5 flex flex-col justify-between gap-2 min-w-0">
+                    <div class="flex items-center gap-2">
+                      ${photo
+                        ? `<img src="${esc(photo)}" alt="${esc(m.nama)}" loading="lazy" data-dewan-img="true" class="w-9 h-9 rounded object-cover object-top border border-white/15 shrink-0" />
+                           <div class="hidden w-9 h-9 rounded bg-[#132D52] text-[#E8C97E] border border-[#C99D44]/30 items-center justify-center text-xs font-bold shrink-0">${esc(getInitials(m.nama))}</div>`
+                        : `<div class="w-9 h-9 rounded bg-[#132D52] text-[#E8C97E] border border-[#C99D44]/30 flex items-center justify-center text-xs font-bold shrink-0">${esc(getInitials(m.nama))}</div>`}
+                      <div class="min-w-0 flex-1">
+                        <div class="text-[10.5px] font-semibold text-[#E8C97E] truncate">${esc(m.jabatan || "Anggota")}</div>
+                        <div class="text-[10px] text-slate-400 truncate">${esc(m.fraksi || "")}</div>
+                      </div>
+                    </div>
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold text-white leading-snug line-clamp-2">${esc(m.nama)}</div>
+                      <div class="mt-0.5 text-[10px] text-slate-400 truncate">${esc(m.komisi || "")}</div>
+                    </div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          `)
+      : `<div class="rounded-lg bg-[#0B1F3A] border border-white/10 p-8 text-center text-sm text-slate-300">Belum ada data anggota DPRD tercatat.</div>`;
+
     mainZoneHtml = `
       <section class="flex flex-col gap-4 min-w-0">
         <div class="rounded-lg bg-[#0B1F3A] border border-[#C99D44]/40 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
@@ -1951,36 +2673,10 @@ function renderSignageView() {
               ${meetings.length > 0 ? "Pilih agenda rapat di bagian atas untuk menampilkan status kehadiran rapat." : "Belum ada agenda rapat aktif tercatat — menampilkan seluruh anggota dewan urut jabatan."}
             </p>
           </div>
-          <span class="font-mono text-xs text-[#E8C97E] px-3 py-1 rounded bg-[#10294C] border border-[#C99D44]/30 tabular-nums">
-            ${allActiveDewan.length} Anggota
-          </span>
+          ${signageModeBarHtml(true)}
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-10 gap-2">
-          ${allActiveDewan.length
-            ? allActiveDewan.map((m) => {
-              const photo = safeHttpUrl(m.fotoUrl || "");
-              return `
-                <div class="rounded-md bg-[#0B1F3A] border border-white/10 p-2.5 flex flex-col justify-between gap-2 min-w-0">
-                  <div class="flex items-center gap-2">
-                    ${photo
-                      ? `<img src="${esc(photo)}" alt="${esc(m.nama)}" loading="lazy" data-dewan-img="true" class="w-9 h-9 rounded object-cover object-top border border-white/15 shrink-0" />
-                         <div class="hidden w-9 h-9 rounded bg-[#132D52] text-[#E8C97E] border border-[#C99D44]/30 items-center justify-center text-xs font-bold shrink-0">${esc(getInitials(m.nama))}</div>`
-                      : `<div class="w-9 h-9 rounded bg-[#132D52] text-[#E8C97E] border border-[#C99D44]/30 flex items-center justify-center text-xs font-bold shrink-0">${esc(getInitials(m.nama))}</div>`}
-                    <div class="min-w-0 flex-1">
-                      <div class="text-[10.5px] font-semibold text-[#E8C97E] truncate">${esc(m.jabatan || "Anggota")}</div>
-                      <div class="text-[10px] text-slate-400 truncate">${esc(m.fraksi || "")}</div>
-                    </div>
-                  </div>
-                  <div class="min-w-0">
-                    <div class="text-xs font-semibold text-white leading-snug line-clamp-2">${esc(m.nama)}</div>
-                    <div class="mt-0.5 text-[10px] text-slate-400 truncate">${esc(m.komisi || "")}</div>
-                  </div>
-                </div>
-              `;
-            }).join("")
-            : `<div class="col-span-full rounded-lg bg-[#0B1F3A] border border-white/10 p-8 text-center text-sm text-slate-300">Belum ada data anggota DPRD tercatat.</div>`}
-        </div>
+        ${allDewanBodyHtml}
       </section>
     `;
   } else {
@@ -2007,17 +2703,27 @@ function renderSignageView() {
 
   return `
     <div class="min-h-[100dvh] bg-[#071426] text-white flex flex-col">
-      <header class="bg-[#0B1F3A] border-b-2 border-[#C99D44] px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3 min-w-0">
-          <img src="./favicon.svg" alt="Lambang DPRD" class="w-10 h-10 rounded-md shrink-0" />
-          <div class="min-w-0">
-            <div class="text-[10px] font-bold uppercase tracking-[0.16em] text-[#E8C97E]">Layar Informasi Resmi</div>
-            <div class="font-serif text-lg sm:text-xl font-bold text-white leading-tight truncate">DPRD Kabupaten Brebes</div>
+      <header class="bg-[#0B1F3A] border-b-2 border-[#C99D44] px-3 sm:px-6 lg:px-8 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
+        <div class="flex items-center justify-between gap-2 min-w-0">
+          <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <img src="./favicon.svg" alt="Lambang DPRD" class="w-8 h-8 sm:w-10 sm:h-10 rounded-md shrink-0" />
+            <div class="min-w-0">
+              <div class="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-[0.14em] text-[#E8C97E] truncate">Layar Informasi Resmi</div>
+              <div class="font-serif text-base sm:text-xl font-bold text-white leading-tight truncate">DPRD Kabupaten Brebes</div>
+            </div>
+          </div>
+          <div class="flex lg:hidden items-center gap-1.5 shrink-0">
+            <button type="button" data-signage-fullscreen class="px-2.5 py-1.5 rounded bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white transition-colors">
+              ${isFullscreen ? "Normal" : "Penuh"}
+            </button>
+            <button type="button" data-signage-exit class="px-2.5 py-1.5 rounded border border-white/20 hover:bg-white/10 text-[11px] font-semibold text-slate-200 transition-colors">
+              Keluar
+            </button>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5 sm:gap-3 flex-1 lg:flex-initial justify-end min-w-0">
-          <div class="w-full sm:w-auto sm:min-w-[260px] lg:min-w-[320px] max-w-full">
+        <div class="flex flex-wrap items-center gap-2.5 sm:gap-3 lg:justify-end min-w-0 w-full lg:w-auto">
+          <div class="w-full lg:w-[320px] max-w-full">
             <label for="signage-meeting-select" class="sr-only">Pilih Agenda Rapat atau Tampilan Layar TV</label>
             <select
               id="signage-meeting-select"
@@ -2027,15 +2733,15 @@ function renderSignageView() {
             </select>
           </div>
 
-          <div class="hidden sm:block text-right shrink-0">
+          <div class="hidden lg:block text-right shrink-0">
             <div id="signage-clock" class="font-mono text-lg sm:text-xl font-bold text-[#F3D78E] tabular-nums leading-none">${esc(formatWibClockNow())}</div>
             <div class="text-[10.5px] text-slate-300 mt-0.5">${esc(todayLabel)}</div>
           </div>
-          <div class="flex items-center gap-1.5 sm:pl-2 sm:border-l sm:border-white/15 shrink-0">
-            <button type="button" id="signage-fullscreen-btn" class="px-3 py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition-colors">
+          <div class="hidden lg:flex items-center gap-1.5 pl-2 border-l border-white/15 shrink-0">
+            <button type="button" id="signage-fullscreen-btn" data-signage-fullscreen class="px-3 py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition-colors">
               ${isFullscreen ? "Keluar Penuh" : "Layar Penuh"}
             </button>
-            <button type="button" id="signage-exit-btn" class="px-3 py-1.5 rounded border border-white/20 hover:bg-white/10 text-xs font-semibold text-slate-200 transition-colors">
+            <button type="button" id="signage-exit-btn" data-signage-exit class="px-3 py-1.5 rounded border border-white/20 hover:bg-white/10 text-xs font-semibold text-slate-200 transition-colors">
               Keluar
             </button>
           </div>
@@ -2206,8 +2912,61 @@ function patchSearchResultsZone(zoneId, htmlStr, clearBtnId, queryValue) {
       state.absensi.dapil = "Semua";
       render({ isFilterUpdate: true, preserveScroll: true });
     });
+    bindAttendanceDisplayControls(zone, state.absensi, { isSignage: false });
   }
   refreshPageMotion(zone, { isRouteChange: false, isFilterUpdate: true });
+}
+
+function bindAttendanceDisplayControls(root, bucket, { isSignage = false } = {}) {
+  if (!root || !bucket) return;
+  root.querySelectorAll("[data-komisi-toggle]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.getAttribute("data-komisi-toggle");
+      if (!key) return;
+      const box = btn.closest("[data-komisi-box]");
+      const viewport = box?.querySelector("[data-komisi-autoscroll]");
+      const nextCollapsed = !Boolean(bucket.collapsedKomisi[key]);
+      bucket.collapsedKomisi[key] = nextCollapsed;
+      box?.classList.toggle("is-collapsed", nextCollapsed);
+      viewport?.classList.toggle("hidden", nextCollapsed);
+      btn.setAttribute("aria-expanded", String(!nextCollapsed));
+      const toggleAllBtn = document.getElementById("absensi-toggle-all-komisi");
+      if (toggleAllBtn && !isSignage) {
+        toggleAllBtn.textContent = Object.values(bucket.collapsedKomisi || {}).some(Boolean) ? "Buka Semua" : "Tutup Semua";
+      }
+    });
+  });
+
+  root.querySelectorAll("[data-cyl-komisi]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      bucket.cylinderKomisi = btn.getAttribute("data-cyl-komisi") || "Semua";
+      bucket.cylinderBatch = 0;
+      render({ isFilterUpdate: true, preserveScroll: true });
+    });
+  });
+
+  root.querySelectorAll("[data-cyl-batch-step]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const delta = Number(btn.getAttribute("data-cyl-batch-step") || "1");
+      bucket.cylinderBatch = (bucket.cylinderBatch || 0) + delta;
+      render({ isFilterUpdate: true, preserveScroll: true });
+    });
+  });
+
+  root.querySelector("[data-cyl-toggle-play]")?.addEventListener("click", () => {
+    bucket.autoPlay = !bucket.autoPlay;
+    render({ isFilterUpdate: true, preserveScroll: true });
+  });
+
+  initAttendanceAnimations(root, {
+    autoPlay: bucket.autoPlay !== false,
+    isSignage,
+    onAutoNextBatch: () => {
+      bucket.cylinderBatch = (bucket.cylinderBatch || 0) + 1;
+      render({ isFilterUpdate: true, preserveScroll: true });
+    },
+    onCardOpen: isSignage ? null : (dewanId) => openDewanDetailPage(dewanId)
+  });
 }
 
 function bindViewEvents() {
@@ -2428,6 +3187,32 @@ function bindViewEvents() {
       });
     });
 
+    app.querySelectorAll("[data-absensi-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.getAttribute("data-absensi-mode") || "komisi";
+        if (["komisi", "cylinder", "grid"].includes(mode)) {
+          state.absensi.viewMode = mode;
+          render({ isFilterUpdate: true, preserveScroll: true });
+        }
+      });
+    });
+
+    app.querySelector("#absensi-toggle-autoplay")?.addEventListener("click", () => {
+      state.absensi.autoPlay = !state.absensi.autoPlay;
+      render({ isFilterUpdate: true, preserveScroll: true });
+    });
+
+    app.querySelector("#absensi-toggle-all-komisi")?.addEventListener("click", () => {
+      const boxes = Array.from(app.querySelectorAll("[data-komisi-box]"));
+      const anyCollapsed = boxes.some((b) => b.classList.contains("is-collapsed"));
+      const nextCollapsed = !anyCollapsed;
+      boxes.forEach((b) => {
+        const key = b.getAttribute("data-komisi-box");
+        if (key) state.absensi.collapsedKomisi[key] = nextCollapsed;
+      });
+      render({ isFilterUpdate: true, preserveScroll: true });
+    });
+
     app.querySelector("#absensi-reset-filter")?.addEventListener("click", () => {
       state.absensi.search = "";
       state.absensi.status = "Semua";
@@ -2436,6 +3221,8 @@ function bindViewEvents() {
       state.absensi.dapil = "Semua";
       render({ isFilterUpdate: true, preserveScroll: true });
     });
+
+    bindAttendanceDisplayControls(app.querySelector("#absensi-results-zone"), state.absensi, { isSignage: false });
   } else if (state.view === "agenda-detail") {
     const agendaItem = state.jadwal.find((j) => j.id === state.agendaDetailId && j.status === "Terjadwal");
     app.querySelector("#agenda-download-ics")?.addEventListener("click", (e) => {
@@ -2522,18 +3309,36 @@ function bindViewEvents() {
     };
     app.querySelector("#signage-prev-meeting")?.addEventListener("click", () => cycleSignageMeeting(-1));
     app.querySelector("#signage-next-meeting")?.addEventListener("click", () => cycleSignageMeeting(1));
-    app.querySelector("#signage-fullscreen-btn")?.addEventListener("click", () => {
-      if (document.fullscreenElement) {
-        document.exitFullscreen?.().catch(() => {});
-      } else {
-        document.documentElement.requestFullscreen?.().catch(() => {});
-      }
+    app.querySelectorAll("[data-signage-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.getAttribute("data-signage-mode") || "komisi";
+        if (["komisi", "cylinder", "grid"].includes(mode)) {
+          state.signage.displayMode = mode;
+          render({ isFilterUpdate: true, preserveScroll: true });
+        }
+      });
     });
-    app.querySelector("#signage-exit-btn")?.addEventListener("click", () => {
-      if (document.fullscreenElement) {
-        document.exitFullscreen?.().catch(() => {});
-      }
-      navigate("berita");
+    app.querySelector("#signage-toggle-autoplay")?.addEventListener("click", () => {
+      state.signage.autoPlay = !state.signage.autoPlay;
+      render({ isFilterUpdate: true, preserveScroll: true });
+    });
+    bindAttendanceDisplayControls(app, state.signage, { isSignage: true });
+    app.querySelectorAll("[data-signage-fullscreen]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (document.fullscreenElement) {
+          document.exitFullscreen?.().catch(() => {});
+        } else {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        }
+      });
+    });
+    app.querySelectorAll("[data-signage-exit]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (document.fullscreenElement) {
+          document.exitFullscreen?.().catch(() => {});
+        }
+        navigate("berita");
+      });
     });
   }
 }
@@ -2678,14 +3483,24 @@ function getPublicSuggestionsForInput(inputId, query) {
   if (inputId === "absensi-search") {
     const meetings = getSortedMeetings();
     const activeMeeting = meetings.find((m) => m.id === state.absensi.selectedMeetingId) || meetings[0];
-    const rows = activeMeeting ? buildMeetingAttendanceRows(activeMeeting) : [];
+    const rows = activeMeeting
+      ? buildMeetingAttendanceRows(activeMeeting)
+      : [...state.dewan].filter((d) => d && d.aktif !== false).sort(compareDewanByJabatan).map((m) => ({
+          dewanId: m.id,
+          nama: m.nama,
+          jabatan: m.jabatan || "Anggota",
+          fraksi: m.fraksi || "",
+          komisi: m.komisi || "",
+          dapil: m.dapil || "",
+          status: ""
+        }));
     const candidates = rows.map((r) => ({
       kind: "dewan",
       id: r.dewanId,
       value: r.nama,
       title: r.nama,
       subtitle: `${r.jabatan} · ${r.fraksi}${r.komisi ? ` · ${r.komisi}` : ""}`,
-      badge: r.status
+      badge: r.status ? getPublicPresenceLabel(r.status) : parseKomisiParts(r.komisi).title
     }));
     const seen = new Set();
     rows.forEach((r) => {
@@ -2916,6 +3731,8 @@ function render(opts = {}) {
   const isSignage = state.view === "signage";
   document.body.classList.toggle("signage-mode", isSignage);
   if (!isSignage) stopSignageClock();
+  stopAttendanceAnimations();
+  updateTopbarBreaking();
 
   updateNavTabs();
   updateSyncBadge();

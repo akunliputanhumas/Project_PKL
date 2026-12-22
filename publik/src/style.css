@@ -526,6 +526,122 @@ body.signage-mode #public-app {
   margin: 0;
 }
 
+.news-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.65rem;
+  padding-bottom: 0.65rem;
+  border-top: 2px solid #0B1F3A;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.news-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #0B1F3A;
+}
+
+.news-section-title::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.85rem;
+  border-radius: 1px;
+  background-color: #8C1D24;
+  flex-shrink: 0;
+}
+
+.komisi-chevron {
+  transition: transform 220ms var(--ease-ui);
+}
+
+.komisi-box.is-collapsed .komisi-chevron {
+  transform: rotate(-90deg);
+}
+
+.komisi-scroll-viewport {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: auto;
+  scrollbar-width: thin;
+}
+
+.cyl-stage {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  height: 315px;
+  overflow: hidden;
+  perspective: 1150px;
+  perspective-origin: 50% 48%;
+  user-select: none;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+@media (min-width: 640px) {
+  .cyl-stage {
+    height: 410px;
+  }
+}
+
+.cyl-stage.is-tv {
+  height: 325px;
+}
+
+@media (min-width: 640px) {
+  .cyl-stage.is-tv {
+    height: 455px;
+  }
+}
+
+.cyl-stage:active {
+  cursor: grabbing;
+}
+
+.cyl-ring {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.cyl-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 138px;
+  height: 222px;
+  margin-left: -69px;
+  margin-top: -111px;
+  backface-visibility: visible;
+  transform-style: preserve-3d;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+  will-change: transform, opacity;
+}
+
+@media (min-width: 640px) {
+  .cyl-card {
+    width: 194px;
+    height: 288px;
+    margin-left: -97px;
+    margin-top: -144px;
+  }
+
+  .cyl-stage.is-tv .cyl-card {
+    width: 214px;
+    height: 312px;
+    margin-left: -107px;
+    margin-top: -156px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .view-enter,
   .stagger-grid > *,

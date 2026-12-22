@@ -52,6 +52,7 @@ import { CONSTANTS } from "../store.js";
 import {
   getGowaConfig,
   isGowaReady,
+  getWaProviderLabel,
   sendGowaText,
   buildDailyScheduleDigest
 } from "../gowa.js";
@@ -204,7 +205,7 @@ export function createLiputanViews(ctx) {
             <div id="dash-wa-digest-status" class="hidden rounded-md border px-3 py-2 text-xs font-medium" role="status"></div>
             <textarea id="dash-wa-digest-text" rows="6" class="field-input font-mono text-xs bg-white leading-relaxed">${esc(buildDailyScheduleDigest(items, todayISO))}</textarea>
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <input id="dash-wa-digest-target" type="text" value="${esc(getGowaConfig().defaultGroupJid || "")}" placeholder="Nomor WA / JID Grup (@g.us) untuk GOWA..." class="field-input text-xs font-mono flex-1 min-w-[220px]" />
+              <input id="dash-wa-digest-target" type="text" value="${esc(getGowaConfig().defaultGroupJid || "")}" placeholder="Nomor WA / ID Grup (@g.us)..." class="field-input text-xs font-mono flex-1 min-w-[220px]" />
               <div class="flex flex-wrap items-center gap-2">
                 <button type="button" id="dash-wa-remind-btn" data-tip="Siapkan atau kirim pesan pengingat liputan untuk agenda hari ini yang belum diingatkan." class="btn-secondary text-xs py-1.5 px-3 min-h-[34px] text-[#0B1F3A] border-[#B9CEE9] bg-[#F2F7FC] hover:bg-[#E6F0FA]">
                   ${icon("clock", "w-3.5 h-3.5")}
@@ -220,7 +221,7 @@ export function createLiputanViews(ctx) {
                 ${isGowaReady() ? `
                   <button type="button" id="dash-wa-digest-gowa" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[34px] rounded-md text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 transition-colors">
                     ${icon("send", "w-3.5 h-3.5")}
-                    <span>Kirim via GOWA</span>
+                    <span>Kirim (${esc(getWaProviderLabel())})</span>
                   </button>
                 ` : ""}
               </div>
@@ -411,21 +412,22 @@ export function createLiputanViews(ctx) {
       btn.disabled = true;
       try {
         const authToken = await store.getOperatorAuthToken();
+        const providerName = getWaProviderLabel();
         await sendGowaText({ target, message, authToken });
         store.logActivity({
           aksi: "gowa_send",
           modul: "Rekap WA Harian",
           targetLabel: formatDateShort(todayISO),
-          detail: `Rekap jadwal harian dikirim via GOWA ke ${target}`
+          detail: `Rekap jadwal harian dikirim via ${providerName} ke ${target}`
         });
         if (digestStatusEl) {
           digestStatusEl.className = "rounded-md border px-3 py-2 text-xs font-medium bg-emerald-50 border-emerald-200 text-emerald-900";
-          digestStatusEl.textContent = "Rekap jadwal harian berhasil dikirim via GOWA.";
+          digestStatusEl.textContent = `Rekap jadwal harian berhasil dikirim via ${providerName}.`;
         }
       } catch (err) {
         if (digestStatusEl) {
           digestStatusEl.className = "rounded-md border px-3 py-2 text-xs font-medium bg-red-50 border-red-300 text-red-900";
-          digestStatusEl.textContent = err?.message || "Gagal mengirim rekap jadwal via GOWA.";
+          digestStatusEl.textContent = err?.message || `Gagal mengirim rekap jadwal via ${getWaProviderLabel()}.`;
         }
       } finally {
         btn.disabled = false;
@@ -485,12 +487,13 @@ export function createLiputanViews(ctx) {
             store.markReminderSent(it.id);
             okCount += 1;
           }
+          const providerName = getWaProviderLabel(gCfg);
           if (okCount > 0) {
             store.logActivity({
               aksi: "gowa_send",
               modul: "Pengingat H-1 Jam",
               targetLabel: `${okCount} jadwal`,
-              detail: `Pengingat liputan dikirim via GOWA (${okCount}/${due.length} agenda)`
+              detail: `Pengingat liputan dikirim via ${providerName} (${okCount}/${due.length} agenda)`
             });
           }
           if (digestStatusEl) {
@@ -498,8 +501,8 @@ export function createLiputanViews(ctx) {
               ? "rounded-md border px-3 py-2 text-xs font-medium bg-emerald-50 border-emerald-200 text-emerald-900"
               : "rounded-md border px-3 py-2 text-xs font-medium bg-amber-50 border-amber-300 text-amber-900";
             digestStatusEl.textContent = okCount > 0
-              ? `Pengingat terkirim via GOWA untuk ${okCount} jadwal liputan hari ini.`
-              : "Nomor WA peliput maupun JID grup default belum diisi.";
+              ? `Pengingat terkirim via ${providerName} untuk ${okCount} jadwal liputan hari ini.`
+              : "Nomor WA peliput maupun ID grup default belum diisi.";
           }
         } catch (err) {
           if (digestStatusEl) {

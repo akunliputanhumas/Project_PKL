@@ -5,6 +5,7 @@ import {
   doc,
   getDocs,
   setDoc,
+  updateDoc,
   deleteDoc,
   onSnapshot
 } from "firebase/firestore";
@@ -19,6 +20,10 @@ import {
 
 const DEFAULT_SUPABASE_BUCKET = "foto-dewan";
 const TAB_SESSION_KEY = "dprd_admin_tab_session_v1";
+
+function formatVersionStamp() {
+  return new Date().toISOString().slice(0, 19).replace(/[^0-9]/g, "");
+}
 
 export function slugifyId(text, maxLen = 64) {
   const clean = String(text || "")
@@ -197,7 +202,7 @@ class SupabaseStorageClient {
       const data = await res.json().catch(() => ({}));
       return {
         fotoPath: data.fotoPath || objectPath,
-        fotoUrl: data.fotoUrl || `${this.buildPublicUrl(cfg, objectPath)}?v=${Date.now()}`
+        fotoUrl: data.fotoUrl || `${this.buildPublicUrl(cfg, objectPath)}?v=${formatVersionStamp()}`
       };
     }
 
@@ -227,7 +232,7 @@ class SupabaseStorageClient {
 
     return {
       fotoPath: objectPath,
-      fotoUrl: `${this.buildPublicUrl(cfg, objectPath)}?v=${Date.now()}`
+      fotoUrl: `${this.buildPublicUrl(cfg, objectPath)}?v=${formatVersionStamp()}`
     };
   }
 
@@ -612,10 +617,75 @@ class FirebaseFirestoreClient {
     }
   }
 
+  async updateDocument(rawCfg, collectionName, docId, payload) {
+    const { db } = await this._ensureDb(rawCfg);
+    const exactId = String(docId || "").trim();
+    if (!exactId) throw new Error("ID dokumen tidak valid untuk pembaruan.");
+    const patch = { ...payload, updatedAt: new Date().toISOString() };
+    delete patch.id;
+    delete patch.createdAt;
+    if (collectionName === "jadwal_liputan" && patch.viewCount === undefined) {
+      delete patch.viewCount;
+    }
+    if (typeof patch.fotoUrl === "string" && patch.fotoUrl.startsWith("data:")) {
+      patch.fotoUrl = "";
+    }
+    const ref = doc(db, collectionName, exactId);
+    try {
+      await updateDoc(ref, patch);
+      return exactId;
+    } catch (err) {
+      const code = String(err?.code || "");
+      if (code.includes("not-found") || /no document to update/i.test(err?.message || "")) {
+        const fullPayload = { ...payload, id: exactId, updatedAt: patch.updatedAt };
+        if (typeof fullPayload.fotoUrl === "string" && fullPayload.fotoUrl.startsWith("data:")) {
+          fullPayload.fotoUrl = "";
+        }
+        await setDoc(ref, fullPayload, { merge: true });
+        return exactId;
+      }
+      const isPerm = code.includes("permission-denied") || /insufficient permissions/i.test(err?.message || "");
+      if (isPerm && collectionName === "jadwal_liputan") {
+        const {
+          penulis,
+          peliputStatus,
+          peliputStatusAt,
+          peliputStatusNote,
+          reminderSentAt,
+          viewCount,
+          ...compatPatch
+        } = patch;
+        if (!compatPatch.pic && penulis) {
+          compatPatch.pic = String(penulis).trim().slice(0, 150);
+        }
+        await updateDoc(ref, compatPatch);
+        return exactId;
+      }
+      throw err;
+    }
+  }
+
+  async updateKehadiranMeta(rawCfg, jadwalId, meta) {
+    const { db } = await this._ensureDb(rawCfg);
+    const exactId = String(jadwalId || "").trim();
+    if (!exactId) return false;
+    const ref = doc(db, "kehadiran_dewan", exactId);
+    const patch = {
+      judulRapat: String(meta?.judulRapat || meta?.judul || exactId).trim().slice(0, 300),
+      jenisRapat: String(meta?.jenisRapat || "Rapat Paripurna").trim().slice(0, 120),
+      tanggal: String(meta?.tanggal || "").trim(),
+      waktu: String(meta?.waktu || "").trim(),
+      lokasi: String(meta?.lokasi || "").trim().slice(0, 300),
+      updatedAt: new Date().toISOString()
+    };
+    await updateDoc(ref, patch);
+    return true;
+  }
+
   async saveActivityLog(rawCfg, logEntry) {
     try {
       const { db } = await this._ensureDb(rawCfg);
-      const cleanId = slugifyId(logEntry?.id || `log-${Date.now()}`, 96);
+      const cleanId = slugifyId(logEntry?.id || `log-${formatVersionStamp()}`, 96);
       await setDoc(doc(db, "activity_log", cleanId), { ...logEntry, id: cleanId }, { merge: false });
       return true;
     } catch {

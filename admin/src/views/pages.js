@@ -54,6 +54,7 @@ import {
   getGowaConfig,
   saveGowaConfig,
   isGowaReady,
+  getWaProviderLabel,
   normalizeGowaTarget,
   testGowaConnection,
   fetchGowaGroups,
@@ -242,14 +243,40 @@ export function createPagesViews(ctx) {
               <label for="fld-catatan" class="field-label">Catatan Penugasan</label>
               <textarea id="fld-catatan" name="catatan" rows="4" class="field-input" placeholder="Catatan lapangan atau keterangan tambahan...">${esc(formValues.catatan)}</textarea>
             </div>
-            ${!isEdit && isGowaReady() ? `
-              <div class="rounded-md border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 flex items-start gap-2.5">
-                <input id="fld-gowa-auto" name="gowaAutoSend" type="checkbox" ${getGowaConfig().autoSendOnSchedule ? "checked" : ""} class="mt-0.5 rounded border-emerald-400 text-emerald-700 focus:ring-emerald-700" />
-                <label for="fld-gowa-auto" class="text-xs text-emerald-950 leading-relaxed cursor-pointer">
-                  <strong>Kirim info penugasan otomatis via WhatsApp (GOWA)</strong> ke nomor peliput${getGowaConfig().defaultGroupJid ? ` &amp; grup WA (${esc(getGowaConfig().defaultGroupName || getGowaConfig().defaultGroupJid)})` : ""}.
-                </label>
-              </div>
-            ` : ""}
+            ${!isEdit ? (() => {
+              const waCfg = getGowaConfig();
+              const waReady = isGowaReady(waCfg);
+              const providerName = getWaProviderLabel(waCfg);
+              const initialPic = store.findPeliputByName(formValues.pic);
+              if (!waReady) {
+                return `
+                  <div class="rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                    <span>Aktifkan <strong>Otomatisasi WhatsApp (Fonnte — Tanpa Server)</strong> agar jadwal terkirim otomatis ke WA peliput &amp; grup saat disimpan.</span>
+                    <button type="button" id="schedule-open-wa-cfg" class="font-semibold text-parliament-900 hover:underline shrink-0">Atur di Pengaturan &rarr;</button>
+                  </div>
+                `;
+              }
+              return `
+                <div class="rounded-md border border-emerald-200 bg-emerald-50/70 px-4 py-3 space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-emerald-950">Kirim Otomatis via WhatsApp (${esc(providerName)})</span>
+                    <span class="text-[11px] font-medium text-emerald-800">Aktif saat simpan jadwal</span>
+                  </div>
+                  <label class="flex items-start gap-2.5 text-xs text-emerald-950 cursor-pointer">
+                    <input id="fld-wa-send-personal" name="waAutoPersonal" type="checkbox" ${waCfg.autoSendOnSchedule && waCfg.autoSendPersonal ? "checked" : ""} class="mt-0.5 rounded border-emerald-400 text-emerald-700 focus:ring-emerald-700" />
+                    <span id="fld-wa-personal-label">
+                      Kirim chat pribadi ke peliput bertugas${initialPic?.noWa ? ` (<strong>${esc(initialPic.nama)}</strong> — ${esc(initialPic.noWa)})` : initialPic ? ` (<strong>${esc(initialPic.nama)}</strong> — nomor WA belum diisi di Tim Peliput)` : ""}
+                    </span>
+                  </label>
+                  ${waCfg.defaultGroupJid ? `
+                    <label class="flex items-start gap-2.5 text-xs text-emerald-950 cursor-pointer">
+                      <input id="fld-wa-send-group" name="waAutoGroup" type="checkbox" ${waCfg.autoSendOnSchedule && waCfg.autoSendGroup ? "checked" : ""} class="mt-0.5 rounded border-emerald-400 text-emerald-700 focus:ring-emerald-700" />
+                      <span>Kirim juga ke Grup WA Tim (<strong>${esc(waCfg.defaultGroupName || waCfg.defaultGroupJid)}</strong>)</span>
+                    </label>
+                  ` : ""}
+                </div>
+              `;
+            })() : ""}
           </div>
 
           <div class="px-5 sm:px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2.5">
@@ -312,7 +339,25 @@ export function createPagesViews(ctx) {
     checkScheduleConflict();
     tanggalInput?.addEventListener("change", checkScheduleConflict);
     waktuInput?.addEventListener("change", checkScheduleConflict);
-    picSelect?.addEventListener("change", checkScheduleConflict);
+    const waPersonalLabelEl = dom.main.querySelector("#fld-wa-personal-label");
+    const syncWaPersonalLabel = () => {
+      if (!waPersonalLabelEl) return;
+      const picObj = store.findPeliputByName(picSelect?.value);
+      waPersonalLabelEl.innerHTML = `Kirim chat pribadi ke peliput bertugas${
+        picObj?.noWa
+          ? ` (<strong>${esc(picObj.nama)}</strong> — ${esc(picObj.noWa)})`
+          : picObj
+            ? ` (<strong>${esc(picObj.nama)}</strong> — nomor WA belum diisi di Tim Peliput)`
+            : ""
+      }`;
+    };
+    picSelect?.addEventListener("change", () => {
+      checkScheduleConflict();
+      syncWaPersonalLabel();
+    });
+    dom.main.querySelector("#schedule-open-wa-cfg")?.addEventListener("click", () => {
+      requestLeaveForm(() => openOrgSettingsPage());
+    });
     formEl?.addEventListener("input", () => { state.dirtyForm = true; });
     formEl?.addEventListener("change", () => { state.dirtyForm = true; });
 
@@ -505,35 +550,48 @@ export function createPagesViews(ctx) {
           const added = store.addItem(payload);
           const syncRes = await store.waitForLastSync();
           if (!syncRes.ok) return;
-          const wantsAutoWa = Boolean(formEl.querySelector("#fld-gowa-auto")?.checked);
+          const wantsPersonal = Boolean(formEl.querySelector("#fld-wa-send-personal")?.checked);
+          const wantsGroup = Boolean(formEl.querySelector("#fld-wa-send-group")?.checked);
           let sentWaFeedback = false;
-          if (wantsAutoWa && added && isGowaReady()) {
+          if ((wantsPersonal || wantsGroup) && added && isGowaReady()) {
             const gCfg = getGowaConfig();
+            const providerName = getWaProviderLabel(gCfg);
             const matchedPic = store.findPeliputByName(added.pic);
             const targets = [];
-            if (matchedPic?.noWa) targets.push(matchedPic.noWa);
-            if (gCfg.defaultGroupJid && !targets.includes(gCfg.defaultGroupJid)) targets.push(gCfg.defaultGroupJid);
+            if (wantsPersonal && matchedPic?.noWa) {
+              targets.push({ target: matchedPic.noWa, label: `Pribadi (${matchedPic.nama})` });
+            }
+            if (wantsGroup && gCfg.defaultGroupJid && !targets.some((t) => t.target === gCfg.defaultGroupJid)) {
+              targets.push({ target: gCfg.defaultGroupJid, label: `Grup (${gCfg.defaultGroupName || "Tim"})` });
+            }
             if (targets.length > 0) {
               const waText = buildWhatsAppMessage(added);
               const authToken = await store.getOperatorAuthToken();
               const sent = await Promise.allSettled(
-                targets.map((target) => sendGowaText({ target, message: waText, authToken, cfgInput: gCfg }))
+                targets.map((t) => sendGowaText({ target: t.target, message: waText, authToken, cfgInput: gCfg }))
               );
               const okCount = sent.filter((r) => r.status === "fulfilled").length;
+              const okLabels = targets.filter((_, idx) => sent[idx]?.status === "fulfilled").map((t) => t.label);
               if (okCount > 0) {
                 store.logActivity({
                   aksi: "gowa_send",
                   modul: "Otomatisasi WA",
                   targetId: added.id,
                   targetLabel: added.judul,
-                  detail: `Info penugasan terkirim otomatis via GOWA (${okCount}/${targets.length} tujuan)`
+                  detail: `Info penugasan terkirim otomatis via ${providerName} ke ${okLabels.join(" & ")}`
                 });
               }
               setInlineNotice(
                 okCount > 0
-                  ? `Jadwal tersimpan & notifikasi WA terkirim otomatis via GOWA (${okCount}/${targets.length} tujuan).`
-                  : "Jadwal tersimpan, tetapi pengiriman WA otomatis via GOWA gagal. Cek koneksi GOWA di Pengaturan.",
-                { tone: okCount > 0 ? "success" : "warning", autoHideMs: 5000 }
+                  ? `Jadwal tersimpan & notifikasi WA terkirim otomatis via ${providerName} (${okLabels.join(" & ")}).`
+                  : `Jadwal tersimpan, tetapi pengiriman WA otomatis via ${providerName} gagal. Periksa token/koneksi di Pengaturan.`,
+                { tone: okCount > 0 ? "success" : "warning", autoHideMs: 5200 }
+              );
+              sentWaFeedback = true;
+            } else if (wantsPersonal && !matchedPic?.noWa) {
+              setInlineNotice(
+                `Jadwal tersimpan. Nomor WA untuk peliput "${added.pic}" belum diisi di menu Tim Peliput sehingga pesan pribadi belum dikirim.`,
+                { tone: "warning", autoHideMs: 5200 }
               );
               sentWaFeedback = true;
             }
@@ -859,6 +917,8 @@ export function createPagesViews(ctx) {
     const prefillPhone = matchedPeliput?.noWa || "";
     const gowaCfg = getGowaConfig();
     const gowaReady = isGowaReady(gowaCfg);
+    const providerName = getWaProviderLabel(gowaCfg);
+    const canSendBoth = Boolean(gowaReady && prefillPhone && gowaCfg.defaultGroupJid);
 
     dom.main.innerHTML = `
       <div class="max-w-2xl mx-auto space-y-5">
@@ -872,9 +932,9 @@ export function createPagesViews(ctx) {
               <h1 class="text-xl font-semibold tracking-tight text-slate-900 truncate">Info Penugasan WhatsApp</h1>
             </div>
           </div>
-          <span data-tip="${gowaReady ? "Pesan dikirim langsung dari server GOWA tanpa perlu membuka tab WhatsApp." : "GOWA belum aktif. Pengiriman membuka tautan wa.me atau Anda bisa menyalin teks pesan."}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold border ${gowaReady ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-slate-100 border-slate-300 text-slate-600"}">
+          <span data-tip="${gowaReady ? `Pesan dikirim otomatis melalui ${providerName} ke chat pribadi peliput dan/atau grup WA.` : "Otomatisasi WA belum aktif. Anda bisa mengaktifkan Fonnte (tanpa server) di Pengaturan atau kirim manual lewat wa.me."}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold border ${gowaReady ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-slate-100 border-slate-300 text-slate-600"}">
             <span class="w-1.5 h-1.5 rounded-full ${gowaReady ? "bg-emerald-600" : "bg-slate-400"}"></span>
-            ${gowaReady ? "GOWA Otomatis Aktif" : "Mode Manual (wa.me)"}
+            ${gowaReady ? `${esc(providerName)} Otomatis Aktif` : "Mode Manual (wa.me)"}
           </span>
         </div>
 
@@ -887,23 +947,23 @@ export function createPagesViews(ctx) {
           <div class="p-5 sm:p-6 space-y-4">
             <div id="wa-gowa-status" class="hidden rounded-md border px-3.5 py-2.5 text-xs font-medium" role="status"></div>
 
-            ${gowaCfg.defaultGroupJid ? `
+            ${prefillPhone || gowaCfg.defaultGroupJid ? `
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-[11px] font-semibold text-slate-500">Tujuan cepat:</span>
-                ${prefillPhone ? `<button type="button" data-wa-quick-target="${esc(prefillPhone)}" class="pill-chip text-xs">Peliput: ${esc(item.pic)}</button>` : ""}
-                <button type="button" data-wa-quick-target="${esc(gowaCfg.defaultGroupJid)}" class="pill-chip text-xs">Grup WA: ${esc(gowaCfg.defaultGroupName || gowaCfg.defaultGroupJid)}</button>
+                ${prefillPhone ? `<button type="button" data-wa-quick-target="${esc(prefillPhone)}" class="pill-chip text-xs">Pribadi: ${esc(item.pic)}</button>` : ""}
+                ${gowaCfg.defaultGroupJid ? `<button type="button" data-wa-quick-target="${esc(gowaCfg.defaultGroupJid)}" class="pill-chip text-xs">Grup WA: ${esc(gowaCfg.defaultGroupName || gowaCfg.defaultGroupJid)}</button>` : ""}
               </div>
             ` : ""}
 
             <div data-field-group>
-              <label for="wa-phone-input" class="field-label">Nomor WhatsApp atau JID Grup Tujuan</label>
+              <label for="wa-phone-input" class="field-label">Nomor WhatsApp Peliput atau ID Grup Tujuan</label>
               <input
                 id="wa-phone-input"
                 type="text"
                 maxlength="80"
                 value="${esc(prefillPhone || gowaCfg.defaultGroupJid || "")}"
                 class="field-input tabular-nums"
-                placeholder="081234567890 atau 120363...@g.us (untuk GOWA)"
+                placeholder="081234567890 atau 120363...@g.us"
               />
             </div>
 
@@ -916,7 +976,7 @@ export function createPagesViews(ctx) {
           <div class="px-5 sm:px-6 py-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2.5">
             <div class="flex items-center gap-2">
               <button type="button" id="wa-page-cancel" class="btn-secondary text-xs">Kembali</button>
-              ${!gowaReady ? `<button type="button" id="wa-open-gowa-cfg" class="btn-ghost text-xs text-parliament-900">Atur GOWA &rarr;</button>` : ""}
+              ${!gowaReady ? `<button type="button" id="wa-open-gowa-cfg" class="btn-ghost text-xs text-parliament-900">Atur Fonnte / WA Otomatis &rarr;</button>` : ""}
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" id="wa-copy-btn" class="btn-secondary text-xs">
@@ -930,7 +990,13 @@ export function createPagesViews(ctx) {
               ${gowaReady ? `
                 <button type="button" id="wa-gowa-send-btn" class="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[38px] rounded-md text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 transition-colors shadow-control">
                   ${icon("send", "w-4 h-4")}
-                  <span>Kirim Otomatis (GOWA)</span>
+                  <span>Kirim (${esc(providerName)})</span>
+                </button>
+              ` : ""}
+              ${canSendBoth ? `
+                <button type="button" id="wa-send-both-btn" class="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[38px] rounded-md text-xs font-semibold text-white bg-[#0B1F3A] hover:bg-[#132D52] transition-colors shadow-control">
+                  ${icon("send", "w-4 h-4")}
+                  <span>Kirim Pribadi + Grup</span>
                 </button>
               ` : ""}
             </div>
@@ -1023,7 +1089,7 @@ export function createPagesViews(ctx) {
       if (!validateWaInputs({ forGowa: true })) return;
       gowaSendBtn.disabled = true;
       const origHtml = gowaSendBtn.innerHTML;
-      gowaSendBtn.textContent = "Mengirim via GOWA...";
+      gowaSendBtn.textContent = `Mengirim via ${providerName}...`;
       try {
         const authToken = await store.getOperatorAuthToken();
         await sendGowaText({
@@ -1037,14 +1103,61 @@ export function createPagesViews(ctx) {
           modul: "Otomatisasi WA",
           targetId: item.id,
           targetLabel: item.judul,
-          detail: `Pesan penugasan dikirim via GOWA ke ${sanitizePlainInput(phoneInput.value)}`
+          detail: `Pesan penugasan dikirim via ${providerName} ke ${sanitizePlainInput(phoneInput.value)}`
         });
-        setWaStatus("Pesan penugasan berhasil dikirim otomatis via GOWA.", "success");
+        setWaStatus(`Pesan penugasan berhasil dikirim otomatis via ${providerName}.`, "success");
       } catch (err) {
-        setWaStatus(err?.message || "Gagal mengirim pesan melalui GOWA.", "error");
+        setWaStatus(err?.message || `Gagal mengirim pesan melalui ${providerName}.`, "error");
       } finally {
         gowaSendBtn.disabled = false;
         gowaSendBtn.innerHTML = origHtml;
+      }
+    });
+
+    const sendBothBtn = dom.main.querySelector("#wa-send-both-btn");
+    sendBothBtn?.addEventListener("click", async () => {
+      setWaStatus("");
+      const msgVal = sanitizePlainInput(msgTextarea.value);
+      const msgErr = validateMeaningfulText(msgVal, "Pesan penugasan", { min: 10, max: 4000 });
+      if (msgErr) {
+        setFieldError(msgTextarea, msgErr);
+        msgTextarea.focus();
+        return;
+      }
+      sendBothBtn.disabled = true;
+      const origHtml = sendBothBtn.innerHTML;
+      sendBothBtn.textContent = `Mengirim ke 2 tujuan...`;
+      try {
+        const authToken = await store.getOperatorAuthToken();
+        const targets = [
+          { target: prefillPhone, label: `Pribadi (${item.pic})` },
+          { target: gowaCfg.defaultGroupJid, label: `Grup (${gowaCfg.defaultGroupName || "Tim"})` }
+        ];
+        const results = await Promise.allSettled(
+          targets.map((t) => sendGowaText({ target: t.target, message: msgTextarea.value, authToken, cfgInput: gowaCfg }))
+        );
+        const okLabels = targets.filter((_, idx) => results[idx]?.status === "fulfilled").map((t) => t.label);
+        if (okLabels.length > 0) {
+          store.logActivity({
+            aksi: "gowa_send",
+            modul: "Otomatisasi WA",
+            targetId: item.id,
+            targetLabel: item.judul,
+            detail: `Pesan penugasan dikirim via ${providerName} ke ${okLabels.join(" & ")}`
+          });
+          setWaStatus(
+            okLabels.length === targets.length
+              ? `Berhasil dikirim otomatis via ${providerName} ke ${okLabels.join(" & ")}.`
+              : `Terkirim sebagian ke ${okLabels.join(" & ")}. Periksa tujuan lainnya.`,
+            okLabels.length === targets.length ? "success" : "info"
+          );
+        } else {
+          const firstErr = results.find((r) => r.status === "rejected")?.reason?.message;
+          setWaStatus(firstErr || `Gagal mengirim pesan melalui ${providerName}.`, "error");
+        }
+      } finally {
+        sendBothBtn.disabled = false;
+        sendBothBtn.innerHTML = origHtml;
       }
     });
 
@@ -1107,7 +1220,7 @@ export function createPagesViews(ctx) {
             </button>
             <div class="min-w-0">
               <h1 class="text-xl font-semibold tracking-tight text-slate-900 truncate">Pengaturan Instansi &amp; Cadangan Data</h1>
-              <p class="mt-0.5 text-xs text-slate-500">Atur identitas DPRD, tautan Portal Publik, cadangan data JSON, dan integrasi WhatsApp GOWA.</p>
+              <p class="mt-0.5 text-xs text-slate-500">Atur identitas DPRD, tautan Portal Publik, cadangan data JSON, dan otomatisasi WhatsApp (Fonnte tanpa server / GOWA).</p>
             </div>
           </div>
         </div>
@@ -1208,42 +1321,60 @@ export function createPagesViews(ctx) {
           <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200">
             <div>
               <div class="flex items-center gap-1.5">
-                <h2 class="text-sm font-bold text-slate-900">Otomatisasi WhatsApp (GOWA)</h2>
-                ${renderInfoHint("Gateway WhatsApp mandiri (open-source) untuk kirim tugas peliput, pengingat H-1 jam, dan siaran berita ke Grup WA secara otomatis.", "Apa itu GOWA")}
+                <h2 class="text-sm font-bold text-slate-900">Otomatisasi WhatsApp (Tanpa Server / Mandiri)</h2>
+                ${renderInfoHint("Kirim jadwal liputan otomatis ke WA pribadi peliput & Grup WA. Pilih Fonnte agar langsung jalan tanpa menyewa server/Docker.", "Otomatisasi WhatsApp")}
               </div>
-              <p class="text-xs text-slate-500 mt-0.5">Hubungkan server GOWA (go-whatsapp-web-multidevice) untuk kirim penugasan &amp; siaran berita ke Grup WA otomatis.</p>
+              <p class="text-xs text-slate-500 mt-0.5">Gunakan <strong>Fonnte</strong> (tanpa server, cukup tempel token perangkat) atau server mandiri <strong>GOWA</strong>.</p>
             </div>
             <label class="inline-flex items-center gap-2 text-xs font-semibold text-parliament-900 cursor-pointer">
               <input id="gowa-enabled" name="enabled" type="checkbox" ${gowaCfg.enabled ? "checked" : ""} class="rounded border-slate-300 text-parliament-900 focus:ring-parliament-900" />
-              <span>Aktifkan GOWA</span>
+              <span>Aktifkan Otomatisasi WA</span>
             </label>
           </div>
 
           <div id="gowa-settings-status" class="hidden rounded-md border px-3.5 py-2.5 text-xs font-medium" role="status"></div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div data-field-group>
-              <label for="gowa-mode" class="field-label">Mode Koneksi</label>
+            <div data-field-group class="sm:col-span-2">
+              <label for="wa-provider-select" class="field-label">Layanan Pengirim WhatsApp</label>
+              <select id="wa-provider-select" name="provider" class="field-input font-medium">
+                <option value="fonnte" ${gowaCfg.provider !== "gowa" ? "selected" : ""}>Fonnte — Tanpa Server / Cloud (Disarankan, dukung Chat Pribadi + Grup WA)</option>
+                <option value="gowa" ${gowaCfg.provider === "gowa" ? "selected" : ""}>GOWA — Server Mandiri (Docker / VPS Sendiri)</option>
+              </select>
+            </div>
+
+            <div data-field-group id="fonnte-token-wrap" class="sm:col-span-2 ${gowaCfg.provider === "gowa" ? "hidden" : ""}">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <label for="fonnte-token-input" class="field-label mb-0">Token Perangkat Fonnte <span class="text-red-600">*</span></label>
+                <a href="https://md.fonnte.com/new/device.php" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-parliament-900 hover:underline">Ambil Token di Fonnte &rarr;</a>
+              </div>
+              <input id="fonnte-token-input" name="fonnteToken" type="password" autocomplete="off" maxlength="200" value="${esc(gowaCfg.fonnteToken || "")}" placeholder="Tempel Device Token dari menu Device di dashboard Fonnte" class="field-input font-mono text-xs" />
+              <p class="mt-1 text-[11.5px] text-slate-500">Daftar gratis di fonnte.com &rarr; tautkan WhatsApp dengan scan QR sekali &rarr; salin Device Token ke kolom ini. Tidak perlu server atau Docker.</p>
+            </div>
+
+            <div data-field-group id="gowa-mode-wrap" class="${gowaCfg.provider !== "gowa" ? "hidden" : ""}">
+              <label for="gowa-mode" class="field-label">Mode Koneksi GOWA</label>
               <select id="gowa-mode" name="mode" class="field-input">
                 <option value="direct" ${gowaCfg.mode === "direct" ? "selected" : ""}>Server GOWA Langsung (Lokal / VPS)</option>
                 <option value="proxy" ${gowaCfg.mode === "proxy" ? "selected" : ""}>Proxy Cloudflare Pages (/api/gowa)</option>
               </select>
             </div>
-            <div data-field-group>
+            <div data-field-group id="gowa-device-wrap" class="${gowaCfg.provider !== "gowa" ? "hidden" : ""}">
               <label for="gowa-device-id" class="field-label">Device ID (Opsional, Multi-Device)</label>
               <input id="gowa-device-id" name="deviceId" type="text" maxlength="100" value="${esc(gowaCfg.deviceId)}" placeholder="Kosongkan jika 1 perangkat" class="field-input" />
             </div>
-            <div data-field-group id="gowa-direct-url-wrap" class="${gowaCfg.mode === "proxy" ? "hidden" : ""}">
+            <div data-field-group id="gowa-direct-url-wrap" class="${gowaCfg.provider !== "gowa" || gowaCfg.mode === "proxy" ? "hidden" : ""}">
               <label for="gowa-base-url" class="field-label">URL Server GOWA</label>
               <input id="gowa-base-url" name="baseUrl" type="url" maxlength="300" value="${esc(gowaCfg.baseUrl)}" placeholder="http://localhost:3000" class="field-input font-mono text-xs" />
             </div>
-            <div data-field-group id="gowa-direct-auth-wrap" class="${gowaCfg.mode === "proxy" ? "hidden" : ""}">
+            <div data-field-group id="gowa-direct-auth-wrap" class="${gowaCfg.provider !== "gowa" || gowaCfg.mode === "proxy" ? "hidden" : ""}">
               <label for="gowa-basic-auth" class="field-label">Basic Auth (username:password)</label>
               <input id="gowa-basic-auth" name="basicAuth" type="password" autocomplete="off" maxlength="160" value="${esc(gowaCfg.basicAuth)}" placeholder="humas:sandi (opsional)" class="field-input font-mono text-xs" />
             </div>
+
             <div data-field-group class="sm:col-span-2">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-                <label for="gowa-group-jid" class="field-label mb-0">Grup WA Default Tim Humas (JID @g.us)</label>
+                <label for="gowa-group-jid" class="field-label mb-0">Grup WA Default Tim Humas (ID @g.us — Opsional)</label>
                 <button type="button" id="gowa-fetch-groups-btn" class="text-xs font-semibold text-parliament-900 hover:underline">Muat Daftar Grup WA</button>
               </div>
               <input id="gowa-group-jid" name="defaultGroupJid" type="text" maxlength="120" value="${esc(gowaCfg.defaultGroupJid)}" placeholder="120363040656010581@g.us" class="field-input font-mono text-xs" />
@@ -1255,36 +1386,43 @@ export function createPagesViews(ctx) {
           <div class="space-y-2 pt-1">
             <label class="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
               <input id="gowa-auto-schedule" name="autoSendOnSchedule" type="checkbox" ${gowaCfg.autoSendOnSchedule ? "checked" : ""} class="mt-0.5 rounded border-slate-300 text-parliament-900" />
-              <span>Centang otomatis pengiriman WA saat membuat <strong>Jadwal Liputan baru</strong></span>
+              <span>Aktifkan pengiriman WA otomatis saat membuat <strong>Jadwal Liputan baru</strong></span>
             </label>
+            <div class="pl-6 space-y-1.5">
+              <label class="flex items-start gap-2 text-xs text-slate-600 cursor-pointer">
+                <input id="wa-auto-personal" name="autoSendPersonal" type="checkbox" ${gowaCfg.autoSendPersonal !== false ? "checked" : ""} class="mt-0.5 rounded border-slate-300 text-parliament-900" />
+                <span>Kirim ke <strong>Chat Pribadi Peliput</strong> yang ditugaskan (nomor diambil dari Tim Peliput)</span>
+              </label>
+              <label class="flex items-start gap-2 text-xs text-slate-600 cursor-pointer">
+                <input id="wa-auto-group" name="autoSendGroup" type="checkbox" ${gowaCfg.autoSendGroup !== false ? "checked" : ""} class="mt-0.5 rounded border-slate-300 text-parliament-900" />
+                <span>Kirim juga ke <strong>Grup WA Default</strong> jika terisi</span>
+              </label>
+            </div>
             <label class="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
               <input id="gowa-auto-publish" name="autoBroadcastOnPublish" type="checkbox" ${gowaCfg.autoBroadcastOnPublish ? "checked" : ""} class="mt-0.5 rounded border-slate-300 text-parliament-900" />
               <span>Siarkan otomatis <strong>foto + judul + tautan Portal Publik</strong> ke Grup WA saat berita dipublikasikan</span>
             </label>
           </div>
 
-          <div class="rounded-md border border-slate-200 bg-[#FAF8F4] p-3.5 space-y-2">
+          <div id="gowa-webhook-box" class="${gowaCfg.provider !== "gowa" ? "hidden " : ""}rounded-md border border-slate-200 bg-[#FAF8F4] p-3.5 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-1.5">
-                <div class="text-xs font-bold text-[#0B1F3A]">Bot WhatsApp 2-Arah &amp; Pengingat Otomatis</div>
+                <div class="text-xs font-bold text-[#0B1F3A]">Bot WhatsApp 2-Arah (GOWA)</div>
                 ${renderInfoHint("URL Webhook menerima balasan peliput dari WA (SIAP/OTW/SELESAI/KENDALA) untuk langsung mengupdate status liputan di dashboard.", "Cara kerja Bot WA 2-Arah")}
               </div>
               <button type="button" id="gowa-copy-webhook-btn" data-tip="Salin alamat endpoint webhook untuk ditempel di pengaturan server GOWA." class="text-xs font-semibold text-[#0B1F3A] hover:underline">Salin URL Webhook</button>
             </div>
             <div class="font-mono text-[11.5px] bg-white border border-slate-200 rounded px-2.5 py-1.5 text-slate-700 break-all" id="gowa-webhook-url-text">${esc(`${window.location.origin}/api/gowa-webhook`)}</div>
-            <p class="text-[11.5px] text-slate-600 leading-relaxed">
-              Isikan URL di atas ke variabel <code>WHATSAPP_WEBHOOK</code> pada server GOWA agar balasan peliput (<strong>SIAP</strong>, <strong>OTW</strong>, <strong>SELESAI</strong>, <strong>KENDALA</strong>) memperbarui status liputan otomatis. Rekap pagi 07:00 WIB &amp; pengingat H-1 jam dikelola oleh Worker <code>workers/wa-scheduler</code>.
-            </p>
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
             <button type="button" id="gowa-test-btn" class="btn-secondary text-xs py-2 px-3 min-h-[36px]">
               ${icon("activity", "w-3.5 h-3.5")}
-              <span>Uji Koneksi GOWA</span>
+              <span id="gowa-test-btn-label">Uji Koneksi ${esc(getWaProviderLabel(gowaCfg))}</span>
             </button>
             <button type="submit" class="btn-primary text-xs py-2 px-4 min-h-[36px]">
               ${icon("check", "w-3.5 h-3.5")}
-              <span>Simpan Konfigurasi GOWA</span>
+              <span>Simpan Konfigurasi WA</span>
             </button>
           </div>
         </form>
@@ -1465,9 +1603,15 @@ export function createPagesViews(ctx) {
     });
 
     const gowaForm = dom.main.querySelector("#gowa-settings-form");
+    const waProviderSel = dom.main.querySelector("#wa-provider-select");
+    const fonnteTokenWrap = dom.main.querySelector("#fonnte-token-wrap");
+    const gowaModeWrap = dom.main.querySelector("#gowa-mode-wrap");
+    const gowaDeviceWrap = dom.main.querySelector("#gowa-device-wrap");
     const gowaModeSel = dom.main.querySelector("#gowa-mode");
     const gowaDirectUrlWrap = dom.main.querySelector("#gowa-direct-url-wrap");
     const gowaDirectAuthWrap = dom.main.querySelector("#gowa-direct-auth-wrap");
+    const gowaWebhookBox = dom.main.querySelector("#gowa-webhook-box");
+    const gowaTestBtnLabel = dom.main.querySelector("#gowa-test-btn-label");
     const gowaStatusEl = dom.main.querySelector("#gowa-settings-status");
     const gowaGroupsSel = dom.main.querySelector("#gowa-groups-select");
     const gowaGroupJidInput = dom.main.querySelector("#gowa-group-jid");
@@ -1491,6 +1635,8 @@ export function createPagesViews(ctx) {
 
     const readGowaFormValues = () => ({
       enabled: Boolean(gowaForm?.querySelector("#gowa-enabled")?.checked),
+      provider: waProviderSel?.value === "gowa" ? "gowa" : "fonnte",
+      fonnteToken: String(gowaForm?.querySelector("#fonnte-token-input")?.value || "").trim(),
       mode: gowaModeSel?.value === "proxy" ? "proxy" : "direct",
       proxyUrl: "/api/gowa",
       baseUrl: sanitizePlainInput(gowaForm?.querySelector("#gowa-base-url")?.value).replace(/\/+$/g, ""),
@@ -1499,14 +1645,27 @@ export function createPagesViews(ctx) {
       defaultGroupJid: sanitizePlainInput(gowaGroupJidInput?.value),
       defaultGroupName: sanitizePlainInput(gowaGroupNameInput?.value),
       autoSendOnSchedule: Boolean(gowaForm?.querySelector("#gowa-auto-schedule")?.checked),
+      autoSendPersonal: Boolean(gowaForm?.querySelector("#wa-auto-personal")?.checked),
+      autoSendGroup: Boolean(gowaForm?.querySelector("#wa-auto-group")?.checked),
       autoBroadcastOnPublish: Boolean(gowaForm?.querySelector("#gowa-auto-publish")?.checked)
     });
 
-    gowaModeSel?.addEventListener("change", () => {
-      const isProxy = gowaModeSel.value === "proxy";
-      gowaDirectUrlWrap?.classList.toggle("hidden", isProxy);
-      gowaDirectAuthWrap?.classList.toggle("hidden", isProxy);
-    });
+    const syncWaProviderFields = () => {
+      const isGowa = waProviderSel?.value === "gowa";
+      const isProxy = gowaModeSel?.value === "proxy";
+      fonnteTokenWrap?.classList.toggle("hidden", isGowa);
+      gowaModeWrap?.classList.toggle("hidden", !isGowa);
+      gowaDeviceWrap?.classList.toggle("hidden", !isGowa);
+      gowaDirectUrlWrap?.classList.toggle("hidden", !isGowa || isProxy);
+      gowaDirectAuthWrap?.classList.toggle("hidden", !isGowa || isProxy);
+      gowaWebhookBox?.classList.toggle("hidden", !isGowa);
+      if (gowaTestBtnLabel) {
+        gowaTestBtnLabel.textContent = `Uji Koneksi ${isGowa ? "GOWA" : "Fonnte"}`;
+      }
+    };
+
+    waProviderSel?.addEventListener("change", syncWaProviderFields);
+    gowaModeSel?.addEventListener("change", syncWaProviderFields);
 
     gowaGroupsSel?.addEventListener("change", () => {
       const opt = gowaGroupsSel.selectedOptions?.[0];
@@ -1526,21 +1685,24 @@ export function createPagesViews(ctx) {
     dom.main.querySelector("#gowa-test-btn")?.addEventListener("click", async (ev) => {
       const btn = ev.currentTarget;
       const cfgNow = readGowaFormValues();
+      const prov = getWaProviderLabel(cfgNow);
       btn.disabled = true;
-      showGowaSettingsStatus("Menguji koneksi ke server GOWA...", "info");
+      showGowaSettingsStatus(`Menguji koneksi ${prov}...`, "info");
       try {
         const authToken = await store.getOperatorAuthToken();
         const res = await testGowaConnection(cfgNow, authToken);
         const count = res.devices.length;
-        const firstName = res.devices[0]?.device || res.devices[0]?.name || res.devices[0]?.jid || "";
+        const first = res.devices[0];
+        const firstName = first?.name || first?.device || first?.jid || "";
+        const quotaInfo = first?.quota !== undefined && first?.quota !== "" ? ` · Sisa kuota: ${first.quota}` : "";
         showGowaSettingsStatus(
           count > 0
-            ? `Terhubung ke GOWA (${count} perangkat aktif${firstName ? `: ${firstName}` : ""}).`
-            : "Server GOWA aktif, tetapi belum ada akun WhatsApp yang dipindai QR.",
+            ? `Terhubung ke ${prov} (${firstName || `${count} perangkat aktif`}${quotaInfo}).`
+            : `${prov} merespons, tetapi perangkat WhatsApp belum tersambung (pindai QR terlebih dahulu).`,
           count > 0 ? "success" : "info"
         );
       } catch (err) {
-        showGowaSettingsStatus(err?.message || "Gagal terhubung ke server GOWA.", "error");
+        showGowaSettingsStatus(err?.message || `Gagal terhubung ke ${prov}.`, "error");
       } finally {
         btn.disabled = false;
       }
@@ -1549,25 +1711,26 @@ export function createPagesViews(ctx) {
     dom.main.querySelector("#gowa-fetch-groups-btn")?.addEventListener("click", async (ev) => {
       const btn = ev.currentTarget;
       const cfgNow = readGowaFormValues();
+      const prov = getWaProviderLabel(cfgNow);
       btn.disabled = true;
-      showGowaSettingsStatus("Mengambil daftar grup WhatsApp dari GOWA...", "info");
+      showGowaSettingsStatus(`Mengambil daftar grup WhatsApp dari ${prov}...`, "info");
       try {
         const authToken = await store.getOperatorAuthToken();
         const groups = await fetchGowaGroups(cfgNow, authToken);
         if (!groups.length) {
-          showGowaSettingsStatus("Tidak ditemukan grup WhatsApp pada perangkat GOWA yang terhubung.", "info");
+          showGowaSettingsStatus(`Tidak ditemukan grup WhatsApp pada perangkat ${prov} yang terhubung.`, "info");
           return;
         }
         if (gowaGroupsSel) {
           gowaGroupsSel.innerHTML = [
             `<option value="">Pilih Grup WA Tim Humas (${groups.length} grup ditemukan)...</option>`,
-            ...groups.map((g) => `<option value="${esc(g.jid)}" data-group-name="${esc(g.name)}">${esc(g.name)} (${g.participantCount || 0} anggota) — ${esc(g.jid)}</option>`)
+            ...groups.map((g) => `<option value="${esc(g.jid)}" data-group-name="${esc(g.name)}">${esc(g.name)}${g.participantCount ? ` (${g.participantCount} anggota)` : ""} — ${esc(g.jid)}</option>`)
           ].join("");
           gowaGroupsSel.classList.remove("hidden");
         }
         showGowaSettingsStatus(`Berhasil memuat ${groups.length} grup WhatsApp. Pilih grup pada dropdown di bawah.`, "success");
       } catch (err) {
-        showGowaSettingsStatus(err?.message || "Gagal memuat grup WhatsApp dari GOWA.", "error");
+        showGowaSettingsStatus(err?.message || `Gagal memuat grup WhatsApp dari ${prov}.`, "error");
       } finally {
         btn.disabled = false;
       }
@@ -1576,17 +1739,22 @@ export function createPagesViews(ctx) {
     gowaForm?.addEventListener("submit", (e) => {
       e.preventDefault();
       const cfgNow = readGowaFormValues();
-      if (cfgNow.enabled && cfgNow.mode === "direct" && !/^https?:\/\/[^\s]+$/i.test(cfgNow.baseUrl)) {
+      const prov = getWaProviderLabel(cfgNow);
+      if (cfgNow.enabled && cfgNow.provider === "fonnte" && cfgNow.fonnteToken.length < 8) {
+        showGowaSettingsStatus("Masukkan Token Perangkat Fonnte terlebih dahulu sebelum mengaktifkan otomatisasi WA.", "error");
+        return;
+      }
+      if (cfgNow.enabled && cfgNow.provider === "gowa" && cfgNow.mode === "direct" && !/^https?:\/\/[^\s]+$/i.test(cfgNow.baseUrl)) {
         showGowaSettingsStatus("Masukkan URL server GOWA yang valid (diawali http:// atau https://).", "error");
         return;
       }
       if (cfgNow.defaultGroupJid && !normalizeGowaTarget(cfgNow.defaultGroupJid)) {
-        showGowaSettingsStatus("Format JID grup default tidak valid (contoh: 120363040656010581@g.us).", "error");
+        showGowaSettingsStatus("Format ID grup default tidak valid (contoh: 120363040656010581@g.us).", "error");
         return;
       }
       saveGowaConfig(cfgNow);
-      showGowaSettingsStatus("Konfigurasi GOWA tersimpan pada perangkat admin ini.", "success");
-      setInlineNotice("Konfigurasi otomatisasi WhatsApp (GOWA) berhasil disimpan.", { tone: "success", autoHideMs: 3200 });
+      showGowaSettingsStatus(`Konfigurasi WhatsApp (${prov}) berhasil disimpan pada perangkat admin ini.`, "success");
+      setInlineNotice(`Konfigurasi otomatisasi WhatsApp (${prov}) berhasil disimpan.`, { tone: "success", autoHideMs: 3200 });
       flashButtonLabel(gowaForm.querySelector('button[type="submit"]'), "Tersimpan");
     });
 
