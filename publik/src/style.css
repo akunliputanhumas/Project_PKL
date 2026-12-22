@@ -26,6 +26,26 @@
     text-underline-offset: 3px;
   }
 
+  html.scroll-locked,
+  body.scroll-locked {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  input,
+  select,
+  section,
+  article,
+  h1,
+  h2 {
+    scroll-margin-top: 84px;
+  }
+
+  input[type="search"]::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
   html, body {
     font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
     background-color: var(--surface-canvas);
@@ -165,6 +185,10 @@
 
 .field-input.pl-9 {
   padding-left: 2.25rem;
+}
+
+.field-input.pr-9 {
+  padding-right: 2.25rem;
 }
 
 .field-input::placeholder {
@@ -436,6 +460,10 @@
 .stagger-grid > *:nth-child(3) { animation: publicViewEnter 240ms var(--ease-ui) 60ms both; }
 .stagger-grid > *:nth-child(4) { animation: publicViewEnter 250ms var(--ease-ui) 90ms both; }
 .stagger-grid > *:nth-child(5) { animation: publicViewEnter 260ms var(--ease-ui) 120ms both; }
+
+#public-app.no-stagger .stagger-grid > * {
+  animation: none !important;
+}
 
 .card-interactive:not([data-motion-card]) .card-media img {
   transition: transform 360ms var(--ease-ui);

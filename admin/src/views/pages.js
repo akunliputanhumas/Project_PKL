@@ -65,6 +65,7 @@ const { STAGES, toISODate, getMondayOfWeek, addDays } = CONSTANTS;
 export function createPagesViews(ctx) {
   const { store, state, dom, DEFAULT_CREST_SVG } = ctx;
   const navigate = (...a) => ctx.navigate(...a);
+  const preserveScroll = (...a) => (ctx.preserveScroll ? ctx.preserveScroll(...a) : a[0]?.());
   const requestLeaveForm = (...a) => ctx.requestLeaveForm(...a);
   const setInlineNotice = (...a) => ctx.setInlineNotice(...a);
   const flashButtonLabel = (...a) => ctx.flashButtonLabel(...a);
@@ -831,7 +832,7 @@ export function createPagesViews(ctx) {
         const nextSt = btn.getAttribute("data-set-peliput-status") || "";
         store.setPeliputStatus(item.id, nextSt);
         setInlineNotice(`Konfirmasi peliput diperbarui menjadi "${nextSt || "Menunggu"}".`, { tone: "success", autoHideMs: 2800 });
-        renderDetailPageView();
+        preserveScroll(() => renderDetailPageView());
       });
     });
   }

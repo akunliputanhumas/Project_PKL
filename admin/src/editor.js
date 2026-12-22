@@ -337,7 +337,7 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
 
   mountEl.innerHTML = `
     <div data-role="editor-shell" class="editor-shell rounded-lg border border-slate-300 bg-white min-w-0 flex flex-col">
-      <div data-role="toolbar" class="sticky top-[57px] z-20 bg-[#FAF8F4] border-b border-slate-200 px-3 py-2 space-y-1.5 rounded-t-lg" role="toolbar" aria-label="Format Naskah">
+      <div data-role="toolbar" class="sticky top-[121px] z-10 bg-[#FAF8F4] border-b border-slate-200 px-3 py-2 space-y-1.5 rounded-t-lg" role="toolbar" aria-label="Format Naskah">
         <div class="flex flex-wrap items-center gap-1">
           <div class="editor-tool-group">
             <button type="button" data-cmd="undo" class="editor-tool-btn" title="Urungkan (Ctrl+Z)" aria-label="Urungkan">${btnIcon("undo")}</button>
@@ -547,13 +547,16 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
     isFocusMode = Boolean(next);
     shell?.classList.toggle("is-focus-mode", isFocusMode);
     if (toolbarEl) {
-      toolbarEl.classList.toggle("top-[57px]", !isFocusMode);
+      toolbarEl.classList.toggle("top-[121px]", !isFocusMode);
+      toolbarEl.classList.toggle("z-10", !isFocusMode);
       toolbarEl.classList.toggle("top-0", isFocusMode);
+      toolbarEl.classList.toggle("z-20", isFocusMode);
     }
     if (focusIconEl) focusIconEl.innerHTML = btnIcon(isFocusMode ? "minimize" : "maximize");
     if (focusLabelEl) focusLabelEl.textContent = isFocusMode ? "Keluar Fokus" : "Fokus";
     focusToggleBtn?.classList.toggle("is-active", isFocusMode);
-    document.body.classList.toggle("overflow-hidden", isFocusMode);
+    document.documentElement.classList.toggle("editor-focus-locked", isFocusMode);
+    document.body.classList.toggle("editor-focus-locked", isFocusMode);
     if (isFocusMode) canvas.focus({ preventScroll: true });
   };
 
@@ -822,7 +825,10 @@ export function createRichEditor(mountEl, { initialHtml = "", placeholder = "Mul
   const onDocSelectionChange = () => {
     if (!canvas.isConnected) {
       document.removeEventListener("selectionchange", onDocSelectionChange);
-      if (isFocusMode) document.body.classList.remove("overflow-hidden");
+      if (isFocusMode) {
+        document.documentElement.classList.remove("editor-focus-locked");
+        document.body.classList.remove("editor-focus-locked");
+      }
       return;
     }
     const sel = window.getSelection();

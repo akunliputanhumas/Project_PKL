@@ -14,12 +14,73 @@ export function createSearchController(ctx) {
   const navigate = (...a) => ctx.navigate(...a);
   const openDetailPage = (...a) => ctx.openDetailPage(...a);
   const openDewanDetailPage = (...a) => ctx.openDewanDetailPage(...a);
-  const renderDewanAbsensiTab = (...a) => ctx.renderDewanAbsensiTab(...a);
-  const renderDewanMasterTab = (...a) => ctx.renderDewanMasterTab(...a);
-  const renderDewanReferensiTab = (...a) => ctx.renderDewanReferensiTab(...a);
-  const renderDewanAvatar = (...a) => ctx.renderDewanAvatar(...a);
+  const lockBodyScroll = (...a) => ctx.lockBodyScroll?.(...a);
+  const unlockBodyScroll = (...a) => ctx.unlockBodyScroll?.(...a);
 
   let activeSuggestionCtx = null;
+  let globalActiveIndex = -1;
+  let globalMatches = [];
+
+  function enhanceSearchInput(inputEl, { onClear } = {}) {
+    if (!inputEl || inputEl.dataset.clearEnhanced === "1") return;
+    const parent = inputEl.parentElement;
+    if (!parent) return;
+    inputEl.dataset.clearEnhanced = "1";
+    if (!parent.classList.contains("relative")) parent.classList.add("relative");
+    inputEl.classList.add("pr-9");
+
+    const clearBtn = document.createElement("button");
+    clearBtn.type = "button";
+    clearBtn.className = "hidden absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors";
+    clearBtn.setAttribute("aria-label", "Hapus teks pencarian");
+    clearBtn.innerHTML = icon("x", "w-3.5 h-3.5");
+
+    const syncClearBtn = () => {
+      clearBtn.classList.toggle("hidden", !String(inputEl.value || "").trim());
+    };
+
+    clearBtn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+    });
+    clearBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      inputEl.value = "";
+      syncClearBtn();
+      closeSearchSuggestions();
+      if (typeof onClear === "function") {
+        onClear();
+      } else {
+        inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      inputEl.focus({ preventScroll: true });
+    });
+
+    inputEl.addEventListener("input", syncClearBtn);
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        const hasOpenPopup = activeSuggestionCtx && activeSuggestionCtx.inputEl === inputEl && !dom.searchSuggestionPortal?.classList.contains("hidden");
+        if (hasOpenPopup) {
+          e.preventDefault();
+          closeSearchSuggestions();
+        } else if (String(inputEl.value || "").trim()) {
+          e.preventDefault();
+          inputEl.value = "";
+          syncClearBtn();
+          if (typeof onClear === "function") {
+            onClear();
+          } else {
+            inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+        } else {
+          inputEl.blur();
+        }
+      }
+    });
+
+    parent.appendChild(clearBtn);
+    syncClearBtn();
+  }
 
   function highlightMatch(text, query) {
     return highlightSmartMatch(text, query, esc);
@@ -66,14 +127,13 @@ export function createSearchController(ctx) {
     if (!ctx || !portal) return;
 
     const query = String(ctx.inputEl.value || "").trim();
-    const items = ctx.getSuggestions(query) || [];
-    ctx.items = items;
-    if (ctx.activeIndex >= items.length) ctx.activeIndex = items.length - 1;
-
-    if (items.length === 0 && !query) {
+    if (!query) {
       closeSearchSuggestions();
       return;
     }
+    const items = ctx.getSuggestions(query) || [];
+    ctx.items = items;
+    if (ctx.activeIndex >= items.length) ctx.activeIndex = items.length - 1;
 
     portal.innerHTML = `
       <div class="px-3.5 py-2 bg-slate-100 border-b border-slate-300 flex items-center justify-between gap-2 text-xs text-slate-600">
@@ -85,7 +145,7 @@ export function createSearchController(ctx) {
           Tidak ada saran di ${esc(ctx.scopeLabel.toLowerCase())} untuk "<span class="font-semibold text-parliament-900">${esc(query)}</span>".
         </div>
       ` : `
-        <div class="divide-y divide-slate-100 max-h-64 overflow-y-auto">
+        <div class="divide-y divide-slate-100 max-h-64 overflow-y-auto overscroll-contain">
           ${items.map((item, idx) => {
             const isActive = idx === ctx.activeIndex;
             return `
@@ -130,8 +190,13 @@ export function createSearchController(ctx) {
     inputEl.setAttribute("autocomplete", "off");
     inputEl.setAttribute("aria-autocomplete", "list");
     inputEl.setAttribute("aria-expanded", "false");
+    enhanceSearchInput(inputEl);
 
     const openForInput = () => {
+      if (!String(inputEl.value || "").trim()) {
+        closeSearchSuggestions();
+        return;
+      }
       activeSuggestionCtx = {
         inputEl,
         scopeLabel,
@@ -145,6 +210,10 @@ export function createSearchController(ctx) {
 
     inputEl.addEventListener("focus", openForInput);
     inputEl.addEventListener("input", () => {
+      if (!String(inputEl.value || "").trim()) {
+        closeSearchSuggestions();
+        return;
+      }
       if (!activeSuggestionCtx || activeSuggestionCtx.inputEl !== inputEl) {
         openForInput();
       } else {
@@ -168,16 +237,19 @@ export function createSearchController(ctx) {
         activeSuggestionCtx.activeIndex = activeSuggestionCtx.activeIndex <= 0 ? count - 1 : activeSuggestionCtx.activeIndex - 1;
         renderSearchSuggestionPortal();
         dom.searchSuggestionPortal?.querySelector(`[data-suggestion-idx="${activeSuggestionCtx.activeIndex}"]`)?.scrollIntoView({ block: "nearest" });
-      } else if (e.key === "Enter" && activeSuggestionCtx.activeIndex >= 0 && count > 0) {
-        e.preventDefault();
-        const chosen = activeSuggestionCtx.items[activeSuggestionCtx.activeIndex];
-        if (chosen) {
-          inputEl.value = chosen.value;
+      } else if (e.key === "Enter") {
+        if (activeSuggestionCtx.activeIndex >= 0 && count > 0) {
+          e.preventDefault();
+          const chosen = activeSuggestionCtx.items[activeSuggestionCtx.activeIndex];
+          if (chosen) {
+            inputEl.value = chosen.value;
+            inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+            closeSearchSuggestions();
+            onSelect(chosen);
+          }
+        } else {
           closeSearchSuggestions();
-          onSelect(chosen);
         }
-      } else if (e.key === "Escape") {
-        closeSearchSuggestions();
       }
     });
 
@@ -315,15 +387,77 @@ export function createSearchController(ctx) {
     return rankSuggestions(candidates, query, 8);
   }
 
-  /* Global Quick Search (Terpisah: Jadwal Liputan sendiri, Anggota Dewan sendiri) */
+  function isGlobalSearchOpen() {
+    return Boolean(dom.globalSearchPopover && !dom.globalSearchPopover.classList.contains("hidden"));
+  }
+
   function closeGlobalSearchPopover() {
-    dom.globalSearchPopover.classList.add("hidden");
-    dom.globalSearchPopover.innerHTML = "";
+    globalActiveIndex = -1;
+    globalMatches = [];
+    dom.globalSearchPopover?.classList.add("hidden");
+    if (dom.globalSearchPopover) dom.globalSearchPopover.innerHTML = "";
+    dom.globalSearchBackdrop?.classList.add("hidden");
+    unlockBodyScroll("global-search");
+  }
+
+  function updateGlobalSearchHighlight() {
+    const items = dom.globalSearchPopover?.querySelectorAll("[data-global-idx]");
+    if (!items) return;
+    items.forEach((btn) => {
+      const idx = Number(btn.getAttribute("data-global-idx"));
+      const active = idx === globalActiveIndex;
+      btn.classList.toggle("bg-parliament-50", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+      if (active) btn.scrollIntoView({ block: "nearest" });
+    });
+  }
+
+  function handleGlobalSearchKeydown(e) {
+    if (!isGlobalSearchOpen()) {
+      if (e.key === "Escape") {
+        dom.globalSearch?.blur();
+      }
+      return;
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeGlobalSearchPopover();
+      dom.globalSearch?.blur();
+      return;
+    }
+    if (e.key === "ArrowDown") {
+      if (globalMatches.length === 0) return;
+      e.preventDefault();
+      globalActiveIndex = (globalActiveIndex + 1) % globalMatches.length;
+      updateGlobalSearchHighlight();
+      return;
+    }
+    if (e.key === "ArrowUp") {
+      if (globalMatches.length === 0) return;
+      e.preventDefault();
+      globalActiveIndex = globalActiveIndex <= 0 ? globalMatches.length - 1 : globalActiveIndex - 1;
+      updateGlobalSearchHighlight();
+      return;
+    }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (globalActiveIndex >= 0 && globalMatches[globalActiveIndex]) {
+        const chosen = globalMatches[globalActiveIndex];
+        closeGlobalSearchPopover();
+        dom.globalSearch?.blur();
+        if (chosen.type === "dewan") openDewanDetailPage(chosen.id, null);
+        else openDetailPage(chosen.id);
+      } else {
+        dom.globalSearchPopover?.querySelector("#search-jump-scope")?.click();
+      }
+    }
   }
 
   function handleGlobalSearchInput(value, { forceOpen = false } = {}) {
     state.globalQuery = value;
-    dom.globalSearchClear.classList.toggle("hidden", !value.trim());
+    dom.globalSearchClear?.classList.toggle("hidden", !value.trim());
+    dom.globalSearchShortcut?.classList.toggle("hidden", value.trim().length > 0);
+    globalActiveIndex = -1;
 
     const q = value.trim().toLowerCase();
     if (!q && !forceOpen) {
@@ -366,6 +500,7 @@ export function createSearchController(ctx) {
           }))
         : allDewan
       ).slice(0, 6);
+      globalMatches = matches.map((d) => ({ type: "dewan", id: d.id }));
 
       if (matches.length === 0) {
         bodyHtml = `
@@ -375,9 +510,9 @@ export function createSearchController(ctx) {
         `;
       } else {
         bodyHtml = `
-          <div class="divide-y divide-slate-100 max-h-80 overflow-y-auto">
-            ${matches.map((d) => `
-              <button type="button" data-open-dewan-id="${esc(d.id)}" class="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 transition-colors flex items-start justify-between gap-3">
+          <div class="divide-y divide-slate-100 max-h-80 overflow-y-auto overscroll-contain">
+            ${matches.map((d, idx) => `
+              <button type="button" data-global-idx="${idx}" data-open-dewan-id="${esc(d.id)}" class="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 transition-colors flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <div class="text-sm font-medium text-parliament-900 truncate">${highlightMatch(d.nama, value.trim())}</div>
                   <div class="mt-0.5 text-xs text-slate-600 truncate">${highlightMatch(`${d.jabatan} · ${d.fraksi} · ${d.dapil}`, value.trim())}</div>
@@ -397,6 +532,7 @@ export function createSearchController(ctx) {
           }))
         : allItems
       ).slice(0, 6);
+      globalMatches = matches.map((it) => ({ type: "jadwal", id: it.id }));
 
       if (matches.length === 0) {
         bodyHtml = `
@@ -406,9 +542,9 @@ export function createSearchController(ctx) {
         `;
       } else {
         bodyHtml = `
-          <div class="divide-y divide-slate-100 max-h-80 overflow-y-auto">
-            ${matches.map((item) => `
-              <button type="button" data-open-detail="${esc(item.id)}" class="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 transition-colors flex items-start justify-between gap-3">
+          <div class="divide-y divide-slate-100 max-h-80 overflow-y-auto overscroll-contain">
+            ${matches.map((item, idx) => `
+              <button type="button" data-global-idx="${idx}" data-open-detail="${esc(item.id)}" class="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 transition-colors flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <div class="text-sm font-medium text-parliament-900 truncate">${highlightMatch(item.judul, value.trim())}</div>
                   <div class="mt-0.5 text-xs text-slate-600 truncate">${esc(formatDateShort(item.tanggal))} · ${esc(item.waktu)} WIB · ${highlightMatch(item.pic, value.trim())}</div>
@@ -436,7 +572,7 @@ export function createSearchController(ctx) {
             : "Cari jadwal liputan, berita, lokasi, atau tim peliput...";
         }
         handleGlobalSearchInput(dom.globalSearch?.value || "", { forceOpen: true });
-        dom.globalSearch?.focus();
+        dom.globalSearch?.focus({ preventScroll: true });
       });
     });
 
@@ -470,9 +606,9 @@ export function createSearchController(ctx) {
     });
 
     dom.globalSearchPopover.classList.remove("hidden");
+    dom.globalSearchBackdrop?.classList.remove("hidden");
+    lockBodyScroll("global-search");
   }
-
-  
 
   return {
     getActiveSuggestionInput: () => activeSuggestionCtx?.inputEl || null,
@@ -480,6 +616,7 @@ export function createSearchController(ctx) {
     repositionActiveSuggestion: () => {
       if (activeSuggestionCtx) positionSearchSuggestionPortal(activeSuggestionCtx.inputEl);
     },
+    enhanceSearchInput,
     closeSearchSuggestions,
     positionSearchSuggestionPortal,
     attachSearchSuggestions,
@@ -488,7 +625,9 @@ export function createSearchController(ctx) {
     buildDewanAbsensiSuggestions,
     buildDewanMasterSuggestions,
     buildDewanReferensiSuggestions,
+    isGlobalSearchOpen,
     closeGlobalSearchPopover,
-    handleGlobalSearchInput
+    handleGlobalSearchInput,
+    handleGlobalSearchKeydown
   };
 }

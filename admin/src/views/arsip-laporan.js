@@ -56,6 +56,7 @@ const { STAGES, toISODate, getMondayOfWeek, addDays } = CONSTANTS;
 export function createArsipLaporanViews(ctx) {
   const { store, state, dom } = ctx;
   const navigate = (...a) => ctx.navigate(...a);
+  const preserveScroll = (...a) => (ctx.preserveScroll ? ctx.preserveScroll(...a) : a[0]?.());
   const bindCommonItemButtons = (...a) => ctx.bindCommonItemButtons(...a);
   const openNewsComposer = (...a) => ctx.openNewsComposer(...a);
   const attachSearchSuggestions = (...a) => ctx.attachSearchSuggestions(...a);
@@ -141,7 +142,7 @@ export function createArsipLaporanViews(ctx) {
                 <span>Tambah Kategori</span>
               </button>
             </form>
-            <div class="p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto">
+            <div class="p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto overscroll-contain">
               ${newsCats.map((cat) => {
                 const isEditing = state.arsip.editingCatId === cat.id;
                 const isConfirmDel = state.arsip.confirmDeleteCatId === cat.id;
@@ -241,13 +242,13 @@ export function createArsipLaporanViews(ctx) {
       state.arsip.showCategories = !state.arsip.showCategories;
       state.arsip.editingCatId = null;
       state.arsip.confirmDeleteCatId = null;
-      renderArsip();
+      preserveScroll(() => renderArsip());
     });
     dom.main.querySelector("#arsip-close-cats")?.addEventListener("click", () => {
       state.arsip.showCategories = false;
       state.arsip.editingCatId = null;
       state.arsip.confirmDeleteCatId = null;
-      renderArsip();
+      preserveScroll(() => renderArsip());
     });
 
     const addCatForm = dom.main.querySelector("#arsip-add-cat-form");
@@ -375,7 +376,7 @@ export function createArsipLaporanViews(ctx) {
     dom.main.querySelectorAll("[data-arsip-layout]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.arsip.layout = btn.getAttribute("data-arsip-layout");
-        renderArsip();
+        preserveScroll(() => renderArsip());
       });
     });
 
@@ -847,7 +848,7 @@ export function createArsipLaporanViews(ctx) {
               ${renderInfoHint("Persentase agenda di tiap rubrik yang sudah selesai ditulis dan dipublikasikan pada periode terpilih.", "Penjelasan Capaian Kategori")}
             </div>
 
-            <div class="mt-4 space-y-3.5 max-h-[300px] overflow-y-auto pr-1">
+            <div class="mt-4 space-y-3.5 max-h-[300px] overflow-y-auto overscroll-contain pr-1">
               ${breakdown.length === 0 ? `
                 <p class="text-sm text-slate-600 py-4 text-center">Belum ada data kegiatan pada periode ini.</p>
               ` : breakdown.map((row) => {
@@ -1045,15 +1046,15 @@ export function createArsipLaporanViews(ctx) {
 
     dom.main.querySelector("#laporan-month-filter")?.addEventListener("change", (e) => {
       state.laporan.month = e.target.value;
-      renderLaporan();
+      preserveScroll(() => renderLaporan());
     });
     dom.main.querySelector("#laporan-category-filter")?.addEventListener("change", (e) => {
       state.laporan.category = e.target.value;
-      renderLaporan();
+      preserveScroll(() => renderLaporan());
     });
     dom.main.querySelector("#laporan-audit-filter")?.addEventListener("change", (e) => {
       state.laporan.auditFilter = e.target.value;
-      renderLaporan();
+      preserveScroll(() => renderLaporan());
     });
     dom.main.querySelector("#btn-print-report")?.addEventListener("click", () => {
       window.print();

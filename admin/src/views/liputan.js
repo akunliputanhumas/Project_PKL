@@ -61,6 +61,7 @@ const { STAGES, toISODate, getMondayOfWeek, addDays } = CONSTANTS;
 export function createLiputanViews(ctx) {
   const { store, state, dom } = ctx;
   const navigate = (...a) => ctx.navigate(...a);
+  const preserveScroll = (...a) => (ctx.preserveScroll ? ctx.preserveScroll(...a) : a[0]?.());
   const requestLeaveForm = (...a) => ctx.requestLeaveForm(...a);
   const setInlineNotice = (...a) => ctx.setInlineNotice(...a);
   const bindCommonItemButtons = (...a) => ctx.bindCommonItemButtons(...a);
@@ -354,15 +355,15 @@ export function createLiputanViews(ctx) {
     });
     dom.main.querySelector("#cal-prev-week")?.addEventListener("click", () => {
       state.weekOffset -= 1;
-      renderDashboard();
+      preserveScroll(() => renderDashboard());
     });
     dom.main.querySelector("#cal-this-week")?.addEventListener("click", () => {
       state.weekOffset = 0;
-      renderDashboard();
+      preserveScroll(() => renderDashboard());
     });
     dom.main.querySelector("#cal-next-week")?.addEventListener("click", () => {
       state.weekOffset += 1;
-      renderDashboard();
+      preserveScroll(() => renderDashboard());
     });
     dom.main.querySelectorAll("[data-quick-add-date]").forEach((btn) => {
       btn.addEventListener("click", () => openScheduleFormPage(null, btn.getAttribute("data-quick-add-date")));

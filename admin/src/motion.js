@@ -59,8 +59,13 @@ export function initAdminTooltips() {
 
   document.addEventListener("pointerover", (e) => {
     if (e.pointerType === "touch") return;
+    if (activeTarget && !activeTarget.isConnected) hideTooltip();
     const target = findTipTarget(e.target);
-    if (!target || target === activeTarget) return;
+    if (!target) {
+      if (activeTarget) hideTooltip();
+      return;
+    }
+    if (target === activeTarget) return;
     activeTarget = target;
     positionTooltip(target);
   });

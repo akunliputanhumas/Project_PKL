@@ -287,7 +287,8 @@ function icon(name, cls = "w-4 h-4") {
     copy: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
     download: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>`,
     arrowLeft: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>`,
-    arrowRight: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`
+    arrowRight: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`,
+    x: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`
   };
   return icons[name] || "";
 }
@@ -1427,21 +1428,27 @@ function renderBeritaView() {
       <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
         <div class="relative flex-1">
           <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">${icon("search", "w-4 h-4")}</span>
-          <input id="berita-search" type="search" maxlength="120" value="${esc(state.berita.search)}" placeholder="Cari berita, topik kegiatan, atau lokasi..." class="w-full h-11 rounded-lg border border-slate-300 bg-white pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0B1F3A] focus:ring-2 focus:ring-[#0B1F3A]/10 transition-colors" />
+          <input id="berita-search" type="search" maxlength="120" value="${esc(state.berita.search)}" placeholder="Cari berita, topik kegiatan, atau lokasi..." class="w-full h-11 rounded-lg border border-slate-300 bg-white pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0B1F3A] focus:ring-2 focus:ring-[#0B1F3A]/10 transition-colors" />
+          <button type="button" id="berita-search-clear" aria-label="Hapus pencarian berita" class="${state.berita.search.trim() ? "" : "hidden "}absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors">
+            ${icon("x", "w-3.5 h-3.5")}
+          </button>
         </div>
-        <select id="berita-month" aria-label="Filter Bulan" class="h-11 rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-700 focus:outline-none focus:border-[#0B1F3A] transition-colors shrink-0 sm:min-w-[175px]">
+        <select id="berita-month" aria-label="Filter Bulan" class="min-h-[44px] py-2.5 rounded-lg border border-slate-300 bg-white px-3.5 text-sm leading-snug text-slate-700 focus:outline-none focus:border-[#0B1F3A] transition-colors shrink-0 sm:min-w-[175px]">
           ${months.map((m) => `<option value="${esc(m)}" ${m === state.berita.month ? "selected" : ""}>${esc(formatMonthOpt(m))}</option>`).join("")}
         </select>
       </div>
 
-      <div class="flex items-center gap-5 overflow-x-auto no-scrollbar border-b border-slate-200">
-        ${categories
-          .map((cat) => `
-            <button type="button" data-berita-cat="${esc(cat)}" class="rubric-tab ${cat === state.berita.category ? "is-active" : ""}">
-              ${esc(cat)}
-            </button>
-          `)
-          .join("")}
+      <div class="relative border-b border-slate-200">
+        <div class="flex items-center gap-5 overflow-x-auto no-scrollbar pr-8">
+          ${categories
+            .map((cat) => `
+              <button type="button" data-berita-cat="${esc(cat)}" class="rubric-tab ${cat === state.berita.category ? "is-active" : ""}">
+                ${esc(cat)}
+              </button>
+            `)
+            .join("")}
+        </div>
+        <div class="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-white via-white/80 to-transparent" aria-hidden="true"></div>
       </div>
     </section>
 
@@ -1573,7 +1580,10 @@ function renderKehadiranView() {
       <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
         <div class="md:col-span-3 relative">
           <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">${icon("search", "w-4 h-4")}</span>
-          <input id="absensi-search" type="search" maxlength="120" value="${esc(state.absensi.search)}" placeholder="Cari nama atau jabatan..." class="field-input pl-9" />
+          <input id="absensi-search" type="search" maxlength="120" value="${esc(state.absensi.search)}" placeholder="Cari nama atau jabatan..." class="field-input pl-9 pr-9" />
+          <button type="button" id="absensi-search-clear" aria-label="Hapus pencarian anggota dewan" class="${state.absensi.search.trim() ? "" : "hidden "}absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors">
+            ${icon("x", "w-3.5 h-3.5")}
+          </button>
         </div>
         <div class="md:col-span-3">
           <select id="absensi-komisi" aria-label="Filter Komisi" class="field-input">
@@ -1701,7 +1711,10 @@ function renderAgendaView() {
       <div class="flex flex-col md:flex-row md:items-center gap-3">
         <div class="relative flex-1">
           <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">${icon("search", "w-4 h-4")}</span>
-          <input id="agenda-search" type="search" maxlength="120" value="${esc(state.agenda.search)}" placeholder="Cari agenda kegiatan, rubrik, atau lokasi..." class="field-input pl-9" />
+          <input id="agenda-search" type="search" maxlength="120" value="${esc(state.agenda.search)}" placeholder="Cari agenda kegiatan, rubrik, atau lokasi..." class="field-input pl-9 pr-9" />
+          <button type="button" id="agenda-search-clear" aria-label="Hapus pencarian agenda" class="${state.agenda.search.trim() ? "" : "hidden "}absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors">
+            ${icon("x", "w-3.5 h-3.5")}
+          </button>
         </div>
         <div class="flex items-center gap-1.5 overflow-x-auto">
           ${stageFilters
@@ -2100,33 +2113,46 @@ function bindViewEvents() {
       if (e.target.value.length > 120) e.target.value = e.target.value.slice(0, 120);
       state.berita.search = e.target.value;
       state.berita.page = 1;
-      render({ keepFocusId: "berita-search", selStart: e.target.selectionStart });
+      render({ keepFocusId: "berita-search", selStart: e.target.selectionStart, isFilterUpdate: true, preserveScroll: true });
+    });
+    searchInput?.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && state.berita.search) {
+        e.preventDefault();
+        state.berita.search = "";
+        state.berita.page = 1;
+        render({ keepFocusId: "berita-search", selStart: 0, isFilterUpdate: true, preserveScroll: true });
+      }
+    });
+    app.querySelector("#berita-search-clear")?.addEventListener("click", () => {
+      state.berita.search = "";
+      state.berita.page = 1;
+      render({ keepFocusId: "berita-search", selStart: 0, isFilterUpdate: true, preserveScroll: true });
     });
 
     app.querySelector("#berita-month")?.addEventListener("change", (e) => {
       state.berita.month = e.target.value;
       state.berita.page = 1;
-      render();
+      render({ isFilterUpdate: true, preserveScroll: true });
     });
 
     app.querySelectorAll("[data-berita-cat]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.berita.category = btn.getAttribute("data-berita-cat") || "Semua";
         state.berita.page = 1;
-        render();
+        render({ isFilterUpdate: true, preserveScroll: true });
       });
     });
 
     app.querySelector("#berita-prev-page")?.addEventListener("click", () => {
       state.berita.page = Math.max(1, state.berita.page - 1);
       render();
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      scrollToTopSmooth(false);
     });
 
     app.querySelector("#berita-next-page")?.addEventListener("click", () => {
       state.berita.page += 1;
       render();
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      scrollToTopSmooth(false);
     });
 
     app.querySelector("#berita-reset-filter")?.addEventListener("click", () => {
@@ -2134,39 +2160,51 @@ function bindViewEvents() {
       state.berita.category = "Semua";
       state.berita.month = "Semua";
       state.berita.page = 1;
-      render();
+      render({ isFilterUpdate: true, preserveScroll: true });
     });
   } else if (state.view === "kehadiran") {
     app.querySelector("#meeting-selector")?.addEventListener("change", (e) => {
       state.absensi.selectedMeetingId = e.target.value;
-      render();
+      render({ isFilterUpdate: true, preserveScroll: true });
     });
 
-    app.querySelector("#absensi-search")?.addEventListener("input", (e) => {
+    const absensiSearch = app.querySelector("#absensi-search");
+    absensiSearch?.addEventListener("input", (e) => {
       if (e.target.value.length > 120) e.target.value = e.target.value.slice(0, 120);
       state.absensi.search = e.target.value;
-      render({ keepFocusId: "absensi-search", selStart: e.target.selectionStart });
+      render({ keepFocusId: "absensi-search", selStart: e.target.selectionStart, isFilterUpdate: true, preserveScroll: true });
+    });
+    absensiSearch?.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && state.absensi.search) {
+        e.preventDefault();
+        state.absensi.search = "";
+        render({ keepFocusId: "absensi-search", selStart: 0, isFilterUpdate: true, preserveScroll: true });
+      }
+    });
+    app.querySelector("#absensi-search-clear")?.addEventListener("click", () => {
+      state.absensi.search = "";
+      render({ keepFocusId: "absensi-search", selStart: 0, isFilterUpdate: true, preserveScroll: true });
     });
 
     app.querySelector("#absensi-komisi")?.addEventListener("change", (e) => {
       state.absensi.komisi = e.target.value;
-      render();
+      render({ isFilterUpdate: true, preserveScroll: true });
     });
 
     app.querySelector("#absensi-fraksi")?.addEventListener("change", (e) => {
       state.absensi.fraksi = e.target.value;
-      render();
+      render({ isFilterUpdate: true, preserveScroll: true });
     });
 
     app.querySelector("#absensi-dapil")?.addEventListener("change", (e) => {
       state.absensi.dapil = e.target.value;
-      render();
+      render({ isFilterUpdate: true, preserveScroll: true });
     });
 
     app.querySelectorAll("[data-absensi-status]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.absensi.status = btn.getAttribute("data-absensi-status") || "Semua";
-        render();
+        render({ isFilterUpdate: true, preserveScroll: true });
       });
     });
 
@@ -2176,7 +2214,7 @@ function bindViewEvents() {
       state.absensi.komisi = "Semua";
       state.absensi.fraksi = "Semua";
       state.absensi.dapil = "Semua";
-      render();
+      render({ isFilterUpdate: true, preserveScroll: true });
     });
   } else if (state.view === "agenda-detail") {
     const agendaItem = state.jadwal.find((j) => j.id === state.agendaDetailId && j.status === "Terjadwal");
@@ -2193,16 +2231,28 @@ function bindViewEvents() {
       }
     });
   } else if (state.view === "agenda") {
-    app.querySelector("#agenda-search")?.addEventListener("input", (e) => {
+    const agendaSearch = app.querySelector("#agenda-search");
+    agendaSearch?.addEventListener("input", (e) => {
       if (e.target.value.length > 120) e.target.value = e.target.value.slice(0, 120);
       state.agenda.search = e.target.value;
-      render({ keepFocusId: "agenda-search", selStart: e.target.selectionStart });
+      render({ keepFocusId: "agenda-search", selStart: e.target.selectionStart, isFilterUpdate: true, preserveScroll: true });
+    });
+    agendaSearch?.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && state.agenda.search) {
+        e.preventDefault();
+        state.agenda.search = "";
+        render({ keepFocusId: "agenda-search", selStart: 0, isFilterUpdate: true, preserveScroll: true });
+      }
+    });
+    app.querySelector("#agenda-search-clear")?.addEventListener("click", () => {
+      state.agenda.search = "";
+      render({ keepFocusId: "agenda-search", selStart: 0, isFilterUpdate: true, preserveScroll: true });
     });
 
     app.querySelectorAll("[data-agenda-status]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.agenda.status = btn.getAttribute("data-agenda-status") || "Semua";
-        render();
+        render({ isFilterUpdate: true, preserveScroll: true });
       });
     });
   } else if (state.view === "signage") {
@@ -2319,6 +2369,7 @@ function render(opts = {}) {
     return;
   }
 
+  const prevScrollY = opts.preserveScroll ? window.scrollY : null;
   const routeKey = `${state.view}:${state.articleId}:${state.dewanDetailId}:${state.agendaDetailId}`;
   const isRouteChange = routeKey !== lastPublicRouteKey;
   lastPublicRouteKey = routeKey;
@@ -2339,6 +2390,7 @@ function render(opts = {}) {
     app.innerHTML = renderBeritaView();
   }
 
+  app.classList.toggle("no-stagger", Boolean(opts.isFilterUpdate));
   if (isRouteChange) {
     app.classList.remove("view-enter");
     void app.offsetWidth;
@@ -2346,16 +2398,19 @@ function render(opts = {}) {
   }
 
   bindViewEvents();
-  refreshPageMotion(app, { isRouteChange });
+  refreshPageMotion(app, { isRouteChange, isFilterUpdate: Boolean(opts.isFilterUpdate) });
 
   if (opts.keepFocusId) {
     const el = document.getElementById(opts.keepFocusId);
     if (el) {
-      el.focus();
+      el.focus({ preventScroll: true });
       if (typeof opts.selStart === "number" && typeof el.setSelectionRange === "function") {
         el.setSelectionRange(opts.selStart, opts.selStart);
       }
     }
+  }
+  if (prevScrollY !== null) {
+    window.scrollTo({ top: prevScrollY, behavior: "instant" });
   }
 }
 
@@ -2564,9 +2619,9 @@ function init() {
     const active = document.activeElement;
     const focusIds = new Set(["berita-search", "absensi-search", "agenda-search"]);
     if (active && focusIds.has(active.id)) {
-      render({ keepFocusId: active.id, selStart: active.selectionStart });
+      render({ keepFocusId: active.id, selStart: active.selectionStart, isFilterUpdate: true, preserveScroll: true });
     } else {
-      render();
+      render({ isFilterUpdate: !lastPublicRouteKey ? false : true, preserveScroll: true });
     }
   };
 

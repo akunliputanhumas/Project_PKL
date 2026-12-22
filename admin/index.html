@@ -23,7 +23,7 @@
   <div id="app-shell" class="hidden min-h-screen flex bg-canvas">
     <div
       id="sidebar-overlay"
-      class="fixed inset-0 z-30 bg-slate-950/40 backdrop-blur-[1px] hidden lg:hidden transition-opacity"
+      class="fixed inset-0 z-[35] bg-slate-950/40 backdrop-blur-[1px] hidden lg:hidden transition-opacity"
       aria-hidden="true"
     ></div>
 
@@ -61,7 +61,7 @@
         </button>
       </div>
 
-      <nav class="flex-1 px-2.5 py-3 space-y-0.5 overflow-y-auto" aria-label="Menu Modul">
+      <nav class="flex-1 px-2.5 py-3 space-y-0.5 overflow-y-auto overscroll-contain" aria-label="Menu Modul">
         <button type="button" class="nav-item" data-nav="dashboard">
           <svg viewBox="0 0 24 24" class="nav-icon w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect width="7" height="9" x="3" y="3" rx="1" /><rect width="7" height="5" x="14" y="3" rx="1" /><rect width="7" height="9" x="14" y="12" rx="1" /><rect width="7" height="5" x="3" y="16" rx="1" />
@@ -137,8 +137,14 @@
       </div>
     </aside>
 
+    <div
+      id="global-search-backdrop"
+      class="hidden fixed inset-0 z-[25] bg-slate-950/20 backdrop-blur-[1px] transition-opacity"
+      aria-hidden="true"
+    ></div>
+
     <div id="main-column" class="flex-1 flex flex-col min-w-0 lg:pl-60 bg-canvas">
-      <header id="topbar" class="sticky top-0 z-20 h-16 bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 sm:gap-4">
+      <header id="topbar" class="sticky top-0 z-30 h-16 bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 sm:gap-4">
         <div class="flex items-center gap-3 flex-1 min-w-0">
           <button
             id="sidebar-open-btn"
@@ -177,7 +183,7 @@
 
             <div
               id="global-search-popover"
-              class="hidden fixed sm:absolute left-4 right-4 sm:left-0 sm:right-0 top-[68px] sm:top-full sm:mt-1.5 bg-white border border-slate-300 rounded-lg shadow-elevated z-40 overflow-hidden"
+              class="hidden fixed sm:absolute left-4 right-4 sm:left-0 sm:right-0 top-[68px] sm:top-full sm:mt-1.5 bg-white border border-slate-300 rounded-lg shadow-elevated z-40 overflow-hidden overscroll-contain"
               role="region"
               aria-label="Hasil pencarian cepat"
             ></div>
@@ -289,7 +295,7 @@
     </div>
   </div>
 
-  <div id="search-suggestion-portal" class="hidden fixed z-40 bg-white border border-slate-300 rounded-lg shadow-elevated overflow-hidden" role="listbox" aria-label="Saran pencarian"></div>
+  <div id="search-suggestion-portal" class="hidden fixed z-40 bg-white border border-slate-300 rounded-lg shadow-elevated overflow-hidden overscroll-contain" role="listbox" aria-label="Saran pencarian"></div>
 
   <script type="module" src="/src/main.js"></script>
 </body>

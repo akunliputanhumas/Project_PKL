@@ -63,6 +63,7 @@ export const DEWAN_REF_CONFIG = [
 export function createDewanViews(ctx) {
   const { store, state, dom } = ctx;
   const navigate = (...a) => ctx.navigate(...a);
+  const preserveScroll = (...a) => (ctx.preserveScroll ? ctx.preserveScroll(...a) : a[0]?.());
   const requestLeaveForm = (...a) => ctx.requestLeaveForm(...a);
   const setInlineNotice = (...a) => ctx.setInlineNotice(...a);
   const flashButtonLabel = (...a) => ctx.flashButtonLabel(...a);
@@ -686,28 +687,28 @@ export function createDewanViews(ctx) {
     container.querySelector("#dewan-clear-ask")?.addEventListener("click", () => {
       state.dewan.confirmClearMeeting = true;
       state.dewan.confirmBulkHadir = false;
-      renderDewanAbsensiTab();
+      preserveScroll(() => renderDewanAbsensiTab());
     });
     container.querySelector("#dewan-clear-cancel")?.addEventListener("click", () => {
       state.dewan.confirmClearMeeting = false;
-      renderDewanAbsensiTab();
+      preserveScroll(() => renderDewanAbsensiTab());
     });
     container.querySelector("#dewan-clear-confirm")?.addEventListener("click", () => {
       if (!activeMeeting) return;
       state.dewan.confirmClearMeeting = false;
       store.clearMeetingAttendance(activeMeeting.id);
       setInlineNotice("Daftar hadir rapat berhasil dikosongkan.", { tone: "info", autoHideMs: 3000 });
-      renderDewanAbsensiTab();
+      preserveScroll(() => renderDewanAbsensiTab());
     });
 
     container.querySelector("#dewan-bulk-hadir-ask")?.addEventListener("click", () => {
       state.dewan.confirmBulkHadir = true;
       state.dewan.confirmClearMeeting = false;
-      renderDewanAbsensiTab();
+      preserveScroll(() => renderDewanAbsensiTab());
     });
     container.querySelector("#dewan-bulk-hadir-cancel")?.addEventListener("click", () => {
       state.dewan.confirmBulkHadir = false;
-      renderDewanAbsensiTab();
+      preserveScroll(() => renderDewanAbsensiTab());
     });
     container.querySelector("#dewan-bulk-hadir-confirm")?.addEventListener("click", () => {
       if (!activeMeeting) return;
@@ -719,7 +720,7 @@ export function createDewanViews(ctx) {
         verifiedBy: store.getBranding().roleLabel || "Admin Sekretariat"
       });
       setInlineNotice(`${targets.length} anggota dewan ditandai Hadir sekaligus.`, { tone: "success", autoHideMs: 3200 });
-      renderDewanAbsensiTab();
+      preserveScroll(() => renderDewanAbsensiTab());
     });
 
     const absensiSearchEl = container.querySelector("#dewan-absensi-search");
@@ -1195,7 +1196,7 @@ export function createDewanViews(ctx) {
     container.innerHTML = `
       <div class="space-y-5">
         <!-- Form Tambah / Ubah Anggota Dewan -->
-        <section aria-label="Formulir Data Anggota Dewan" class="bg-white border border-slate-300 rounded-lg shadow-panel p-5">
+        <section id="dewan-master-form-section" aria-label="Formulir Data Anggota Dewan" class="scroll-mt-20 bg-white border border-slate-300 rounded-lg shadow-panel p-5">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h2 class="text-base font-bold text-parliament-900">${editing ? `Ubah Data: ${esc(editing.nama)}` : "Tambah Anggota Dewan"}</h2>
             <div class="flex items-center gap-2">
@@ -1586,7 +1587,8 @@ export function createDewanViews(ctx) {
         state.dewan.editingId = btn.getAttribute("data-dewan-edit");
         state.dewan.confirmDeleteId = null;
         renderDewanMasterTab();
-        document.getElementById("dw-nama")?.focus();
+        document.getElementById("dewan-master-form-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        document.getElementById("dw-nama")?.focus({ preventScroll: true });
       });
     });
     body.querySelectorAll("[data-dewan-ask-del]").forEach((btn) => {
@@ -2128,6 +2130,7 @@ export function createDewanViews(ctx) {
     renderDewanMasterTab,
     renderDewanMasterListOnly,
     renderDewanReferensiTab,
+    renderDewanReferensiCardsOnly,
     openDewanDetailPage,
     renderDewanDetailPageView
   };

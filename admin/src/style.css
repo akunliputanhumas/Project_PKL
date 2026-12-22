@@ -32,6 +32,26 @@
     cursor: default;
   }
 
+  html.scroll-locked,
+  body.scroll-locked,
+  html.editor-focus-locked,
+  body.editor-focus-locked {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  input,
+  textarea,
+  select,
+  [contenteditable="true"] {
+    scroll-margin-top: 88px;
+  }
+
+  input[type="search"]::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
   input,
   textarea,
   [contenteditable="true"] {
@@ -201,7 +221,7 @@
   }
 
   .kanban-lane-body {
-    @apply p-2.5 space-y-2.5 flex-1 xl:overflow-y-auto;
+    @apply p-2.5 space-y-2.5 flex-1 xl:overflow-y-auto overscroll-contain;
   }
 
   .kanban-lane.is-drag-over {
@@ -292,6 +312,7 @@
   border: 0;
   background-color: #EDEAE2;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .editor-shell.is-focus-mode .editor-page {

@@ -71,7 +71,7 @@ export function createPeliputViews(ctx) {
         </div>
 
         <!-- Form Tambah / Edit Langsung di Halaman -->
-        <section aria-label="Formulir Anggota Tim Peliput" class="bg-white border border-slate-300 rounded-lg shadow-panel p-5">
+        <section id="peliput-form-section" aria-label="Formulir Anggota Tim Peliput" class="scroll-mt-20 bg-white border border-slate-300 rounded-lg shadow-panel p-5">
           <div class="flex items-center justify-between gap-2 mb-4">
             <h2 class="text-base font-bold text-parliament-900">${editing ? `Ubah Data: ${esc(editing.nama)}` : "Tambah Anggota Peliput"}</h2>
             ${editing ? `<button type="button" id="peliput-cancel-edit" class="btn-ghost text-xs">Batal Ubah</button>` : ""}
@@ -296,7 +296,8 @@ export function createPeliputViews(ctx) {
         state.peliput.editingId = btn.getAttribute("data-peliput-edit");
         state.peliput.confirmDeleteId = null;
         renderPeliputView();
-        document.getElementById("pel-nama")?.focus();
+        document.getElementById("peliput-form-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        document.getElementById("pel-nama")?.focus({ preventScroll: true });
       });
     });
 

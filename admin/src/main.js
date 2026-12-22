@@ -161,6 +161,7 @@ const { STAGES } = CONSTANTS;
     globalSearchShortcut: document.getElementById("global-search-shortcut"),
     globalSearchClear: document.getElementById("global-search-clear"),
     globalSearchPopover: document.getElementById("global-search-popover"),
+    globalSearchBackdrop: document.getElementById("global-search-backdrop"),
     main: document.getElementById("main-content"),
     searchSuggestionPortal: document.getElementById("search-suggestion-portal"),
     inlineStatusBar: document.getElementById("inline-status-bar"),
@@ -266,15 +267,42 @@ const { STAGES } = CONSTANTS;
     }, duration);
   }
 
-  /* Sidebar Mobile Drawer */
+  const activeScrollLocks = new Set();
+
+  function lockBodyScroll(key) {
+    if (!key) return;
+    activeScrollLocks.add(key);
+    document.documentElement.classList.add("scroll-locked");
+    document.body.classList.add("scroll-locked");
+  }
+
+  function unlockBodyScroll(key) {
+    if (key) activeScrollLocks.delete(key);
+    else activeScrollLocks.clear();
+    if (activeScrollLocks.size === 0) {
+      document.documentElement.classList.remove("scroll-locked");
+      document.body.classList.remove("scroll-locked");
+    }
+  }
+
+  function preserveScroll(fn) {
+    const prevY = window.scrollY;
+    fn();
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: prevY, behavior: "instant" });
+    });
+  }
+
   function openSidebar() {
     dom.sidebar.classList.remove("-translate-x-full");
     dom.sidebarOverlay.classList.remove("hidden");
+    lockBodyScroll("sidebar");
   }
 
   function closeSidebar() {
     dom.sidebar.classList.add("-translate-x-full");
     dom.sidebarOverlay.classList.add("hidden");
+    unlockBodyScroll("sidebar");
   }
 
   function resolvePrimaryNav(viewName, fallback = "dashboard") {
@@ -423,9 +451,11 @@ const { STAGES } = CONSTANTS;
     state.globalScope = isDewanContext ? "dewan" : "jadwal";
     if (dom.globalSearch) {
       dom.globalSearch.placeholder = isDewanContext
-        ? "Cari anggota dewan..."
-        : "Cari jadwal liputan...";
+        ? "Cari anggota dewan, fraksi, komisi, atau dapil..."
+        : "Cari jadwal liputan, berita, lokasi, atau tim peliput...";
     }
+    document.documentElement.classList.remove("editor-focus-locked");
+    document.body.classList.remove("editor-focus-locked");
 
     if (extra.category && viewName === "jadwal") {
       state.jadwal.category = extra.category;
@@ -598,6 +628,10 @@ const { STAGES } = CONSTANTS;
     dom.appShell?.classList.add("hidden");
     dom.authLoginScreen?.classList.remove("hidden");
     closeSidebar();
+    closeGlobalSearchPopover();
+    closeSearchSuggestions();
+    document.documentElement.classList.remove("editor-focus-locked");
+    document.body.classList.remove("editor-focus-locked");
 
     if (authState === "checking") {
       lastAppliedAuthState = "checking";
@@ -665,6 +699,9 @@ const { STAGES } = CONSTANTS;
     flashButtonLabel,
     openSidebar,
     closeSidebar,
+    lockBodyScroll,
+    unlockBodyScroll,
+    preserveScroll,
     navigate,
     updateNavUI,
     requestLeaveForm,
@@ -696,23 +733,27 @@ const { STAGES } = CONSTANTS;
     repositionActiveSuggestion,
     closeSearchSuggestions,
     closeGlobalSearchPopover,
-    handleGlobalSearchInput
+    handleGlobalSearchInput,
+    handleGlobalSearchKeydown
   } = searchCtrl;
   const {
     renderDashboard,
     renderJadwal,
+    renderJadwalListOnly,
     renderProduksi,
+    renderProduksiBoardOnly,
     handleMoveItemStage,
     openNewsComposer,
     renderEditorBeritaView
   } = liputanViews;
-  const { renderArsip, renderLaporan } = arsipLaporanViews;
+  const { renderArsip, renderArsipBodyOnly, renderLaporan } = arsipLaporanViews;
   const { renderPeliputView, renderPeliputListOnly } = peliputViews;
   const {
     renderDewanView,
     renderRapatFormPageView,
     syncDewanAbsensiLive,
     renderDewanMasterListOnly,
+    renderDewanReferensiCardsOnly,
     renderDewanDetailPageView
   } = dewanViews;
   const {
@@ -955,15 +996,17 @@ const { STAGES } = CONSTANTS;
     dom.globalSearch?.addEventListener("focus", (e) => {
       handleGlobalSearchInput(e.target.value, { forceOpen: true });
     });
-    dom.globalSearch?.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") closeGlobalSearchPopover();
+    dom.globalSearch?.addEventListener("keydown", handleGlobalSearchKeydown);
+    dom.globalSearchBackdrop?.addEventListener("click", () => {
+      closeGlobalSearchPopover();
+      dom.globalSearch?.blur();
     });
     dom.globalSearchClear?.addEventListener("click", (e) => {
       e.stopPropagation();
       dom.globalSearch.value = "";
       toggleSearchHint();
       handleGlobalSearchInput("", { forceOpen: true });
-      dom.globalSearch.focus();
+      dom.globalSearch.focus({ preventScroll: true });
     });
     document.addEventListener("click", (e) => {
       if (
@@ -1015,17 +1058,34 @@ const { STAGES } = CONSTANTS;
 
     window.addEventListener("resize", () => {
       repositionActiveSuggestion();
+      if (window.innerWidth >= 1024 && !dom.sidebarOverlay?.classList.contains("hidden")) {
+        closeSidebar();
+      }
     });
-    window.addEventListener("scroll", () => {
-      repositionActiveSuggestion();
+    window.addEventListener("scroll", (e) => {
+      if (dom.searchSuggestionPortal && !dom.searchSuggestionPortal.classList.contains("hidden")) {
+        if (e.target && dom.searchSuggestionPortal.contains(e.target)) return;
+        closeSearchSuggestions();
+      }
     }, true);
 
     document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (!dom.sidebarOverlay?.classList.contains("hidden")) {
+          closeSidebar();
+          return;
+        }
+        if (dom.globalSearchPopover && !dom.globalSearchPopover.classList.contains("hidden")) {
+          closeGlobalSearchPopover();
+          dom.globalSearch?.blur();
+          return;
+        }
+      }
       if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = (document.activeElement?.tagName || "").toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select" || document.activeElement?.isContentEditable) return;
       e.preventDefault();
-      dom.globalSearch?.focus();
+      dom.globalSearch?.focus({ preventScroll: true });
     });
 
     store.onError((msg) => {
@@ -1041,14 +1101,25 @@ const { STAGES } = CONSTANTS;
       applyBrandingUI(branding);
     });
 
+    const INLINE_SEARCH_IDS = new Set([
+      "jadwal-search-input",
+      "kanban-search-input",
+      "arsip-search-input",
+      "peliput-search-input",
+      "dewan-absensi-search",
+      "dewan-master-search",
+      "dewan-ref-search"
+    ]);
+
     const isInlineFormActive = () => {
       const active = document.activeElement;
-      if (active && active.closest && active.closest("#peliput-page-form, #dewan-master-form, [data-meta-add-form], [data-meta-edit-form], [data-absen-note-form]")) {
+      if (active && active.closest && active.closest("#peliput-page-form, #dewan-master-form, [data-meta-add-form], [data-meta-edit-form], [data-absen-note-form], #arsip-add-cat-form, [data-cat-edit-form]")) {
         return true;
       }
       if (state.view === "peliput" && state.peliput.editingId) return true;
       if (state.view === "dewan" && state.dewan.tab === "master" && state.dewan.editingId) return true;
       if (state.view === "dewan" && state.dewan.tab === "referensi" && state.dewan.refEditing) return true;
+      if (state.view === "arsip" && state.arsip.editingCatId) return true;
       return false;
     };
 
@@ -1063,13 +1134,18 @@ const { STAGES } = CONSTANTS;
           syncDewanAbsensiLive();
           return;
         }
-        if (isInlineFormActive()) {
+        const activeId = document.activeElement?.id || "";
+        if (INLINE_SEARCH_IDS.has(activeId) || isInlineFormActive()) {
           updateNavUI();
-          if (state.view === "peliput") renderPeliputListOnly();
-          else if (state.view === "dewan" && state.dewan.tab === "master") renderDewanMasterListOnly();
+          if (state.view === "jadwal") renderJadwalListOnly?.();
+          else if (state.view === "produksi") renderProduksiBoardOnly?.();
+          else if (state.view === "arsip") renderArsipBodyOnly?.();
+          else if (state.view === "peliput") renderPeliputListOnly?.();
+          else if (state.view === "dewan" && state.dewan.tab === "master") renderDewanMasterListOnly?.();
+          else if (state.view === "dewan" && state.dewan.tab === "referensi") renderDewanReferensiCardsOnly?.();
           return;
         }
-        renderCurrentView();
+        preserveScroll(() => renderCurrentView());
       }
     });
 

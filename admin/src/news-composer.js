@@ -133,7 +133,7 @@ export function renderNewsComposerPage({
 
   container.innerHTML = `
     <div class="space-y-4">
-      <div class="sticky top-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-[#F4F2EC]/95 backdrop-blur border-b border-slate-300/80 flex flex-wrap items-center justify-between gap-3">
+      <div class="sticky top-16 z-10 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3 bg-[#F4F2EC]/95 backdrop-blur border-b border-slate-300/80 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
           <button type="button" id="nc-back-list" class="btn-secondary text-xs py-1.5 px-3 min-h-[34px] shrink-0">
             &larr; Kembali
@@ -313,7 +313,7 @@ export function renderNewsComposerPage({
           </div>
         </div>
 
-        <aside class="xl:col-span-4 space-y-4 xl:sticky xl:top-[68px] min-w-0">
+        <aside class="xl:col-span-4 space-y-4 xl:sticky xl:top-[132px] min-w-0">
           <section class="bg-white border border-slate-300/90 rounded-lg shadow-panel overflow-hidden">
             <div class="bg-slate-50 text-slate-900 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2">
               <div class="flex items-center gap-1.5">

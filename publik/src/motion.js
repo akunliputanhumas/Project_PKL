@@ -41,6 +41,14 @@ export function initSmoothScroll() {
   return lenisInstance;
 }
 
+export function stopSmoothScroll() {
+  lenisInstance?.stop();
+}
+
+export function startSmoothScroll() {
+  lenisInstance?.start();
+}
+
 export function scrollToTopSmooth(instant = true) {
   if (lenisInstance) {
     lenisInstance.scrollTo(0, { immediate: Boolean(instant) });
@@ -71,99 +79,101 @@ function clearMotionBindings() {
   }
 }
 
-export function refreshPageMotion(rootEl, { isRouteChange = true } = {}) {
+export function refreshPageMotion(rootEl, { isRouteChange = true, isFilterUpdate = false } = {}) {
   clearMotionBindings();
   if (!rootEl || prefersReducedMotion()) return;
 
-  gsapCtx = gsap.context(() => {
-    const heroTargets = rootEl.querySelectorAll("[data-gsap-hero]");
-    if (heroTargets.length && isRouteChange) {
-      gsap.fromTo(
-        heroTargets,
-        { opacity: 0, y: 18 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.56,
-          stagger: 0.08,
-          ease: "power3.out",
-          clearProps: "transform,opacity"
-        }
-      );
-    }
-
-    const heroParallax = rootEl.querySelector("[data-gsap-parallax]");
-    if (heroParallax) {
-      const triggerEl = heroParallax.closest("article") || heroParallax.parentElement;
-      gsap.fromTo(
-        heroParallax,
-        { yPercent: -3, scale: 1.04 },
-        {
-          yPercent: 6,
-          scale: 1.04,
-          ease: "none",
-          scrollTrigger: {
-            trigger: triggerEl,
-            start: "top bottom",
-            end: "bottom top",
-            scrub: true
-          }
-        }
-      );
-    }
-
-    const revealItems = Array.from(rootEl.querySelectorAll("[data-gsap-reveal]"));
-    if (revealItems.length) {
-      const viewportH = window.innerHeight || 900;
-      const belowFold = [];
-      const aboveFold = [];
-
-      revealItems.forEach((el) => {
-        const rect = el.getBoundingClientRect();
-        if (rect.top > viewportH * 0.96) {
-          belowFold.push(el);
-        } else {
-          aboveFold.push(el);
-        }
-      });
-
-      if (aboveFold.length && isRouteChange) {
+  if (!isFilterUpdate) {
+    gsapCtx = gsap.context(() => {
+      const heroTargets = rootEl.querySelectorAll("[data-gsap-hero]");
+      if (heroTargets.length && isRouteChange) {
         gsap.fromTo(
-          aboveFold,
-          { opacity: 0, y: 14 },
+          heroTargets,
+          { opacity: 0, y: 18 },
           {
             opacity: 1,
             y: 0,
-            duration: 0.45,
-            stagger: 0.045,
-            ease: "power2.out",
+            duration: 0.56,
+            stagger: 0.08,
+            ease: "power3.out",
             clearProps: "transform,opacity"
           }
         );
       }
 
-      if (belowFold.length) {
-        gsap.set(belowFold, { opacity: 0, y: 22 });
-        ScrollTrigger.batch(belowFold, {
-          start: "top 93%",
-          once: true,
-          onEnter: (batch) => {
-            gsap.to(batch, {
-              opacity: 1,
-              y: 0,
-              duration: 0.52,
-              stagger: 0.06,
-              ease: "power3.out",
-              overwrite: true,
-              clearProps: "transform,opacity"
-            });
+      const heroParallax = rootEl.querySelector("[data-gsap-parallax]");
+      if (heroParallax) {
+        const triggerEl = heroParallax.closest("article") || heroParallax.parentElement;
+        gsap.fromTo(
+          heroParallax,
+          { yPercent: -3, scale: 1.04 },
+          {
+            yPercent: 6,
+            scale: 1.04,
+            ease: "none",
+            scrollTrigger: {
+              trigger: triggerEl,
+              start: "top bottom",
+              end: "bottom top",
+              scrub: true
+            }
+          }
+        );
+      }
+
+      const revealItems = Array.from(rootEl.querySelectorAll("[data-gsap-reveal]"));
+      if (revealItems.length) {
+        const viewportH = window.innerHeight || 900;
+        const belowFold = [];
+        const aboveFold = [];
+
+        revealItems.forEach((el) => {
+          const rect = el.getBoundingClientRect();
+          if (rect.top > viewportH * 0.96) {
+            belowFold.push(el);
+          } else {
+            aboveFold.push(el);
           }
         });
-      }
-    }
-  }, rootEl);
 
-  ScrollTrigger.refresh();
+        if (aboveFold.length && isRouteChange) {
+          gsap.fromTo(
+            aboveFold,
+            { opacity: 0, y: 14 },
+            {
+              opacity: 1,
+              y: 0,
+              duration: 0.45,
+              stagger: 0.045,
+              ease: "power2.out",
+              clearProps: "transform,opacity"
+            }
+          );
+        }
+
+        if (belowFold.length) {
+          gsap.set(belowFold, { opacity: 0, y: 22 });
+          ScrollTrigger.batch(belowFold, {
+            start: "top 93%",
+            once: true,
+            onEnter: (batch) => {
+              gsap.to(batch, {
+                opacity: 1,
+                y: 0,
+                duration: 0.52,
+                stagger: 0.06,
+                ease: "power3.out",
+                overwrite: true,
+                clearProps: "transform,opacity"
+              });
+            }
+          });
+        }
+      }
+    }, rootEl);
+
+    ScrollTrigger.refresh();
+  }
 
   const tickerEl = rootEl.querySelector("[data-motion-ticker]");
   if (tickerEl && isRouteChange) {
