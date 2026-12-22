@@ -3,9 +3,9 @@
 @tailwind utilities;
 
 :root {
-  --surface-canvas: #FFFFFF;
+  --surface-canvas: #F4F6F9;
   --surface-panel: #FFFFFF;
-  --surface-subtle: #F8F8F6;
+  --surface-subtle: #F8FAFC;
   --surface-rail: #0B1F3A;
   --border-hairline: #E2E8F0;
   --border-strong: #CBD5E1;
@@ -14,7 +14,7 @@
   --accent-crimson: #8C1D24;
   --accent-gold: #C99D44;
   --ink-primary: #111827;
-  --ink-secondary: #374151;
+  --ink-secondary: #334155;
   --ink-muted: #64748B;
   --ease-ui: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-fast: cubic-bezier(0.2, 0, 0, 1);
@@ -386,7 +386,18 @@
 }
 
 .article-prose p {
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.3rem;
+}
+
+.article-prose > p:first-of-type::first-letter {
+  font-family: "Newsreader", Georgia, serif;
+  float: left;
+  font-size: 3.4rem;
+  line-height: 0.84;
+  font-weight: 700;
+  color: #0B1F3A;
+  padding-right: 0.55rem;
+  padding-top: 0.18rem;
 }
 
 #app h1,
@@ -420,10 +431,10 @@
 
 .article-prose blockquote {
   border-left: 3px solid #8C1D24;
-  background-color: #FAF8F4;
+  background-color: #F8FAFC;
   padding: 0.9rem 1.25rem;
   margin: 1.5rem 0;
-  color: #292524;
+  color: #1E293B;
   font-family: "Newsreader", Georgia, serif;
   font-size: 1.12rem;
   line-height: 1.72;
@@ -550,11 +561,38 @@ body.signage-mode #public-app {
 
 .news-section-title::before {
   content: "";
-  width: 0.45rem;
+  width: 0.42rem;
   height: 0.85rem;
   border-radius: 1px;
   background-color: #8C1D24;
   flex-shrink: 0;
+}
+
+.news-sheet {
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 2px;
+}
+
+.news-photo-frame {
+  position: relative;
+  overflow: hidden;
+  background-color: #E2E8F0;
+  border-radius: 2px;
+}
+
+.news-photo-frame img,
+.news-hero-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 420ms var(--ease-ui);
+}
+
+.group:hover .news-photo-frame img,
+.group:hover .news-hero-media img {
+  transform: scale(1.035);
 }
 
 .komisi-chevron {
