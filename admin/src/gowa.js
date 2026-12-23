@@ -135,6 +135,30 @@ function buildDirectHeaders(cfg, extra = {}) {
   return headers;
 }
 
+async function callFonnteProxy(payload, authToken) {
+  if (!authToken) {
+    throw new Error("Sesi autentikasi admin diperlukan untuk terhubung ke Fonnte.");
+  }
+  const res = await fetchWithTimeout(
+    "/api/fonnte",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify(payload)
+    },
+    18000,
+    "Fonnte"
+  );
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.ok === false) {
+    throw new Error(data?.error || data?.reason || `Permintaan Fonnte gagal (HTTP ${res.status}).`);
+  }
+  return data;
+}
+
 export async function testGowaConnection(cfgInput = null, authToken = "") {
   const cfg = cfgInput || getGowaConfig();
   if (cfg.provider === "fonnte") {
@@ -142,29 +166,19 @@ export async function testGowaConnection(cfgInput = null, authToken = "") {
     if (token.length < 8) {
       throw new Error("Masukkan Token Perangkat Fonnte terlebih dahulu.");
     }
-    const res = await fetchWithTimeout(
-      "https://api.fonnte.com/device",
-      {
-        method: "POST",
-        headers: { Authorization: token }
-      },
-      18000,
-      "Fonnte"
-    );
-    const data = await res.json().catch(() => null);
-    if (!res.ok || data?.status === false) {
-      throw new Error(data?.reason || data?.detail || `Token Fonnte ditolak (HTTP ${res.status}).`);
-    }
-    const connected = String(data?.device_status || "").toLowerCase() !== "disconnect";
+    const data = await callFonnteProxy({ action: "device", token }, authToken);
+    const dev = data?.device || {};
     return {
       ok: true,
       provider: "fonnte",
-      devices: connected
+      devices: data?.connected
         ? [{
-            device: String(data?.device || "").trim(),
-            name: String(data?.name || data?.device || "Perangkat Fonnte").trim(),
-            status: String(data?.device_status || "connect").trim(),
-            quota: data?.quota
+            device: String(dev.device || "").trim(),
+            name: String(dev.name || dev.device || "Perangkat Fonnte").trim(),
+            status: String(dev.status || "connect").trim(),
+            quota: dev.quota,
+            package: String(dev.package || "").trim(),
+            expired: String(dev.expired || "").trim()
           }]
         : []
     };
@@ -201,30 +215,8 @@ export async function fetchGowaGroups(cfgInput = null, authToken = "") {
     if (token.length < 8) {
       throw new Error("Masukkan Token Perangkat Fonnte terlebih dahulu.");
     }
-    await fetchWithTimeout(
-      "https://api.fonnte.com/fetch-group",
-      { method: "POST", headers: { Authorization: token } },
-      18000,
-      "Fonnte"
-    ).catch(() => null);
-    const res = await fetchWithTimeout(
-      "https://api.fonnte.com/get-whatsapp-group",
-      { method: "POST", headers: { Authorization: token } },
-      18000,
-      "Fonnte"
-    );
-    const data = await res.json().catch(() => null);
-    if (!res.ok || data?.status === false) {
-      throw new Error(data?.reason || data?.detail || `Gagal memuat daftar grup WA dari Fonnte (HTTP ${res.status}).`);
-    }
-    const rawList = Array.isArray(data?.data) ? data.data : [];
-    return rawList
-      .map((g) => ({
-        jid: String(g?.id || g?.jid || "").trim(),
-        name: String(g?.name || g?.subject || "Grup WhatsApp").trim(),
-        participantCount: Number(g?.participant_count || g?.participants || 0)
-      }))
-      .filter((g) => g.jid);
+    const data = await callFonnteProxy({ action: "groups", token }, authToken);
+    return Array.isArray(data?.groups) ? data.groups : [];
   }
 
   if (cfg.mode === "proxy") {
@@ -273,25 +265,8 @@ export async function sendGowaText({ target, message, authToken = "", cfgInput =
     if (token.length < 8) throw new Error("Token Perangkat Fonnte belum diatur di Pengaturan.");
     const fTarget = normalizeFonnteTarget(target);
     if (!fTarget) throw new Error("Nomor WhatsApp atau ID grup tujuan tidak valid.");
-    const fd = new FormData();
-    fd.append("target", fTarget);
-    fd.append("message", cleanMsg);
-    fd.append("countryCode", "62");
-    const res = await fetchWithTimeout(
-      "https://api.fonnte.com/send",
-      {
-        method: "POST",
-        headers: { Authorization: token },
-        body: fd
-      },
-      18000,
-      "Fonnte"
-    );
-    const data = await res.json().catch(() => null);
-    if (!res.ok || data?.status === false) {
-      throw new Error(data?.reason || data?.detail || `Gagal mengirim pesan melalui Fonnte (HTTP ${res.status}).`);
-    }
-    return { ok: true, provider: "fonnte", results: data };
+    const data = await callFonnteProxy({ action: "send", token, target: fTarget, message: cleanMsg }, authToken);
+    return { ok: true, provider: "fonnte", results: data?.results || data };
   }
 
   const phone = normalizeGowaTarget(target);
@@ -339,26 +314,11 @@ export async function sendGowaImage({ target, imageUrl, caption, authToken = "",
     const fTarget = normalizeFonnteTarget(target);
     if (!fTarget) throw new Error("Nomor WhatsApp atau ID grup tujuan tidak valid.");
     try {
-      const fd = new FormData();
-      fd.append("target", fTarget);
-      fd.append("message", cleanCaption);
-      fd.append("url", cleanUrl);
-      fd.append("countryCode", "62");
-      const res = await fetchWithTimeout(
-        "https://api.fonnte.com/send",
-        {
-          method: "POST",
-          headers: { Authorization: token },
-          body: fd
-        },
-        18000,
-        "Fonnte"
+      const data = await callFonnteProxy(
+        { action: "send", token, target: fTarget, message: cleanCaption, url: cleanUrl },
+        authToken
       );
-      const data = await res.json().catch(() => null);
-      if (!res.ok || data?.status === false) {
-        throw new Error(data?.reason || data?.detail || `HTTP ${res.status}`);
-      }
-      return { ok: true, provider: "fonnte", results: data };
+      return { ok: true, provider: "fonnte", results: data?.results || data };
     } catch {
       return sendGowaText({ target, message: cleanCaption, authToken, cfgInput: cfg });
     }

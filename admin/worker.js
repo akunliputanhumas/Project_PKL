@@ -1,4 +1,5 @@
 import { onRequestGet as onGowaGet, onRequestPost as onGowaPost } from "./functions/api/gowa.js";
+import { onRequestPost as onFonntePost } from "./functions/api/fonnte.js";
 import { onRequestPost as onWebhookPost } from "./functions/api/gowa-webhook.js";
 import { onRequestPost as onAiDraftPost } from "./functions/api/ai-draft.js";
 import { onRequestPost as onStoragePost, onRequestDelete as onStorageDelete } from "./functions/api/storage.js";
@@ -14,6 +15,11 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const pathname = url.pathname;
+
+    if (pathname === "/api/fonnte") {
+      if (request.method === "POST") return onFonntePost({ request, env, ctx });
+      return methodNotAllowed();
+    }
 
     if (pathname === "/api/gowa") {
       if (request.method === "GET") return onGowaGet({ request, env, ctx });

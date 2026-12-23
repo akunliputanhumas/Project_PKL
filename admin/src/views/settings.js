@@ -180,7 +180,7 @@ export function createSettingsView(ctx) {
                 <a href="https://md.fonnte.com/new/device.php" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-parliament-900 hover:underline">Ambil Token di Fonnte &rarr;</a>
               </div>
               <input id="fonnte-token-input" name="fonnteToken" type="password" autocomplete="off" maxlength="200" value="${esc(gowaCfg.fonnteToken || "")}" placeholder="Tempel Device Token dari menu Device di dashboard Fonnte" class="field-input font-mono text-xs" />
-              <p class="mt-1 text-[11.5px] text-slate-500">Daftar gratis di fonnte.com &rarr; tautkan WhatsApp dengan scan QR sekali &rarr; salin Device Token ke kolom ini. Tidak perlu server atau Docker.</p>
+              <p class="mt-1 text-[11.5px] text-slate-500">Jika sudah punya perangkat Fonnte yang berstatus Connect, langsung tempel Device Token perangkat tersebut (tidak perlu tambah perangkat baru).</p>
             </div>
 
             <div data-field-group id="gowa-mode-wrap" class="${gowaCfg.provider !== "gowa" ? "hidden" : ""}">
@@ -525,10 +525,12 @@ export function createSettingsView(ctx) {
         const count = res.devices.length;
         const first = res.devices[0];
         const firstName = first?.name || first?.device || first?.jid || "";
+        const deviceNum = first?.device && first?.name && first.device !== first.name ? ` · ${first.device}` : "";
+        const pkgInfo = first?.package ? ` · Paket ${first.package}` : "";
         const quotaInfo = first?.quota !== undefined && first?.quota !== "" ? ` · Sisa kuota: ${first.quota}` : "";
         showGowaSettingsStatus(
           count > 0
-            ? `Terhubung ke ${prov} (${firstName || `${count} perangkat aktif`}${quotaInfo}).`
+            ? `Terhubung ke ${prov} (${firstName || `${count} perangkat aktif`}${deviceNum}${pkgInfo}${quotaInfo}).`
             : `${prov} merespons, tetapi perangkat WhatsApp belum tersambung (pindai QR terlebih dahulu).`,
           count > 0 ? "success" : "info"
         );
