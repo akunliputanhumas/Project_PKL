@@ -724,69 +724,61 @@ body.signage-mode #public-app { max-width: 100%; padding: 0; margin: 0; }
   scrollbar-width: thin;
 }
 
-.cyl-stage {
+.spotlight-stage {
   position: relative;
   width: 100%;
   max-width: 100%;
-  height: 300px;
+  height: 342px;
   overflow: hidden;
-  perspective: 1100px;
-  perspective-origin: 50% 48%;
   user-select: none;
   touch-action: pan-y;
   cursor: grab;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
 }
 
-@media (min-width: 400px) { .cyl-stage { height: 320px; } }
-@media (min-width: 640px) { .cyl-stage { height: 415px; } }
-.cyl-stage.is-tv { height: 310px; }
-@media (min-width: 640px) { .cyl-stage.is-tv { height: 455px; } }
-.cyl-stage:active { cursor: grabbing; }
+@media (min-width: 480px) { .spotlight-stage { height: 372px; } }
+@media (min-width: 768px) { .spotlight-stage { height: 405px; } }
+.spotlight-stage.is-tv { height: 356px; }
+@media (min-width: 768px) { .spotlight-stage.is-tv { height: 445px; } }
+.spotlight-stage:active { cursor: grabbing; }
 
-.cyl-ring {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-  will-change: transform;
-}
-
-.cyl-card {
+.spotlight-card {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 128px;
-  height: 206px;
-  margin-left: -64px;
-  margin-top: -103px;
-  backface-visibility: visible;
-  transform-style: preserve-3d;
-  transition: border-color 180ms ease, box-shadow 180ms ease;
-  will-change: transform, opacity;
+  width: 204px;
+  height: 294px;
+  will-change: transform, opacity, filter;
 }
 
-@media (min-width: 400px) {
-  .cyl-card {
-    width: 142px;
-    height: 224px;
-    margin-left: -71px;
-    margin-top: -112px;
+@media (min-width: 480px) {
+  .spotlight-card {
+    width: 224px;
+    height: 320px;
   }
 }
 
-@media (min-width: 640px) {
-  .cyl-card {
-    width: 194px;
-    height: 288px;
-    margin-left: -97px;
-    margin-top: -144px;
+@media (min-width: 768px) {
+  .spotlight-card {
+    width: 244px;
+    height: 348px;
   }
 
-  .cyl-stage.is-tv .cyl-card {
-    width: 214px;
-    height: 312px;
-    margin-left: -107px;
-    margin-top: -156px;
+  .spotlight-stage.is-tv .spotlight-card {
+    width: 268px;
+    height: 382px;
   }
+}
+
+@keyframes spotlightProgress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.spotlight-progress-bar {
+  transform-origin: left center;
+  animation: spotlightProgress var(--spot-ms, 2800ms) linear forwards;
 }
 
 /* ==========================================================================
@@ -951,37 +943,37 @@ html.dark .skeleton-line {
 }
 
 /* Dark-mode typography & neutral surface reconciliation for non-signage pages */
-html.dark body:not(.signage-mode) #public-app .bg-white:not([data-cylinder-root] *) { background-color: #141417; }
-html.dark body:not(.signage-mode) #public-app .bg-zinc-50:not([data-cylinder-root] *),
-html.dark body:not(.signage-mode) #public-app .bg-slate-50:not([data-cylinder-root] *) { background-color: #18181B; }
-html.dark body:not(.signage-mode) #public-app .bg-slate-100:not([data-cylinder-root] *),
-html.dark body:not(.signage-mode) #public-app .bg-zinc-100:not([data-cylinder-root] *) { background-color: #1F1F24; }
+html.dark body:not(.signage-mode) #public-app .bg-white:not([data-spotlight-root] *) { background-color: #141417; }
+html.dark body:not(.signage-mode) #public-app .bg-zinc-50:not([data-spotlight-root] *),
+html.dark body:not(.signage-mode) #public-app .bg-slate-50:not([data-spotlight-root] *) { background-color: #18181B; }
+html.dark body:not(.signage-mode) #public-app .bg-slate-100:not([data-spotlight-root] *),
+html.dark body:not(.signage-mode) #public-app .bg-zinc-100:not([data-spotlight-root] *) { background-color: #1F1F24; }
 html.dark body:not(.signage-mode) #public-app .hover\:bg-slate-50:hover,
 html.dark body:not(.signage-mode) #public-app .hover\:bg-zinc-50:hover { background-color: #1E1E23; }
 html.dark body:not(.signage-mode) #public-app .from-white { --tw-gradient-from: #141417 var(--tw-gradient-from-position); }
 html.dark body:not(.signage-mode) #public-app .via-white\/80 { --tw-gradient-stops: var(--tw-gradient-from), rgba(20, 20, 23, 0.85) var(--tw-gradient-via-position), var(--tw-gradient-to); }
 
-html.dark body:not(.signage-mode) #public-app .border-zinc-200:not([data-cylinder-root] *),
-html.dark body:not(.signage-mode) #public-app .border-slate-200:not([data-cylinder-root] *),
-html.dark body:not(.signage-mode) #public-app .border-slate-100:not([data-cylinder-root] *),
-html.dark body:not(.signage-mode) #public-app .border-zinc-300:not([data-cylinder-root] *) { border-color: #27272A; }
+html.dark body:not(.signage-mode) #public-app .border-zinc-200:not([data-spotlight-root] *),
+html.dark body:not(.signage-mode) #public-app .border-slate-200:not([data-spotlight-root] *),
+html.dark body:not(.signage-mode) #public-app .border-slate-100:not([data-spotlight-root] *),
+html.dark body:not(.signage-mode) #public-app .border-zinc-300:not([data-spotlight-root] *) { border-color: #27272A; }
 html.dark body:not(.signage-mode) #public-app .divide-zinc-200 > :not([hidden]) ~ :not([hidden]),
 html.dark body:not(.signage-mode) #public-app .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
 html.dark body:not(.signage-mode) #public-app .divide-slate-200\/80 > :not([hidden]) ~ :not([hidden]) { border-color: #27272A; }
 
-html.dark body:not(.signage-mode) #public-app .text-zinc-950:not([data-cylinder-root] *),
-html.dark body:not(.signage-mode) #public-app .text-slate-900:not([data-cylinder-root] *),
-html.dark body:not(.signage-mode) #public-app .text-\[\#14161A\]:not([data-cylinder-root] *),
-html.dark body:not(.signage-mode) #public-app .text-parliament-900:not([data-cylinder-root] *) { color: #FAFAFA; }
-html.dark body:not(.signage-mode) #public-app .text-slate-700:not([data-cylinder-root] *),
-html.dark body:not(.signage-mode) #public-app .text-zinc-700:not([data-cylinder-root] *),
-html.dark body:not(.signage-mode) #public-app .text-\[\#3C3A36\]:not([data-cylinder-root] *) { color: #D4D4D8; }
-html.dark body:not(.signage-mode) #public-app .text-slate-600:not([data-cylinder-root] *),
-html.dark body:not(.signage-mode) #public-app .text-zinc-600:not([data-cylinder-root] *),
-html.dark body:not(.signage-mode) #public-app .text-slate-500:not([data-cylinder-root] *),
-html.dark body:not(.signage-mode) #public-app .text-zinc-500:not([data-cylinder-root] *),
-html.dark body:not(.signage-mode) #public-app .text-\[\#57534E\]:not([data-cylinder-root] *) { color: #A1A1AA; }
-html.dark body:not(.signage-mode) #public-app .text-red-700:not([data-cylinder-root] *) { color: #F87171; }
+html.dark body:not(.signage-mode) #public-app .text-zinc-950:not([data-spotlight-root] *),
+html.dark body:not(.signage-mode) #public-app .text-slate-900:not([data-spotlight-root] *),
+html.dark body:not(.signage-mode) #public-app .text-\[\#14161A\]:not([data-spotlight-root] *),
+html.dark body:not(.signage-mode) #public-app .text-parliament-900:not([data-spotlight-root] *) { color: #FAFAFA; }
+html.dark body:not(.signage-mode) #public-app .text-slate-700:not([data-spotlight-root] *),
+html.dark body:not(.signage-mode) #public-app .text-zinc-700:not([data-spotlight-root] *),
+html.dark body:not(.signage-mode) #public-app .text-\[\#3C3A36\]:not([data-spotlight-root] *) { color: #D4D4D8; }
+html.dark body:not(.signage-mode) #public-app .text-slate-600:not([data-spotlight-root] *),
+html.dark body:not(.signage-mode) #public-app .text-zinc-600:not([data-spotlight-root] *),
+html.dark body:not(.signage-mode) #public-app .text-slate-500:not([data-spotlight-root] *),
+html.dark body:not(.signage-mode) #public-app .text-zinc-500:not([data-spotlight-root] *),
+html.dark body:not(.signage-mode) #public-app .text-\[\#57534E\]:not([data-spotlight-root] *) { color: #A1A1AA; }
+html.dark body:not(.signage-mode) #public-app .text-red-700:not([data-spotlight-root] *) { color: #F87171; }
 html.dark body:not(.signage-mode) #public-app .group:hover .group-hover\:text-red-700 { color: #FCA5A5; }
 
 html.dark .article-prose { color: #E4E4E7; }

@@ -9,9 +9,9 @@ import {
   getTodayISO,
   safeHttpsUrl
 } from "../utils.js";
-import { Grid2x2, Layers, MapPin, Moon, Orbit, Pause, Play, Sun } from "../components/Icons.jsx";
+import { GalleryHorizontal, Grid2x2, Layers, MapPin, Moon, Pause, Play, Sun } from "../components/Icons.jsx";
 import KomisiBoxes from "../components/attendance/KomisiBoxes.jsx";
-import Cylinder3D from "../components/attendance/Cylinder3D.jsx";
+import SpotlightCarousel from "../components/attendance/SpotlightCarousel.jsx";
 import AttendanceGrid from "../components/attendance/AttendanceGrid.jsx";
 
 export default function SignagePage({
@@ -132,7 +132,7 @@ export default function SignagePage({
       >
         {[
           { key: "komisi", label: "Per Komisi", Icon: Layers },
-          { key: "cylinder", label: "Silinder 3D", Icon: Orbit },
+          { key: "spotlight", label: "Sorotan", Icon: GalleryHorizontal },
           { key: "grid", label: "Grid", Icon: Grid2x2 }
         ].map(({ key, label, Icon }) => {
           const active = signageState.displayMode === key;
@@ -198,19 +198,17 @@ export default function SignagePage({
         />
       );
     }
-    if (signageState.displayMode === "cylinder") {
+    if (signageState.displayMode === "spotlight") {
       return (
-        <Cylinder3D
+        <SpotlightCarousel
           rows={targetRows}
           theme={activeTheme}
           komisiFilter={signageState.cylinderKomisi}
-          batchIndex={signageState.cylinderBatch}
           autoPlay={signageState.autoPlay !== false}
           clickable={false}
           showStatus={showStatus}
           isSignage
-          onSelectKomisi={(k) => onChangeSignage({ cylinderKomisi: k, cylinderBatch: 0 })}
-          onBatchStep={(delta) => onChangeSignage({ cylinderBatch: (signageState.cylinderBatch || 0) + delta })}
+          onSelectKomisi={(k) => onChangeSignage({ cylinderKomisi: k })}
           onTogglePlay={() => onChangeSignage({ autoPlay: !signageState.autoPlay })}
         />
       );

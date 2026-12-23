@@ -10,9 +10,9 @@ import {
   mergeReferenceOptions,
   safeHttpUrl
 } from "../utils.js";
-import { Clock, Grid2x2, Layers, MapPin, Orbit, Pause, Play, Search, X } from "../components/Icons.jsx";
+import { Clock, GalleryHorizontal, Grid2x2, Layers, MapPin, Pause, Play, Search, X } from "../components/Icons.jsx";
 import KomisiBoxes, { parseKomisiParts } from "../components/attendance/KomisiBoxes.jsx";
-import Cylinder3D from "../components/attendance/Cylinder3D.jsx";
+import SpotlightCarousel from "../components/attendance/SpotlightCarousel.jsx";
 import AttendanceGrid from "../components/attendance/AttendanceGrid.jsx";
 import SearchSuggestPortal, { rankSuggestions } from "../components/SearchSuggestPortal.jsx";
 
@@ -360,15 +360,15 @@ export default function KehadiranPage({
               <button
                 type="button"
                 role="tab"
-                aria-selected={absensiState.viewMode === "cylinder"}
-                data-absensi-mode="cylinder"
-                onClick={() => onChangeAbsensi({ viewMode: "cylinder" })}
+                aria-selected={absensiState.viewMode === "spotlight"}
+                data-absensi-mode="spotlight"
+                onClick={() => onChangeAbsensi({ viewMode: "spotlight" })}
                 className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-medium transition-colors ${
-                  absensiState.viewMode === "cylinder" ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950" : "text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white"
+                  absensiState.viewMode === "spotlight" ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950" : "text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white"
                 }`}
               >
-                <Orbit className="w-3.5 h-3.5" />
-                <span>Silinder 3D</span>
+                <GalleryHorizontal className="w-3.5 h-3.5" />
+                <span>Sorotan</span>
               </button>
               <button
                 type="button"
@@ -429,17 +429,15 @@ export default function KehadiranPage({
               }
               onCardOpen={onOpenDewan}
             />
-          ) : absensiState.viewMode === "cylinder" ? (
-            <Cylinder3D
+          ) : absensiState.viewMode === "spotlight" ? (
+            <SpotlightCarousel
               rows={filteredRows}
               theme={theme}
               komisiFilter={absensiState.cylinderKomisi}
-              batchIndex={absensiState.cylinderBatch}
               autoPlay={absensiState.autoPlay !== false}
               clickable
               showStatus={hasMeeting}
-              onSelectKomisi={(k) => onChangeAbsensi({ cylinderKomisi: k, cylinderBatch: 0 })}
-              onBatchStep={(delta) => onChangeAbsensi({ cylinderBatch: (absensiState.cylinderBatch || 0) + delta })}
+              onSelectKomisi={(k) => onChangeAbsensi({ cylinderKomisi: k })}
               onTogglePlay={() => onChangeAbsensi({ autoPlay: !absensiState.autoPlay })}
               onCardOpen={onOpenDewan}
             />
