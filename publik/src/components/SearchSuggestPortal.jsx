@@ -1,0 +1,183 @@
+import React, { useEffect, useState, useRef } from "react";
+import { scoreSmartMatch, highlightSmartMatch } from "../fuzzy.js";
+import { stopSmoothScroll, startSmoothScroll } from "../motion.js";
+import { esc } from "../utils.js";
+
+export function rankSuggestions(candidates, query, limit = 7) {
+  const q = String(query || "").trim();
+  const seen = new Set();
+  const unique = [];
+  candidates.forEach((item) => {
+    const key = `${item.kind || ""}::${String(item.id || item.value || "").toLowerCase()}`;
+    if (!item.title || seen.has(key)) return;
+    seen.add(key);
+    unique.push(item);
+  });
+  if (!q) return unique.slice(0, Math.min(6, limit));
+  const scored = [];
+  unique.forEach((item) => {
+    const score = scoreSmartMatch(q, {
+      primary: item.title || "",
+      secondary: `${item.subtitle || ""} ${item.badge || ""}`
+    });
+    if (score > 0) scored.push({ item, score });
+  });
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit).map((s) => s.item);
+}
+
+export default function SearchSuggestPortal({
+  isOpen,
+  anchorEl,
+  scopeLabel,
+  query,
+  items,
+  activeIndex,
+  onSelect,
+  onClose
+}) {
+  const portalRef = useRef(null);
+  const [style, setStyle] = useState({});
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    document.documentElement.classList.add("scroll-locked");
+    document.body.classList.add("scroll-locked");
+    stopSmoothScroll();
+    return () => {
+      document.documentElement.classList.remove("scroll-locked");
+      document.body.classList.remove("scroll-locked");
+      startSmoothScroll();
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !anchorEl) return undefined;
+    const updatePos = () => {
+      const rect = anchorEl.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) {
+        onClose?.();
+        return;
+      }
+      const maxW = Math.max(240, window.innerWidth - 16);
+      const width = Math.min(Math.max(rect.width, 280), maxW);
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+      const spaceBelow = window.innerHeight - rect.bottom - 12;
+      const spaceAbove = rect.top - 12;
+      if (spaceBelow < 200 && spaceAbove > spaceBelow) {
+        setStyle({
+          width: `${Math.round(width)}px`,
+          left: `${Math.round(left)}px`,
+          top: "auto",
+          bottom: `${Math.round(window.innerHeight - rect.top + 6)}px`
+        });
+      } else {
+        setStyle({
+          width: `${Math.round(width)}px`,
+          left: `${Math.round(left)}px`,
+          bottom: "auto",
+          top: `${Math.round(rect.bottom + 6)}px`
+        });
+      }
+    };
+    updatePos();
+    window.addEventListener("resize", updatePos);
+    return () => window.removeEventListener("resize", updatePos);
+  }, [isOpen, anchorEl, onClose, items.length, query]);
+
+  useEffect(() => {
+    if (!isOpen || activeIndex < 0) return;
+    const el = portalRef.current?.querySelector(`[data-pub-suggest-idx="${activeIndex}"]`);
+    el?.scrollIntoView({ block: "nearest" });
+  }, [isOpen, activeIndex]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onDocClick = (e) => {
+      if (
+        portalRef.current &&
+        !portalRef.current.contains(e.target) &&
+        e.target !== anchorEl &&
+        !(anchorEl?.parentElement && anchorEl.parentElement.contains(e.target))
+      ) {
+        onClose?.();
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [isOpen, anchorEl, onClose]);
+
+  if (!isOpen || (items.length === 0 && !String(query || "").trim())) return null;
+
+  return (
+    <>
+      <div
+        id="public-search-backdrop"
+        onClick={() => {
+          onClose?.();
+          anchorEl?.blur();
+        }}
+        className="fixed inset-0 z-[42] bg-zinc-950/20 backdrop-blur-[1px] transition-opacity touch-none"
+        aria-hidden="true"
+      />
+      <div
+        ref={portalRef}
+        id="public-search-portal"
+        role="listbox"
+        aria-label="Saran pencarian"
+        style={style}
+        className="fixed z-[48] bg-white border border-zinc-200 rounded-lg shadow-xl overflow-hidden overscroll-contain"
+      >
+        <div className="px-3.5 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between gap-2 text-xs text-slate-600">
+          <span className="font-semibold text-zinc-950 truncate">{scopeLabel}</span>
+          <span className="tabular-nums shrink-0">{items.length} saran</span>
+        </div>
+        {items.length === 0 ? (
+          <div className="px-3.5 py-3 text-xs text-slate-600">
+            Tidak ditemukan saran untuk &ldquo;<span className="font-semibold text-zinc-950">{query}</span>&rdquo;.
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100 max-h-[min(18rem,52dvh)] overflow-y-auto overscroll-contain">
+            {items.map((item, idx) => {
+              const isActive = idx === activeIndex;
+              return (
+                <button
+                  key={`${item.kind}-${item.id}-${idx}`}
+                  type="button"
+                  role="option"
+                  aria-selected={isActive ? "true" : "false"}
+                  data-pub-suggest-idx={idx}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    onSelect?.(item);
+                  }}
+                  className={`w-full text-left px-3.5 py-2.5 transition-colors flex items-center justify-between gap-3 ${
+                    isActive ? "bg-slate-100" : "hover:bg-slate-50"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div
+                      className="text-sm font-medium text-zinc-950 truncate"
+                      dangerouslySetInnerHTML={{ __html: highlightSmartMatch(item.title, query, esc) }}
+                    />
+                    {item.subtitle && (
+                      <div
+                        className="mt-0.5 text-xs text-slate-500 truncate"
+                        dangerouslySetInnerHTML={{ __html: highlightSmartMatch(item.subtitle, query, esc) }}
+                      />
+                    )}
+                  </div>
+                  {item.badge && (
+                    <span className="shrink-0 px-2 py-0.5 rounded text-[11px] font-medium border bg-slate-100 text-slate-700 border-slate-200">
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

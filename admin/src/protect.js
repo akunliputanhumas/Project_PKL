@@ -1,5 +1,8 @@
+let bound = false;
+
 export function initInspectProtection() {
-  if (!import.meta.env.PROD) return;
+  if (!import.meta.env.PROD || bound) return;
+  bound = true;
 
   const isEditableTarget = (el) => {
     if (!el || el.nodeType !== 1) return false;

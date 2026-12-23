@@ -654,7 +654,6 @@ body.signage-mode {
   color: #FAFAFA;
 }
 
-body.signage-mode > :not(#public-app) { display: none !important; }
 body.signage-mode #public-app { max-width: 100%; padding: 0; margin: 0; }
 
 .news-section-head {
