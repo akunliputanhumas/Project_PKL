@@ -8,7 +8,7 @@ import {
 } from "../validation.js";
 import { CONSTANTS } from "../store.js";
 import {
-  getGowaConfig, saveGowaConfig, getWaProviderLabel,
+  getGowaConfig, getServerFonnteMeta, getWaProviderLabel,
   normalizeGowaTarget, testGowaConnection, fetchGowaGroups
 } from "../gowa.js";
 
@@ -176,11 +176,18 @@ export function createSettingsView(ctx) {
 
             <div data-field-group id="fonnte-token-wrap" class="sm:col-span-2 ${gowaCfg.provider === "gowa" ? "hidden" : ""}">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-                <label for="fonnte-token-input" class="field-label mb-0">Token Perangkat Fonnte <span class="text-red-600">*</span></label>
-                <a href="https://md.fonnte.com/new/device.php" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-parliament-900 hover:underline">Ambil Token di Fonnte &rarr;</a>
+                <label for="fonnte-token-input" class="field-label mb-0">
+                  Token Perangkat Fonnte ${gowaCfg.serverConfigured ? '<span class="text-emerald-700 font-normal">(Server Aktif · Opsional)</span>' : '<span class="text-red-600">*</span>'}
+                </label>
+                <a href="https://md.fonnte.com/new/device.php" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-parliament-900 hover:underline">Buka Dashboard Fonnte &rarr;</a>
               </div>
-              <input id="fonnte-token-input" name="fonnteToken" type="password" autocomplete="off" maxlength="200" value="${esc(gowaCfg.fonnteToken || "")}" placeholder="Tempel Device Token dari menu Device di dashboard Fonnte" class="field-input font-mono text-xs" />
-              <p class="mt-1 text-[11.5px] text-slate-500">Jika sudah punya perangkat Fonnte yang berstatus Connect, langsung tempel Device Token perangkat tersebut (tidak perlu tambah perangkat baru).</p>
+              ${gowaCfg.serverConfigured ? `
+                <div class="mb-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11.5px] text-emerald-900">
+                  <strong>Token Server Aktif:</strong> Pengiriman Fonnte sudah aktif terpusat di server (bukan lokal browser). Kolom token di bawah boleh dikosongkan kecuali ingin memakai perangkat lain.
+                </div>
+              ` : ""}
+              <input id="fonnte-token-input" name="fonnteToken" type="password" autocomplete="off" maxlength="200" value="${esc(gowaCfg.fonnteToken || "")}" placeholder="${gowaCfg.serverConfigured ? "Opsional: kosongkan untuk memakai Token Server" : "Tempel Device Token dari menu Device di dashboard Fonnte"}" class="field-input font-mono text-xs" />
+              <p class="mt-1 text-[11.5px] text-slate-500">Pengaturan WhatsApp disinkronkan ke cloud admin (Firestore + server secret <code class="font-mono">FONNTE_TOKEN</code>), tidak hanya tersimpan lokal di satu browser.</p>
             </div>
 
             <div data-field-group id="gowa-mode-wrap" class="${gowaCfg.provider !== "gowa" ? "hidden" : ""}">
@@ -569,11 +576,12 @@ export function createSettingsView(ctx) {
       }
     });
 
-    gowaForm?.addEventListener("submit", (e) => {
+    gowaForm?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const cfgNow = readGowaFormValues();
       const prov = getWaProviderLabel(cfgNow);
-      if (cfgNow.enabled && cfgNow.provider === "fonnte" && cfgNow.fonnteToken.length < 8) {
+      const serverMeta = getServerFonnteMeta();
+      if (cfgNow.enabled && cfgNow.provider === "fonnte" && cfgNow.fonnteToken.length < 8 && !serverMeta.serverConfigured) {
         showGowaSettingsStatus("Masukkan Token Perangkat Fonnte terlebih dahulu sebelum mengaktifkan otomatisasi WA.", "error");
         return;
       }
@@ -585,10 +593,32 @@ export function createSettingsView(ctx) {
         showGowaSettingsStatus("Format ID grup default tidak valid (contoh: 120363040656010581@g.us).", "error");
         return;
       }
-      saveGowaConfig(cfgNow);
-      showGowaSettingsStatus(`Konfigurasi WhatsApp (${prov}) berhasil disimpan pada perangkat admin ini.`, "success");
-      setInlineNotice(`Konfigurasi otomatisasi WhatsApp (${prov}) berhasil disimpan.`, { tone: "success", autoHideMs: 3200 });
-      flashButtonLabel(gowaForm.querySelector('button[type="submit"]'), "Tersimpan");
+      const submitBtn = gowaForm.querySelector('button[type="submit"]');
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const res = await store.saveWhatsAppConfig(cfgNow);
+        if (res?.synced) {
+          showGowaSettingsStatus(`Konfigurasi WhatsApp (${prov}) tersinkron ke Cloud Firestore untuk semua perangkat admin.`, "success");
+          setInlineNotice(`Konfigurasi WhatsApp (${prov}) tersinkron ke cloud.`, { tone: "success", autoHideMs: 3200 });
+        } else if (serverMeta.serverConfigured) {
+          showGowaSettingsStatus(
+            `Konfigurasi WhatsApp (${prov}) tersimpan & Token Server aktif terpusat. Deploy firestore.rules terbaru agar perubahan opsi/grup juga sinkron antar perangkat.`,
+            "success"
+          );
+          setInlineNotice(`Konfigurasi WhatsApp (${prov}) tersimpan.`, { tone: "success", autoHideMs: 3500 });
+        } else {
+          showGowaSettingsStatus(
+            `Konfigurasi tersimpan sementara. Deploy firestore.rules terbaru (koleksi pengaturan_operasional) agar tersinkron ke semua perangkat admin.`,
+            "info"
+          );
+          setInlineNotice(`Konfigurasi WhatsApp (${prov}) tersimpan.`, { tone: "info", autoHideMs: 3500 });
+        }
+        flashButtonLabel(submitBtn, "Tersimpan");
+      } catch (err) {
+        showGowaSettingsStatus(err?.message || "Gagal menyimpan konfigurasi WhatsApp.", "error");
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
     });
 
     dom.main.querySelector("#btn-page-logout")?.addEventListener("click", async () => {

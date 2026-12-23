@@ -757,3 +757,235 @@ textarea.field-input {
     break-inside: avoid;
   }
 }
+
+
+/* ==========================================================================
+   Dark Mode Theme System (Panel Admin — Neutral Charcoal & Crisp Contrast)
+   ========================================================================== */
+html.dark {
+  --background: 240 10% 3.9%;
+  --foreground: 0 0% 98%;
+  --card: 240 6% 9%;
+  --card-foreground: 0 0% 98%;
+  --primary: 0 0% 98%;
+  --primary-foreground: 240 5.9% 10%;
+  --secondary: 240 3.7% 15.9%;
+  --secondary-foreground: 0 0% 98%;
+  --muted: 240 3.7% 15.9%;
+  --muted-foreground: 240 5% 64.9%;
+  --border: 240 3.7% 18%;
+  --surface-canvas: #09090b;
+  --surface-panel: #141417;
+  --ink-primary: #fafafa;
+  --accent-primary: #fafafa;
+  color-scheme: dark;
+}
+
+html.dark body {
+  background-color: #09090b;
+  color: #fafafa;
+}
+
+html.dark :focus-visible {
+  outline-color: #e4e4e7;
+}
+
+html.dark * {
+  scrollbar-color: #3f3f46 transparent;
+}
+
+html.dark *::-webkit-scrollbar-thumb {
+  background-color: #3f3f46;
+}
+
+html.dark .nav-item {
+  color: #a1a1aa;
+}
+
+html.dark .nav-item:hover {
+  background-color: #1f1f24;
+  color: #fafafa;
+}
+
+html.dark .nav-item .nav-icon {
+  color: #71717a;
+}
+
+html.dark .nav-item:hover .nav-icon {
+  color: #e4e4e7;
+}
+
+html.dark .nav-item.is-active {
+  background-color: #fafafa;
+  color: #09090b;
+}
+
+html.dark .nav-item.is-active .nav-icon {
+  color: #09090b;
+}
+
+html.dark .nav-count {
+  background-color: #27272a;
+  color: #d4d4d8;
+}
+
+html.dark .nav-item.is-active .nav-count {
+  background-color: rgba(9, 9, 11, 0.14);
+  color: #09090b;
+}
+
+html.dark .btn-primary {
+  background-color: #fafafa;
+  color: #09090b;
+}
+
+html.dark .btn-primary:hover {
+  background-color: #e4e4e7;
+}
+
+html.dark .btn-secondary {
+  background-color: #18181b;
+  border-color: #27272a;
+  color: #f4f4f5;
+}
+
+html.dark .btn-secondary:hover {
+  background-color: #27272a;
+  border-color: #3f3f46;
+}
+
+html.dark .btn-ghost {
+  color: #a1a1aa;
+}
+
+html.dark .btn-ghost:hover {
+  background-color: #27272a;
+  color: #fafafa;
+}
+
+html.dark .pill-chip,
+html.dark .page-btn {
+  background-color: #18181b;
+  border-color: #27272a;
+  color: #d4d4d8;
+}
+
+html.dark .pill-chip:hover,
+html.dark .page-btn:hover {
+  background-color: #27272a;
+  color: #fafafa;
+}
+
+html.dark .pill-chip.is-active,
+html.dark .page-btn.is-current {
+  background-color: #fafafa;
+  border-color: #fafafa;
+  color: #09090b;
+}
+
+html.dark .field-label {
+  color: #e4e4e7;
+}
+
+html.dark .field-input {
+  background-color: #18181b;
+  border-color: #27272a;
+  color: #fafafa;
+}
+
+html.dark .field-input::placeholder {
+  color: #71717a;
+}
+
+html.dark .field-input:focus {
+  border-color: #a1a1aa;
+  box-shadow: 0 0 0 2px rgba(250, 250, 250, 0.12);
+}
+
+html.dark .kanban-lane {
+  background-color: #111114;
+  border-color: #27272a;
+}
+
+/* Reconcile view surfaces inside #main-content and search popovers (preserving WYSIWYG news paper readability) */
+html.dark #app-shell.bg-canvas,
+html.dark #main-column.bg-canvas {
+  background-color: #09090b;
+}
+
+html.dark #main-content .bg-white:not(.editor-page):not(.editor-page *),
+html.dark #global-search-popover .bg-white,
+html.dark #search-suggestion-portal .bg-white {
+  background-color: #141417;
+}
+
+html.dark #main-content .bg-slate-50:not(.editor-page *),
+html.dark #main-content .bg-zinc-50:not(.editor-page *),
+html.dark #global-search-popover .bg-slate-50,
+html.dark #global-search-popover .bg-zinc-50,
+html.dark #search-suggestion-portal .bg-slate-50,
+html.dark #search-suggestion-portal .bg-zinc-50 {
+  background-color: #18181b;
+}
+
+html.dark #main-content .bg-slate-100:not(.editor-page *),
+html.dark #main-content .bg-zinc-100:not(.editor-page *),
+html.dark #global-search-popover .bg-slate-100,
+html.dark #search-suggestion-portal .bg-slate-100 {
+  background-color: #1f1f24;
+}
+
+html.dark #main-content .hover\:bg-slate-50:hover,
+html.dark #main-content .hover\:bg-zinc-50:hover,
+html.dark #main-content .hover\:bg-slate-50\/70:hover,
+html.dark #global-search-popover .hover\:bg-slate-50:hover,
+html.dark #search-suggestion-portal .hover\:bg-slate-50:hover {
+  background-color: #1e1e23;
+}
+
+html.dark #main-content .border-slate-200:not(.editor-page *),
+html.dark #main-content .border-slate-300:not(.editor-page *),
+html.dark #main-content .border-zinc-200:not(.editor-page *),
+html.dark #main-content .border-zinc-300:not(.editor-page *),
+html.dark #global-search-popover .border-slate-200,
+html.dark #search-suggestion-portal .border-slate-200 {
+  border-color: #27272a;
+}
+
+html.dark #main-content .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+html.dark #main-content .divide-zinc-200 > :not([hidden]) ~ :not([hidden]),
+html.dark #global-search-popover .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+html.dark #search-suggestion-portal .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #27272a;
+}
+
+html.dark #main-content .text-slate-900:not(.editor-page *),
+html.dark #main-content .text-zinc-950:not(.editor-page *),
+html.dark #main-content .text-zinc-900:not(.editor-page *),
+html.dark #main-content .text-parliament-900:not(.editor-page *),
+html.dark #global-search-popover .text-slate-900,
+html.dark #global-search-popover .text-zinc-950,
+html.dark #search-suggestion-portal .text-slate-900,
+html.dark #search-suggestion-portal .text-zinc-950 {
+  color: #fafafa;
+}
+
+html.dark #main-content .text-slate-700:not(.editor-page *),
+html.dark #main-content .text-zinc-700:not(.editor-page *),
+html.dark #main-content .text-slate-600:not(.editor-page *),
+html.dark #main-content .text-zinc-600:not(.editor-page *) {
+  color: #d4d4d8;
+}
+
+html.dark #main-content .text-slate-500:not(.editor-page *),
+html.dark #main-content .text-zinc-500:not(.editor-page *),
+html.dark #global-search-popover .text-slate-500,
+html.dark #search-suggestion-portal .text-slate-500 {
+  color: #a1a1aa;
+}
+
+/* Keep WYSIWYG paper crisp like a document sheet */
+html.dark .editor-page {
+  background-color: #ffffff;
+  color: #09090b;
+}

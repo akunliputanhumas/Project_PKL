@@ -56,6 +56,22 @@ function formatFonnteError(raw, fallback) {
   return msg || fallback;
 }
 
+export async function onRequestGet(context) {
+  const { request, env = {} } = context;
+  const firebaseApiKey = String(env.FIREBASE_WEB_API_KEY || DEFAULT_FIREBASE_API_KEY).trim();
+  const operator = await verifyFirebaseOperator(extractBearer(request), firebaseApiKey);
+  if (!operator) {
+    return jsonResponse({ error: "Sesi operator tidak valid atau telah berakhir." }, 401);
+  }
+  const serverConfigured = String(env.FONNTE_TOKEN || "").trim().length >= 8;
+  return jsonResponse({
+    ok: true,
+    serverConfigured,
+    defaultGroupJid: String(env.FONNTE_GROUP_JID || "").trim(),
+    defaultGroupName: String(env.FONNTE_GROUP_NAME || "").trim()
+  }, 200);
+}
+
 export async function onRequestPost(context) {
   const { request, env = {} } = context;
   const firebaseApiKey = String(env.FIREBASE_WEB_API_KEY || DEFAULT_FIREBASE_API_KEY).trim();
@@ -73,7 +89,10 @@ export async function onRequestPost(context) {
   const action = String(body.action || "device").trim().toLowerCase();
   const fonnteToken = String(body.token || env.FONNTE_TOKEN || "").trim();
   if (fonnteToken.length < 8 || fonnteToken.length > 200) {
-    return jsonResponse({ error: "Masukkan Token Perangkat Fonnte yang valid terlebih dahulu." }, 400);
+    return jsonResponse(
+      { error: "Token Perangkat Fonnte belum diatur. Tempel token di Pengaturan atau pasang secret FONNTE_TOKEN di Cloudflare Workers." },
+      400
+    );
   }
 
   if (action === "device") {

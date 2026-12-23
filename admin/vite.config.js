@@ -1,6 +1,6 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
-import { onRequestPost as onFonntePost } from "./functions/api/fonnte.js";
+import { onRequestGet as onFonnteGet, onRequestPost as onFonntePost } from "./functions/api/fonnte.js";
 import { onRequestGet as onChatGet, onRequestPost as onChatPost } from "./functions/api/chat.js";
 
 function localApiProxyPlugin(localEnv) {
@@ -34,13 +34,11 @@ function localApiProxyPlugin(localEnv) {
 
   const attach = (middlewares) => {
     middlewares.use("/api/fonnte", (req, res, next) => {
-      if (req.method !== "POST") {
-        res.statusCode = 405;
-        res.setHeader("Content-Type", "application/json; charset=UTF-8");
-        res.end(JSON.stringify({ error: "Method not allowed" }));
-        return;
-      }
-      return forwardToWorker(onFonntePost, "/api/fonnte")(req, res, next);
+      if (req.method === "GET") return forwardToWorker(onFonnteGet, "/api/fonnte")(req, res, next);
+      if (req.method === "POST") return forwardToWorker(onFonntePost, "/api/fonnte")(req, res, next);
+      res.statusCode = 405;
+      res.setHeader("Content-Type", "application/json; charset=UTF-8");
+      res.end(JSON.stringify({ error: "Method not allowed" }));
     });
 
     middlewares.use("/api/chat", (req, res, next) => {

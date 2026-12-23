@@ -179,23 +179,23 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
       <aside
         id="cb-drawer"
         aria-label="Chatbot Redaksi"
-        className="fixed inset-y-0 right-0 z-[56] w-full sm:w-[420px] bg-white border-l border-zinc-200 shadow-modal flex flex-col"
+        className="fixed inset-y-0 right-0 z-[56] w-full sm:w-[420px] bg-white dark:bg-zinc-950 border-l border-zinc-200 dark:border-zinc-800 shadow-modal flex flex-col"
       >
-        <div className="px-4 py-3 border-b border-zinc-200 flex items-center justify-between gap-2 shrink-0">
+        <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-7 h-7 rounded-md bg-zinc-900 text-white flex items-center justify-center shrink-0">
+            <span className="w-7 h-7 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center shrink-0">
               <MessageSquare className="w-3.5 h-3.5" />
             </span>
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-zinc-950 leading-tight truncate">Chatbot Redaksi</h2>
-              <span className="text-[11px] text-zinc-500 block truncate">{modeLabel}</span>
+              <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50 leading-tight truncate">Chatbot Redaksi</h2>
+              <span className="text-[11px] text-zinc-500 dark:text-zinc-400 block truncate">{modeLabel}</span>
             </div>
           </div>
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => setSettingsOpen((v) => !v)}
-              className="p-1.5 rounded-md text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100"
+              className="p-1.5 rounded-md text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800"
               title="Pengaturan Model & API Key"
               aria-label="Pengaturan Chatbot"
             >
@@ -207,7 +207,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
                 setMessages([INITIAL_MSG]);
                 setAppliedLabels({});
               }}
-              className="p-1.5 rounded-md text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100"
+              className="p-1.5 rounded-md text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800"
               title="Mulai Percakapan Baru"
               aria-label="Reset Percakapan"
             >
@@ -216,7 +216,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-md text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100"
+              className="p-1.5 rounded-md text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800"
               title="Tutup (Esc)"
               aria-label="Tutup Chatbot"
             >
@@ -226,8 +226,8 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
         </div>
 
         {settingsOpen && (
-          <div className="px-4 py-3 bg-zinc-50 border-b border-zinc-200 space-y-2.5 text-xs shrink-0">
-            <div className="font-semibold text-zinc-900">Mesin AI Chatbot (Sinkron Live Database)</div>
+          <div className="px-4 py-3 bg-zinc-50 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 space-y-2.5 text-xs shrink-0">
+            <div className="font-semibold text-zinc-900 dark:text-zinc-100">Mesin AI Chatbot (Sinkron Live Database)</div>
             <select
               value={provider}
               onChange={(e) => {
@@ -316,19 +316,21 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
           </div>
         )}
 
-        <div ref={listRef} className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3 bg-zinc-50/50">
+        <div ref={listRef} className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3 bg-zinc-50/50 dark:bg-zinc-900/50">
           {messages.map((m, idx) => {
             const isUser = m.role === "user";
             return (
               <div key={idx} className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
                 <div
                   className={`max-w-[88%] rounded-lg px-3 py-2 text-xs leading-relaxed ${
-                    isUser ? "bg-zinc-900 text-white" : "bg-white border border-zinc-200 text-zinc-800 shadow-panel"
+                    isUser
+                      ? "bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950"
+                      : "bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-100 shadow-panel"
                   }`}
                 >
                   <div className="whitespace-pre-line">{m.text}</div>
                   {!isUser && m.actions?.length > 0 && (
-                    <div className="mt-2 pt-2 border-t border-zinc-200/80 flex flex-wrap gap-1.5">
+                    <div className="mt-2 pt-2 border-t border-zinc-200/80 dark:border-zinc-800 flex flex-wrap gap-1.5">
                       {m.actions.map((a, aIdx) => {
                         const k = `${idx}:${aIdx}`;
                         return (
@@ -336,7 +338,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
                             key={k}
                             type="button"
                             onClick={() => handleAction(k, a)}
-                            className="px-2 py-1 rounded border border-zinc-200 bg-white hover:bg-zinc-900 hover:text-white hover:border-zinc-900 text-[11px] font-medium text-zinc-800 transition-colors"
+                            className="px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-900 dark:hover:bg-zinc-100 hover:text-white dark:hover:text-zinc-950 text-[11px] font-medium text-zinc-800 dark:text-zinc-100 transition-colors"
                           >
                             {appliedLabels[k] || a.label}
                           </button>
@@ -350,18 +352,18 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
           })}
           {isSending && (
             <div className="flex justify-start">
-              <div className="rounded-lg px-3 py-2 text-xs bg-white border border-zinc-200 text-zinc-500">Menyusun jawaban dari data live...</div>
+              <div className="rounded-lg px-3 py-2 text-xs bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400">Menyusun jawaban dari data live...</div>
             </div>
           )}
         </div>
 
-        <div className="px-3.5 py-2 border-t border-zinc-200 bg-white flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+        <div className="px-3.5 py-2 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
           {quickPrompts.map((p) => (
             <button
               key={p}
               type="button"
               onClick={() => sendMessage(p)}
-              className="px-2.5 py-1 rounded-md border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 hover:border-zinc-300 text-[11px] font-medium text-zinc-700 whitespace-nowrap transition-colors"
+              className="px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 whitespace-nowrap transition-colors"
             >
               {p}
             </button>
@@ -373,7 +375,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
             e.preventDefault();
             sendMessage(input);
           }}
-          className="p-3 border-t border-zinc-200 bg-white flex items-end gap-2 shrink-0"
+          className="p-3 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex items-end gap-2 shrink-0"
         >
           <textarea
             ref={inputRef}

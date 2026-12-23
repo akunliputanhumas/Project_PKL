@@ -10,7 +10,18 @@ import Topbar from "./components/Topbar.jsx";
 import InlineStatusBar from "./components/InlineStatusBar.jsx";
 import ChatbotDrawer from "./components/ChatbotDrawer.jsx";
 
+const ADMIN_THEME_KEY = "dprd_admin_theme_v1";
+
+function readInitialAdminTheme() {
+  try {
+    const saved = window.localStorage.getItem(ADMIN_THEME_KEY);
+    if (saved === "dark" || saved === "light") return saved;
+  } catch {}
+  return "light";
+}
+
 export default function App() {
+  const [theme, setTheme] = useState(readInitialAdminTheme);
   const [authState, setAuthState] = useState(() => store.getCloudStatus().authState || "checking");
   const [operatorEmail, setOperatorEmail] = useState(() => store.getCloudStatus().operatorEmail || "");
   const [branding, setBranding] = useState(() => store.getBranding());
@@ -23,6 +34,21 @@ export default function App() {
 
   const noticeTimerRef = useRef(null);
   const controllerRef = useRef(null);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  }, []);
+
+  useEffect(() => {
+    const isDark = theme === "dark";
+    document.documentElement.classList.toggle("dark", isDark);
+    document.documentElement.style.colorScheme = isDark ? "dark" : "light";
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", isDark ? "#09090B" : "#18181B");
+    try {
+      window.localStorage.setItem(ADMIN_THEME_KEY, theme);
+    } catch {}
+  }, [theme]);
 
   const clearNotice = useCallback(() => {
     clearTimeout(noticeTimerRef.current);
@@ -117,6 +143,8 @@ export default function App() {
       <AuthLoginScreen
         authState={authState}
         branding={branding}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         onSignIn={(email, password) => store.signInFirebaseOperator(email, password)}
       />
     );
@@ -148,11 +176,13 @@ export default function App() {
           aria-hidden="true"
         />
 
-        <div id="main-column" className="flex-1 flex flex-col min-w-0 lg:pl-60 bg-canvas">
+        <div id="main-column" className="flex-1 flex flex-col min-w-0 lg:pl-60 bg-canvas dark:bg-zinc-950">
           <Topbar
             branding={branding}
             operatorEmail={operatorEmail}
             searchPlaceholder={searchPlaceholder}
+            theme={theme}
+            onToggleTheme={toggleTheme}
             onOpenSidebar={() => setSidebarOpen(true)}
             onToggleChatbot={() => setChatbotOpen((v) => !v)}
             onOpenSettings={() => controllerRef.current?.openSettingsSafe()}
@@ -167,7 +197,7 @@ export default function App() {
 
       <input id="logo-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" aria-hidden="true" />
       <div id="search-suggest-backdrop" className="hidden fixed inset-0 z-[34] bg-zinc-950/15 backdrop-blur-[1px] transition-opacity touch-none" aria-hidden="true" />
-      <div id="search-suggestion-portal" className="hidden fixed z-40 bg-white border border-zinc-200 rounded-lg shadow-elevated overflow-hidden overscroll-contain" role="listbox" aria-label="Saran pencarian" />
+      <div id="search-suggestion-portal" className="hidden fixed z-40 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-lg shadow-elevated overflow-hidden overscroll-contain" role="listbox" aria-label="Saran pencarian" />
 
       <ChatbotDrawer
         isOpen={chatbotOpen}

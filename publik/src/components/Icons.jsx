@@ -12,11 +12,16 @@ import {
   Grid2x2,
   Layers,
   MapPin,
+  Monitor,
+  Moon,
+  Newspaper,
   Orbit,
   Pause,
   Play,
   Search,
   Share2,
+  Sun,
+  UserCheck,
   X
 } from "lucide-react";
 
@@ -33,11 +38,16 @@ export {
   Grid2x2,
   Layers,
   MapPin,
+  Monitor,
+  Moon,
+  Newspaper,
   Orbit,
   Pause,
   Play,
   Search,
   Share2,
+  Sun,
+  UserCheck,
   X
 };
 

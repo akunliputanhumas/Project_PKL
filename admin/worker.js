@@ -1,5 +1,5 @@
 import { onRequestGet as onGowaGet, onRequestPost as onGowaPost } from "./functions/api/gowa.js";
-import { onRequestPost as onFonntePost } from "./functions/api/fonnte.js";
+import { onRequestGet as onFonnteGet, onRequestPost as onFonntePost } from "./functions/api/fonnte.js";
 import { onRequestGet as onChatGet, onRequestPost as onChatPost } from "./functions/api/chat.js";
 import { onRequestPost as onWebhookPost } from "./functions/api/gowa-webhook.js";
 import { onRequestPost as onAiDraftPost } from "./functions/api/ai-draft.js";
@@ -24,6 +24,7 @@ export default {
     }
 
     if (pathname === "/api/fonnte") {
+      if (request.method === "GET") return onFonnteGet({ request, env, ctx });
       if (request.method === "POST") return onFonntePost({ request, env, ctx });
       return methodNotAllowed();
     }

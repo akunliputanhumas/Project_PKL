@@ -84,7 +84,18 @@ function updateDocumentMeta(article = null) {
   }
 }
 
+const THEME_STORAGE_KEY = "dprd_publik_theme_v1";
+
+function readInitialTheme() {
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "dark" || saved === "light") return saved;
+  } catch {}
+  return "light";
+}
+
 export default function App() {
+  const [theme, setTheme] = useState(readInitialTheme);
   const [route, setRoute] = useState(() => parseRouteFromLocation());
   const [syncStatus, setSyncStatus] = useState("syncing");
   const [syncError, setSyncError] = useState("");
@@ -188,6 +199,21 @@ export default function App() {
       if (typeof unsubscribe === "function") unsubscribe();
     };
   }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  }, []);
+
+  useEffect(() => {
+    const isDark = theme === "dark";
+    document.documentElement.classList.toggle("dark", isDark);
+    document.documentElement.style.colorScheme = isDark ? "dark" : "light";
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", isDark ? "#09090B" : "#18181B");
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {}
+  }, [theme]);
 
   const isSignage = route.view === "signage";
   useEffect(() => {
@@ -315,6 +341,8 @@ export default function App() {
           signageState={signageState}
           absensiSelectedMeetingId={absensiState.selectedMeetingId}
           buildMeetingAttendanceRows={buildMeetingAttendanceRows}
+          theme={theme}
+          onToggleTheme={toggleTheme}
           onChangeSignage={(patch) => setSignageState((p) => ({ ...p, ...patch }))}
           onExit={() => navigate("berita")}
         />
@@ -343,6 +371,8 @@ export default function App() {
         activeNav={activeNav}
         latestNews={allNews[0] || null}
         brandingLogoUrl={brandingLogoUrl}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         onNavigate={navigate}
         onOpenArticle={openArticlePage}
       />
@@ -404,6 +434,7 @@ export default function App() {
                 referensi={referensi}
                 absensiState={absensiState}
                 buildMeetingAttendanceRows={buildMeetingAttendanceRows}
+                theme={theme}
                 onChangeAbsensi={(patch) => setAbsensiState((p) => ({ ...p, ...patch }))}
                 onOpenDewan={openDewanDetailPage}
               />

@@ -19,39 +19,101 @@ const DEFAULT_GOWA_CONFIG = {
   autoBroadcastOnPublish: false
 };
 
+let cloudGowaConfig = null;
+let serverFonnteMeta = {
+  checked: false,
+  serverConfigured: false,
+  defaultGroupJid: "",
+  defaultGroupName: ""
+};
+
+export function getServerFonnteMeta() {
+  return { ...serverFonnteMeta };
+}
+
+export function applyRemoteGowaConfig(remote) {
+  if (!remote || typeof remote !== "object") return;
+  cloudGowaConfig = { ...remote };
+  try {
+    const existing = JSON.parse(window.localStorage.getItem(GOWA_STORAGE_KEY) || "null") || {};
+    window.localStorage.setItem(GOWA_STORAGE_KEY, JSON.stringify({ ...existing, ...remote }));
+  } catch {}
+}
+
+export function resetRemoteGowaConfig() {
+  cloudGowaConfig = null;
+  serverFonnteMeta = {
+    checked: false,
+    serverConfigured: false,
+    defaultGroupJid: "",
+    defaultGroupName: ""
+  };
+}
+
+export async function refreshServerFonnteStatus(authToken = "") {
+  if (!authToken) return getServerFonnteMeta();
+  try {
+    const res = await fetch("/api/fonnte", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    if (!res.ok) return getServerFonnteMeta();
+    const data = await res.json().catch(() => null);
+    serverFonnteMeta = {
+      checked: true,
+      serverConfigured: Boolean(data?.serverConfigured),
+      defaultGroupJid: String(data?.defaultGroupJid || "").trim(),
+      defaultGroupName: String(data?.defaultGroupName || "").trim()
+    };
+  } catch {}
+  return getServerFonnteMeta();
+}
+
 export function getWaProviderLabel(cfg = null) {
   const c = cfg || getGowaConfig();
   return c.provider === "gowa" ? "GOWA" : "Fonnte";
 }
 
 export function getGowaConfig() {
+  let localParsed = null;
   try {
     const raw = window.localStorage.getItem(GOWA_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_GOWA_CONFIG };
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return { ...DEFAULT_GOWA_CONFIG };
-    const hasLegacyGowa = !parsed.provider && (parsed.enabled && !parsed.fonnteToken && (parsed.mode === "proxy" || (parsed.baseUrl && parsed.baseUrl !== "http://localhost:3000")));
-    const provider = parsed.provider === "gowa" || hasLegacyGowa ? "gowa" : "fonnte";
-    return {
-      ...DEFAULT_GOWA_CONFIG,
-      enabled: Boolean(parsed.enabled),
-      provider,
-      fonnteToken: String(parsed.fonnteToken || "").trim(),
-      mode: parsed.mode === "proxy" ? "proxy" : "direct",
-      proxyUrl: String(parsed.proxyUrl || "/api/gowa").trim().replace(/\/+$/g, "") || "/api/gowa",
-      baseUrl: String(parsed.baseUrl || "http://localhost:3000").trim().replace(/\/+$/g, ""),
-      basicAuth: String(parsed.basicAuth || "").trim(),
-      deviceId: String(parsed.deviceId || "").trim(),
-      defaultGroupJid: String(parsed.defaultGroupJid || "").trim(),
-      defaultGroupName: String(parsed.defaultGroupName || "").trim(),
-      autoSendOnSchedule: parsed.autoSendOnSchedule !== undefined ? Boolean(parsed.autoSendOnSchedule) : true,
-      autoSendPersonal: parsed.autoSendPersonal !== undefined ? Boolean(parsed.autoSendPersonal) : true,
-      autoSendGroup: parsed.autoSendGroup !== undefined ? Boolean(parsed.autoSendGroup) : true,
-      autoBroadcastOnPublish: Boolean(parsed.autoBroadcastOnPublish)
-    };
-  } catch {
-    return { ...DEFAULT_GOWA_CONFIG };
-  }
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && typeof p === "object") localParsed = p;
+    }
+  } catch {}
+
+  const source = cloudGowaConfig
+    ? { ...(localParsed || {}), ...cloudGowaConfig }
+    : localParsed;
+
+  const parsed = source && typeof source === "object" ? source : {};
+  const hasLegacyGowa = !parsed.provider && (parsed.enabled && !parsed.fonnteToken && (parsed.mode === "proxy" || (parsed.baseUrl && parsed.baseUrl !== "http://localhost:3000")));
+  const provider = parsed.provider === "gowa" || hasLegacyGowa ? "gowa" : "fonnte";
+  const enabled = parsed.enabled !== undefined
+    ? Boolean(parsed.enabled)
+    : Boolean(provider === "fonnte" && serverFonnteMeta.serverConfigured);
+
+  return {
+    ...DEFAULT_GOWA_CONFIG,
+    enabled,
+    provider,
+    fonnteToken: String(parsed.fonnteToken || "").trim(),
+    mode: parsed.mode === "proxy" ? "proxy" : "direct",
+    proxyUrl: String(parsed.proxyUrl || "/api/gowa").trim().replace(/\/+$/g, "") || "/api/gowa",
+    baseUrl: String(parsed.baseUrl || "http://localhost:3000").trim().replace(/\/+$/g, ""),
+    basicAuth: String(parsed.basicAuth || "").trim(),
+    deviceId: String(parsed.deviceId || "").trim(),
+    defaultGroupJid: String(parsed.defaultGroupJid || serverFonnteMeta.defaultGroupJid || "").trim(),
+    defaultGroupName: String(parsed.defaultGroupName || serverFonnteMeta.defaultGroupName || "").trim(),
+    autoSendOnSchedule: parsed.autoSendOnSchedule !== undefined ? Boolean(parsed.autoSendOnSchedule) : true,
+    autoSendPersonal: parsed.autoSendPersonal !== undefined ? Boolean(parsed.autoSendPersonal) : true,
+    autoSendGroup: parsed.autoSendGroup !== undefined ? Boolean(parsed.autoSendGroup) : true,
+    autoBroadcastOnPublish: Boolean(parsed.autoBroadcastOnPublish),
+    syncedCloud: Boolean(cloudGowaConfig),
+    serverConfigured: Boolean(serverFonnteMeta.serverConfigured)
+  };
 }
 
 export function saveGowaConfig(partial) {
@@ -69,6 +131,7 @@ export function saveGowaConfig(partial) {
   next.defaultGroupName = String(next.defaultGroupName || "").trim();
   next.autoSendPersonal = next.autoSendPersonal !== false;
   next.autoSendGroup = next.autoSendGroup !== false;
+  cloudGowaConfig = { ...next };
   try {
     window.localStorage.setItem(GOWA_STORAGE_KEY, JSON.stringify(next));
   } catch {}
@@ -78,7 +141,9 @@ export function saveGowaConfig(partial) {
 export function isGowaReady(cfg = null) {
   const c = cfg || getGowaConfig();
   if (!c.enabled) return false;
-  if (c.provider === "fonnte") return String(c.fonnteToken || "").trim().length >= 8;
+  if (c.provider === "fonnte") {
+    return String(c.fonnteToken || "").trim().length >= 8 || Boolean(serverFonnteMeta.serverConfigured);
+  }
   if (c.mode === "proxy") return Boolean(c.proxyUrl);
   return /^https?:\/\/[^\s]+$/i.test(c.baseUrl);
 }
@@ -163,7 +228,7 @@ export async function testGowaConnection(cfgInput = null, authToken = "") {
   const cfg = cfgInput || getGowaConfig();
   if (cfg.provider === "fonnte") {
     const token = String(cfg.fonnteToken || "").trim();
-    if (token.length < 8) {
+    if (token.length < 8 && !serverFonnteMeta.serverConfigured) {
       throw new Error("Masukkan Token Perangkat Fonnte terlebih dahulu.");
     }
     const data = await callFonnteProxy({ action: "device", token }, authToken);
@@ -213,7 +278,7 @@ export async function fetchGowaGroups(cfgInput = null, authToken = "") {
   const cfg = cfgInput || getGowaConfig();
   if (cfg.provider === "fonnte") {
     const token = String(cfg.fonnteToken || "").trim();
-    if (token.length < 8) {
+    if (token.length < 8 && !serverFonnteMeta.serverConfigured) {
       throw new Error("Masukkan Token Perangkat Fonnte terlebih dahulu.");
     }
     const data = await callFonnteProxy({ action: "groups", token }, authToken);
@@ -263,7 +328,9 @@ export async function sendGowaText({ target, message, authToken = "", cfgInput =
 
   if (cfg.provider === "fonnte") {
     const token = String(cfg.fonnteToken || "").trim();
-    if (token.length < 8) throw new Error("Token Perangkat Fonnte belum diatur di Pengaturan.");
+    if (token.length < 8 && !serverFonnteMeta.serverConfigured) {
+      throw new Error("Token Perangkat Fonnte belum diatur di Pengaturan.");
+    }
     const fTarget = normalizeFonnteTarget(target);
     if (!fTarget) throw new Error("Nomor WhatsApp atau ID grup tujuan tidak valid.");
     const data = await callFonnteProxy({ action: "send", token, target: fTarget, message: cleanMsg }, authToken);
@@ -311,7 +378,9 @@ export async function sendGowaImage({ target, imageUrl, caption, authToken = "",
 
   if (cfg.provider === "fonnte") {
     const token = String(cfg.fonnteToken || "").trim();
-    if (token.length < 8) throw new Error("Token Perangkat Fonnte belum diatur di Pengaturan.");
+    if (token.length < 8 && !serverFonnteMeta.serverConfigured) {
+      throw new Error("Token Perangkat Fonnte belum diatur di Pengaturan.");
+    }
     const fTarget = normalizeFonnteTarget(target);
     if (!fTarget) throw new Error("Nomor WhatsApp atau ID grup tujuan tidak valid.");
     try {

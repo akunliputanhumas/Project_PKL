@@ -1,9 +1,16 @@
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pause, Play } from "../Icons.jsx";
 import DewanAvatar from "../DewanAvatar.jsx";
 import { AttendanceBadge } from "../Badges.jsx";
 import { isPresentStatus } from "../../utils.js";
 import { groupRowsByKomisi, parseKomisiParts } from "./KomisiBoxes.jsx";
+
+function getResponsiveSlotSize(vw) {
+  if (vw < 480) return 6;
+  if (vw < 768) return 8;
+  if (vw < 1024) return 10;
+  return 12;
+}
 
 export default function Cylinder3D({
   rows,
@@ -20,6 +27,16 @@ export default function Cylinder3D({
   onCardOpen
 }) {
   const isDark = theme === "dark";
+  const [slotSize, setSlotSize] = useState(() =>
+    typeof window !== "undefined" ? getResponsiveSlotSize(window.innerWidth) : 12
+  );
+
+  useEffect(() => {
+    const syncSlot = () => setSlotSize(getResponsiveSlotSize(window.innerWidth));
+    window.addEventListener("resize", syncSlot, { passive: true });
+    return () => window.removeEventListener("resize", syncSlot);
+  }, []);
+
   const groups = useMemo(() => groupRowsByKomisi(rows), [rows]);
   const komisiChoices = useMemo(() => ["Semua", ...groups.map((g) => g.full)], [groups]);
   const activeKomisi = komisiChoices.includes(komisiFilter) ? komisiFilter : "Semua";
@@ -28,12 +45,11 @@ export default function Cylinder3D({
     [activeKomisi, groups, rows]
   );
 
-  const slotSize = 12;
   const totalBatches = Math.max(1, Math.ceil(scopedRows.length / slotSize));
   const safeBatch = ((batchIndex % totalBatches) + totalBatches) % totalBatches;
   const ringRows = useMemo(
     () => scopedRows.slice(safeBatch * slotSize, safeBatch * slotSize + slotSize),
-    [scopedRows, safeBatch]
+    [scopedRows, safeBatch, slotSize]
   );
   const firstRow = ringRows[0] || null;
 
@@ -62,37 +78,56 @@ export default function Cylinder3D({
       dragStartX: 0,
       dragStartAngle: 0,
       dragMoved: false,
-      radius: 260,
+      radius: 240,
+      depthOffset: 280,
       stepDeg,
       count
     };
     stateRef.current = cyl;
 
     const computeRadius = () => {
-      const stageW = stage.clientWidth || 640;
-      const cardW = cards[0]?.offsetWidth || 160;
-      const ideal =
-        count <= 2
-          ? Math.round(cardW * 0.85)
-          : Math.round((cardW + 24) / (2 * Math.tan(Math.PI / count)));
-      const maxFit =
-        stageW < 460
-          ? Math.max(150, Math.round(stageW * 0.56))
-          : Math.max(185, Math.round(stageW * (isSignage ? 0.42 : 0.39)));
-      cyl.radius = Math.max(145, Math.min(430, Math.min(ideal, maxFit)));
+      const stageW = stage.clientWidth || 340;
+      const cardW = cards[0]?.offsetWidth || 136;
+      const isNarrow = stageW < 640;
+      const minGap = isNarrow ? 44 : 28;
+      const nonOverlapRadius =
+        count <= 1
+          ? 0
+          : count === 2
+            ? Math.round(cardW * 0.95)
+            : Math.round((cardW + minGap) / (2 * Math.sin(Math.PI / count)));
+
+      if (isNarrow) {
+        cyl.radius = count <= 1 ? 0 : Math.max(175, Math.min(310, nonOverlapRadius));
+        cyl.depthOffset = cyl.radius + Math.round(cardW * 0.65);
+      } else {
+        const idealTan =
+          count <= 2
+            ? Math.round(cardW * 0.95)
+            : Math.round((cardW + minGap) / (2 * Math.tan(Math.PI / count)));
+        const maxFit = Math.max(220, Math.round(stageW * (isSignage ? 0.44 : 0.41)));
+        cyl.radius = count <= 1 ? 0 : Math.max(nonOverlapRadius, Math.min(440, Math.min(idealTan, maxFit)));
+        cyl.depthOffset = cyl.radius + 24;
+      }
     };
 
     const paint = () => {
       const r = cyl.radius;
-      ring.style.transform = `translateZ(${-r}px) rotateY(${-cyl.angle}deg)`;
+      const zPull = cyl.depthOffset;
+      const isNarrow = (stage.clientWidth || 360) < 640;
+      ring.style.transform = `translateZ(${-zPull}px) rotateY(${-cyl.angle}deg)`;
       let bestCos = -2;
       let frontCard = cards[0];
       cards.forEach((card, i) => {
         const cardDeg = i * cyl.stepDeg;
         const relRad = ((cardDeg - cyl.angle) * Math.PI) / 180;
         const cosVal = Math.cos(relRad);
-        const opacity = cosVal >= 0 ? 0.62 + cosVal * 0.38 : Math.max(0.2, 0.62 + cosVal * 0.42);
-        const scale = 0.84 + (cosVal + 1) * 0.08;
+        const opacity = isNarrow
+          ? (cosVal >= 0.2 ? 0.55 + cosVal * 0.45 : Math.max(0.14, 0.35 + cosVal * 0.3))
+          : (cosVal >= 0 ? 0.62 + cosVal * 0.38 : Math.max(0.2, 0.62 + cosVal * 0.42));
+        const scale = isNarrow
+          ? 0.78 + (cosVal + 1) * 0.11
+          : 0.84 + (cosVal + 1) * 0.08;
         card.style.transform = `rotateY(${cardDeg}deg) translateZ(${r}px) scale(${scale.toFixed(3)})`;
         card.style.opacity = opacity.toFixed(3);
         card.style.zIndex = String(Math.round((cosVal + 1) * 50));
@@ -136,7 +171,7 @@ export default function Cylinder3D({
       if (!cyl.dragging) return;
       const dx = e.clientX - cyl.dragStartX;
       if (Math.abs(dx) > 6) cyl.dragMoved = true;
-      cyl.angle = cyl.dragStartAngle - dx * 0.32;
+      cyl.angle = cyl.dragStartAngle - dx * 0.36;
       paint();
     };
     const onPointerUp = () => { cyl.dragging = false; };
@@ -147,6 +182,7 @@ export default function Cylinder3D({
     stage.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
     stage.addEventListener("mouseenter", onEnter);
     stage.addEventListener("mouseleave", onLeave);
 
@@ -187,6 +223,7 @@ export default function Cylinder3D({
       stage.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
       stage.removeEventListener("mouseenter", onEnter);
       stage.removeEventListener("mouseleave", onLeave);
     };
@@ -228,7 +265,7 @@ export default function Cylinder3D({
 
   return (
     <section aria-label="Tampilan Silinder 3D Kehadiran Dewan" className={panelCls} data-cylinder-root>
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5">
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap max-w-full">
           {komisiChoices.map((k) => {
             const label = k === "Semua" ? "Semua Komisi" : parseKomisiParts(k).title;
@@ -237,7 +274,7 @@ export default function Cylinder3D({
                 key={k}
                 type="button"
                 onClick={() => onSelectKomisi?.(k)}
-                className={`px-2.5 py-1 rounded-md text-[11.5px] sm:text-xs border transition-colors whitespace-nowrap shrink-0 ${pillCls(
+                className={`px-2.5 py-1.5 rounded-md text-xs border transition-colors whitespace-nowrap shrink-0 ${pillCls(
                   k === activeKomisi
                 )}`}
               >
@@ -253,7 +290,7 @@ export default function Cylinder3D({
               <button
                 type="button"
                 onClick={() => onBatchStep?.(-1)}
-                className={`px-2 py-1 rounded-md text-xs font-medium border ${
+                className={`px-2.5 py-1.5 rounded-md text-xs font-medium border ${
                   isDark ? "border-zinc-700 bg-zinc-900 text-white hover:bg-zinc-800" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"
                 }`}
                 aria-label="Kelompok sebelumnya"
@@ -261,12 +298,12 @@ export default function Cylinder3D({
                 &laquo;
               </button>
               <span className={`text-[11px] font-mono tabular-nums px-1.5 ${isDark ? "text-zinc-300" : "text-zinc-600"}`}>
-                Bagian {safeBatch + 1}/{totalBatches}
+                {safeBatch + 1}/{totalBatches}
               </span>
               <button
                 type="button"
                 onClick={() => onBatchStep?.(1)}
-                className={`px-2 py-1 rounded-md text-xs font-medium border ${
+                className={`px-2.5 py-1.5 rounded-md text-xs font-medium border ${
                   isDark ? "border-zinc-700 bg-zinc-900 text-white hover:bg-zinc-800" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"
                 }`}
                 aria-label="Kelompok berikutnya"
@@ -279,7 +316,7 @@ export default function Cylinder3D({
             <button
               type="button"
               onClick={() => stepRotate(-1)}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium border ${
+              className={`px-2.5 py-1.5 rounded-md text-xs font-medium border ${
                 isDark ? "border-zinc-700 bg-zinc-900 text-white hover:bg-zinc-800" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"
               }`}
               aria-label="Putar kiri"
@@ -289,7 +326,7 @@ export default function Cylinder3D({
             <button
               type="button"
               onClick={() => onTogglePlay?.()}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium border ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border ${
                 isDark ? "border-zinc-700 bg-zinc-800 text-white hover:bg-zinc-700" : "border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800"
               }`}
             >
@@ -299,7 +336,7 @@ export default function Cylinder3D({
             <button
               type="button"
               onClick={() => stepRotate(1)}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium border ${
+              className={`px-2.5 py-1.5 rounded-md text-xs font-medium border ${
                 isDark ? "border-zinc-700 bg-zinc-900 text-white hover:bg-zinc-800" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"
               }`}
               aria-label="Putar kanan"
@@ -316,7 +353,7 @@ export default function Cylinder3D({
             const present = isPresentStatus(row.status);
             const cardBorder = isDark
               ? present && showStatus
-                ? "border-emerald-500/50 bg-zinc-900"
+                ? "border-emerald-500/60 bg-zinc-900"
                 : "border-zinc-700 bg-zinc-900"
               : present && showStatus
                 ? "border-emerald-500/60 bg-white"
@@ -351,14 +388,14 @@ export default function Cylinder3D({
                     </div>
                   )}
                 </div>
-                <div className={`p-2.5 sm:p-3 ${isDark ? "bg-zinc-900 border-t border-zinc-800" : "bg-white border-t border-zinc-200"}`}>
-                  <div className={`text-xs sm:text-[13px] font-semibold ${isDark ? "text-white" : "text-zinc-950"} leading-snug line-clamp-2`}>
+                <div className={`p-2 sm:p-3 ${isDark ? "bg-zinc-900 border-t border-zinc-800" : "bg-white border-t border-zinc-200"}`}>
+                  <div className={`text-[11.5px] sm:text-[13px] font-semibold ${isDark ? "text-white" : "text-zinc-950"} leading-snug line-clamp-2`}>
                     {row.nama}
                   </div>
-                  <div className={`mt-0.5 text-[10.5px] font-medium ${isDark ? "text-zinc-300" : "text-red-700"} truncate`}>
+                  <div className={`mt-0.5 text-[10px] sm:text-[10.5px] font-medium ${isDark ? "text-amber-300" : "text-red-700"} truncate`}>
                     {row.jabatan || "Anggota"}
                   </div>
-                  <div className={`text-[10px] ${isDark ? "text-zinc-400" : "text-zinc-500"} truncate`}>
+                  <div className={`text-[9.5px] sm:text-[10px] ${isDark ? "text-zinc-400" : "text-zinc-500"} truncate`}>
                     {row.fraksi || parseKomisiParts(row.komisi).title}
                   </div>
                 </div>

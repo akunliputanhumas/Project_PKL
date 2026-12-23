@@ -20,14 +20,15 @@ rules_version = '2';
 //       * kehadiran_dewan/{jadwalId}  — public council meeting agendas & attendance overview
 //       * pengaturan_instansi/{docId} — public singleton ('utama') institutional branding & portal settings (non-PII; delete denied)
 //   - Operator-Only (`allow read: if isOperator();`, writes strictly `isOperator()`):
-//       * tim_peliput/{peliputId}    — contains reporter WhatsApp phone numbers (`noWa` PII)
-//       * activity_log/{logId}       — immutable append-only operator audit trail (contains `operatorEmail` PII; update & delete denied)
+//       * tim_peliput/{peliputId}        — contains reporter WhatsApp phone numbers (`noWa` PII)
+//       * activity_log/{logId}           — immutable append-only operator audit trail (contains `operatorEmail` PII; update & delete denied)
+//       * pengaturan_operasional/{docId} — operator-only singleton ('whatsapp') cloud-synced WhatsApp gateway operational settings (contains `defaultGroupJid` & optional `fonnteToken` / `baseUrl`; delete denied)
 //
 // =============================================================================
 // Assumed Data Model
 // =============================================================================
 //
-// This security rules file assumes the following 7 top-level collections
+// This security rules file assumes the following 8 top-level collections
 // (all using human-readable slug Document IDs; no random auto-IDs, no subcollections):
 //
 // 1. Collection: jadwal_liputan
@@ -176,6 +177,30 @@ rules_version = '2';
 //      - detail: string (required, 0..500 chars)
 //      - createdAt: string (required, immutable, ISO 8601 datetime, 19..35 chars)
 //
+// 8. Collection: pengaturan_operasional
+//    Document ID: {docId} — STRICTLY singleton 'whatsapp'
+//    Purpose    : Operator-only cloud-synced WhatsApp gateway operational settings
+//                 (Fonnte / GOWA provider, automation flags, default group, optional token & URL).
+//    Security   : Strictly operator-only (`allow read: if isOperator();`) — NEVER publicly
+//                 readable because it stores sensitive operational WhatsApp settings
+//                 (`defaultGroupJid` and optional `fonnteToken` / `baseUrl`).
+//                 Create & update strictly operator-only (`isOperator()`) with full schema
+//                 validation; delete explicitly denied (`allow delete: if false;`).
+//    Fields (3 required + 10 optional, strict allowlist):
+//      - enabled: bool (required)
+//      - provider: string (required, enum: 'fonnte'|'gowa')
+//      - fonnteToken: string (optional, 0..200 chars; no whitespace/newlines when non-empty)
+//      - mode: string (optional, enum: 'direct'|'proxy')
+//      - baseUrl: string (optional, "" or http(s):// gateway URL incl. localhost/IPv4, max 300 chars)
+//      - deviceId: string (optional, 0..100 chars)
+//      - defaultGroupJid: string (optional, 0..120 chars)
+//      - defaultGroupName: string (optional, 0..160 chars)
+//      - autoSendOnSchedule: bool (optional)
+//      - autoSendPersonal: bool (optional)
+//      - autoSendGroup: bool (optional)
+//      - autoBroadcastOnPublish: bool (optional)
+//      - updatedAt: string (required, ISO 8601 datetime, 19..35 chars)
+//
 // Assumptions & Security Notes:
 // - Authentication uses Firebase Auth Email/Password operator accounts provisioned
 //   manually by administrators in Firebase Console (anonymous auth is rejected).
@@ -318,6 +343,27 @@ service cloud.firestore {
                  val.matches('^https?://[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(:[0-9]{1,5})?([/?#][^\\s]*)?$')
                )
              );
+    }
+
+    // Optional http(s):// gateway URL (supports localhost, IPv4, and domain hosts;
+    // rejects whitespace/newlines, non-http schemes, and embedded userinfo credentials).
+    function isValidOptionalGatewayUrl(val, maxLen) {
+      return val is string &&
+             (
+               val == '' ||
+               (
+                 val.size() >= 8 &&
+                 val.size() <= maxLen &&
+                 val.matches('^https?://[a-zA-Z0-9][a-zA-Z0-9.-]*(:[0-9]{1,5})?([/?#][^\\s]*)?$')
+               )
+             );
+    }
+
+    // Optional token/identifier string without whitespace or newlines (prevents CRLF/header injection).
+    function isValidOptionalNoWhitespaceString(val, maxLen) {
+      return val is string &&
+             val.size() <= maxLen &&
+             (val == '' || val.matches('^[^\\s]+$'));
     }
 
     // Scoped Supabase Storage photo path: dewan/<komisi>/<fraksi>/<nama>.<ext>
@@ -601,6 +647,35 @@ service cloud.firestore {
              isValidIsoDateTime(data.createdAt);
     }
 
+    // 8. Validator: pengaturan_operasional/{docId} (singleton 'whatsapp')
+    function isValidPengaturanOperasional(docId, data) {
+      let required = ['enabled', 'provider', 'updatedAt'];
+      let allowed = [
+        'enabled', 'provider', 'fonnteToken', 'mode', 'baseUrl',
+        'deviceId', 'defaultGroupJid', 'defaultGroupName',
+        'autoSendOnSchedule', 'autoSendPersonal', 'autoSendGroup',
+        'autoBroadcastOnPublish', 'updatedAt'
+      ];
+
+      return docId == 'whatsapp' &&
+             hasOnlyAllowedFields(data, allowed) &&
+             hasRequiredFields(data, required) &&
+             data.enabled is bool &&
+             data.provider is string &&
+             data.provider in ['fonnte', 'gowa'] &&
+             (!('fonnteToken' in data) || isValidOptionalNoWhitespaceString(data.fonnteToken, 200)) &&
+             (!('mode' in data) || (data.mode is string && data.mode in ['direct', 'proxy'])) &&
+             (!('baseUrl' in data) || isValidOptionalGatewayUrl(data.baseUrl, 300)) &&
+             (!('deviceId' in data) || isValidBoundedString(data.deviceId, 0, 100)) &&
+             (!('defaultGroupJid' in data) || isValidBoundedString(data.defaultGroupJid, 0, 120)) &&
+             (!('defaultGroupName' in data) || isValidBoundedString(data.defaultGroupName, 0, 160)) &&
+             (!('autoSendOnSchedule' in data) || data.autoSendOnSchedule is bool) &&
+             (!('autoSendPersonal' in data) || data.autoSendPersonal is bool) &&
+             (!('autoSendGroup' in data) || data.autoSendGroup is bool) &&
+             (!('autoBroadcastOnPublish' in data) || data.autoBroadcastOnPublish is bool) &&
+             isValidIsoDateTime(data.updatedAt);
+    }
+
     // =========================================================================
     // Collection Rules (Public Read for Non-PII Portal; Operator-Only Writes & PII)
     // =========================================================================
@@ -692,6 +767,14 @@ service cloud.firestore {
       allow create: if isOperator() &&
                        isValidActivityLog(logId, request.resource.data);
       allow update: if false;
+      allow delete: if false;
+    }
+
+    // 8. Pengaturan Operasional / WhatsApp Gateway (Strictly Operator-Only Read & Write; Singleton 'whatsapp'; Delete Denied)
+    match /pengaturan_operasional/{docId} {
+      allow read: if isOperator();
+      allow create, update: if isOperator() &&
+                               isValidPengaturanOperasional(docId, request.resource.data);
       allow delete: if false;
     }
 

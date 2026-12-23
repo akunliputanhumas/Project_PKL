@@ -462,6 +462,19 @@ class FirebaseFirestoreClient {
       this._realtimeUnsubs.push(unsubBranding);
     }
 
+    if (typeof handlers.onWhatsAppConfig === "function") {
+      const unsubWa = onSnapshot(
+        doc(db, "pengaturan_operasional", "whatsapp"),
+        (snap) => {
+          if (snap.exists()) {
+            handlers.onWhatsAppConfig(snap.data() || {});
+          }
+        },
+        () => {}
+      );
+      this._realtimeUnsubs.push(unsubWa);
+    }
+
     return () => this.stopRealtime();
   }
 
@@ -718,6 +731,38 @@ class FirebaseFirestoreClient {
       const code = String(err?.code || "");
       if (code.includes("permission-denied") || /insufficient permissions/i.test(err?.message || "")) {
         return { ok: true, synced: false, fallbackLocal: true };
+      }
+      throw err;
+    }
+  }
+
+  async saveWhatsAppConfig(rawCfg, cfg) {
+    const { db } = await this._ensureDb(rawCfg);
+    const cleanToken = String(cfg?.fonnteToken || "").trim().replace(/\s+/g, "").slice(0, 200);
+    const rawBase = String(cfg?.baseUrl || "").trim().replace(/\/+$/g, "").slice(0, 300);
+    const safeBase = /^https?:\/\/[^\s@]+$/i.test(rawBase) ? rawBase : "";
+    const docPayload = {
+      enabled: Boolean(cfg?.enabled),
+      provider: cfg?.provider === "gowa" ? "gowa" : "fonnte",
+      fonnteToken: cleanToken,
+      mode: cfg?.mode === "proxy" ? "proxy" : "direct",
+      baseUrl: safeBase,
+      deviceId: String(cfg?.deviceId || "").trim().slice(0, 100),
+      defaultGroupJid: String(cfg?.defaultGroupJid || "").trim().slice(0, 120),
+      defaultGroupName: String(cfg?.defaultGroupName || "").trim().slice(0, 160),
+      autoSendOnSchedule: cfg?.autoSendOnSchedule !== false,
+      autoSendPersonal: cfg?.autoSendPersonal !== false,
+      autoSendGroup: cfg?.autoSendGroup !== false,
+      autoBroadcastOnPublish: Boolean(cfg?.autoBroadcastOnPublish),
+      updatedAt: new Date().toISOString()
+    };
+    try {
+      await setDoc(doc(db, "pengaturan_operasional", "whatsapp"), docPayload, { merge: false });
+      return { ok: true, synced: true };
+    } catch (err) {
+      const code = String(err?.code || "");
+      if (code.includes("permission-denied") || /insufficient permissions/i.test(err?.message || "")) {
+        return { ok: true, synced: false, permissionDenied: true };
       }
       throw err;
     }

@@ -5,6 +5,7 @@ import { isPresentStatus } from "../../utils.js";
 
 export default function AttendanceGrid({ rows, theme = "light", showStatus = true, onCardOpen }) {
   if (theme === "dark") {
+    const clickable = typeof onCardOpen === "function";
     return (
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-10 gap-2">
         {rows.map((row) => {
@@ -12,9 +13,19 @@ export default function AttendanceGrid({ rows, theme = "light", showStatus = tru
           return (
             <div
               key={row.dewanId || row.nama}
+              role={clickable && row.dewanId ? "button" : undefined}
+              tabIndex={clickable && row.dewanId ? 0 : undefined}
+              data-dewan-detail={clickable && row.dewanId ? row.dewanId : undefined}
+              onClick={() => clickable && row.dewanId && onCardOpen(row.dewanId)}
+              onKeyDown={(e) => {
+                if (clickable && row.dewanId && (e.key === "Enter" || e.key === " ")) {
+                  e.preventDefault();
+                  onCardOpen(row.dewanId);
+                }
+              }}
               className={`rounded-md bg-zinc-900 border ${
-                showStatus && present ? "border-emerald-500/40" : "border-white/10"
-              } p-2.5 flex flex-col justify-between gap-2 min-w-0`}
+                showStatus && present ? "border-emerald-500/40" : "border-zinc-800"
+              } ${clickable ? "cursor-pointer hover:border-zinc-600 transition-colors" : ""} p-2.5 flex flex-col justify-between gap-2 min-w-0`}
             >
               <div className="flex items-start justify-between gap-1.5">
                 <DewanAvatar fotoUrl={row.fotoUrl} nama={row.nama} dark className="w-9 h-9 rounded" />

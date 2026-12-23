@@ -6,6 +6,12 @@ import {
   buildDewanPhotoPath,
   compressPhotoFile
 } from "./firebase.js";
+import {
+  applyRemoteGowaConfig,
+  resetRemoteGowaConfig,
+  refreshServerFonnteStatus,
+  saveGowaConfig
+} from "./gowa.js";
 
 const global = window;
 const DPRDCloud = {
@@ -697,6 +703,10 @@ const DPRDCloud = {
             this.adapter.saveBranding(this.branding);
             this._notifyBranding();
           },
+          onWhatsAppConfig: (remoteWa) => {
+            applyRemoteGowaConfig(remoteWa);
+            this._notify();
+          },
           onError: (_col, err) => {
             const code = String(err?.code || "");
             const isPerm = code.includes("permission-denied") || /insufficient permissions/i.test(err?.message || "");
@@ -720,6 +730,7 @@ const DPRDCloud = {
           const email = user?.email || "";
           if (!email) {
             this.stopFirebaseRealtime();
+            resetRemoteGowaConfig();
             this._resetSensitiveState();
             this._setCloudStatus({
               authState: "unauthenticated",
@@ -737,6 +748,11 @@ const DPRDCloud = {
             firebaseState: "connecting",
             lastError: null
           });
+
+          this.getOperatorAuthToken()
+            .then((tok) => refreshServerFonnteStatus(tok))
+            .then(() => this._notify())
+            .catch(() => {});
 
           attachListeners().catch((err) => {
             this._setCloudStatus({
@@ -2569,6 +2585,22 @@ const DPRDCloud = {
       this.brandingListeners.forEach((fn) => {
         try { fn(b); } catch (_) { /* ignore */ }
       });
+    }
+
+    async saveWhatsAppConfig(cfg) {
+      const saved = saveGowaConfig(cfg);
+      if (!this.isFirebaseLive() || !DPRDCloud?.firebase?.saveWhatsAppConfig) {
+        this._notify();
+        return { ok: true, synced: false, data: saved };
+      }
+      try {
+        const res = await DPRDCloud.firebase.saveWhatsAppConfig(this.cloudConfig.firebase, saved);
+        this._notify();
+        return { ...res, data: saved };
+      } catch (err) {
+        this._notify();
+        return { ok: false, synced: false, error: err?.message || "Gagal menyinkronkan pengaturan WA ke Firestore.", data: saved };
+      }
     }
 
     getBranding() {

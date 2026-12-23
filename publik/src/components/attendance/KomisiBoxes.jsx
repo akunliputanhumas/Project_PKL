@@ -180,8 +180,16 @@ function KomisiViewport({ grp, isOpen, isDark, isColumns, autoPlay, clickable, s
       <div ref={trackRef} data-komisi-track className={trackCls}>
         {grp.rows.map((row) => {
           const cardCls = isColumns
-            ? `px-3 py-2.5 flex items-center gap-2.5 min-w-0 ${clickable ? "hover:bg-zinc-800/50 cursor-pointer" : ""} transition-colors`
-            : `rounded-md border border-zinc-200 bg-white px-3 py-2 flex items-center gap-2.5 min-w-0 ${clickable ? "hover:border-zinc-400 cursor-pointer" : ""} transition-colors`;
+            ? `px-3 py-2.5 flex items-center gap-2.5 min-w-0 ${
+                clickable
+                  ? isDark
+                    ? "hover:bg-zinc-800/50 cursor-pointer"
+                    : "hover:bg-zinc-100/80 cursor-pointer"
+                  : ""
+              } transition-colors`
+            : isDark
+              ? `rounded-md border border-zinc-800 bg-zinc-900 px-3 py-2 flex items-center gap-2.5 min-w-0 ${clickable ? "hover:border-zinc-600 cursor-pointer" : ""} transition-colors`
+              : `rounded-md border border-zinc-200 bg-white px-3 py-2 flex items-center gap-2.5 min-w-0 ${clickable ? "hover:border-zinc-400 cursor-pointer" : ""} transition-colors`;
 
           return (
             <article

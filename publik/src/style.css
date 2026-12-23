@@ -728,17 +728,18 @@ body.signage-mode #public-app { max-width: 100%; padding: 0; margin: 0; }
   position: relative;
   width: 100%;
   max-width: 100%;
-  height: 315px;
+  height: 300px;
   overflow: hidden;
-  perspective: 1150px;
+  perspective: 1100px;
   perspective-origin: 50% 48%;
   user-select: none;
   touch-action: pan-y;
   cursor: grab;
 }
 
-@media (min-width: 640px) { .cyl-stage { height: 410px; } }
-.cyl-stage.is-tv { height: 325px; }
+@media (min-width: 400px) { .cyl-stage { height: 320px; } }
+@media (min-width: 640px) { .cyl-stage { height: 415px; } }
+.cyl-stage.is-tv { height: 310px; }
 @media (min-width: 640px) { .cyl-stage.is-tv { height: 455px; } }
 .cyl-stage:active { cursor: grabbing; }
 
@@ -753,14 +754,23 @@ body.signage-mode #public-app { max-width: 100%; padding: 0; margin: 0; }
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 138px;
-  height: 222px;
-  margin-left: -69px;
-  margin-top: -111px;
+  width: 128px;
+  height: 206px;
+  margin-left: -64px;
+  margin-top: -103px;
   backface-visibility: visible;
   transform-style: preserve-3d;
   transition: border-color 180ms ease, box-shadow 180ms ease;
   will-change: transform, opacity;
+}
+
+@media (min-width: 400px) {
+  .cyl-card {
+    width: 142px;
+    height: 224px;
+    margin-left: -71px;
+    margin-top: -112px;
+  }
 }
 
 @media (min-width: 640px) {
@@ -778,6 +788,242 @@ body.signage-mode #public-app { max-width: 100%; padding: 0; margin: 0; }
     margin-top: -156px;
   }
 }
+
+/* ==========================================================================
+   Dark Mode Theme System (Portal Publik — Neutral Charcoal & Crisp Contrast)
+   ========================================================================== */
+html.dark {
+  --background: 240 10% 3.9%;
+  --foreground: 0 0% 98%;
+  --primary: 0 0% 98%;
+  --primary-foreground: 240 5.9% 10%;
+  --muted: 240 3.7% 15.9%;
+  --muted-foreground: 240 5% 64.9%;
+  --border: 240 3.7% 18%;
+  --surface-canvas: #09090B;
+  --surface-panel: #141417;
+  --surface-subtle: #18181B;
+  --border-hairline: #27272A;
+  --border-strong: #3F3F46;
+  --accent-primary: #FAFAFA;
+  --accent-hover: #E4E4E7;
+  --ink-primary: #FAFAFA;
+  --ink-secondary: #D4D4D8;
+  --ink-muted: #A1A1AA;
+  color-scheme: dark;
+}
+
+html.dark body {
+  background-color: var(--surface-canvas);
+  color: var(--ink-primary);
+}
+
+html.dark ::selection {
+  background-color: rgba(248, 250, 252, 0.2);
+  color: #FAFAFA;
+}
+
+html.dark * {
+  scrollbar-color: #3F3F46 transparent;
+}
+
+html.dark *::-webkit-scrollbar-thumb {
+  background-color: #3F3F46;
+}
+
+html.dark button:focus-visible,
+html.dark a:focus-visible,
+html.dark input:focus-visible,
+html.dark select:focus-visible {
+  outline-color: #E4E4E7;
+}
+
+html.dark .news-sheet,
+html.dark .panel-card {
+  background-color: #141417;
+  border-color: #27272A;
+  color: #FAFAFA;
+}
+
+html.dark .news-section-head {
+  border-top-color: #E4E4E7;
+  border-bottom-color: #27272A;
+}
+
+html.dark .news-section-title,
+html.dark .section-bar-title {
+  color: #FAFAFA;
+}
+
+html.dark .section-bar {
+  border-bottom-color: #27272A;
+}
+
+html.dark .news-photo-frame {
+  background-color: #1E1E22;
+}
+
+html.dark .btn-primary {
+  background-color: #FAFAFA;
+  border-color: #FAFAFA;
+  color: #09090B;
+}
+
+html.dark .btn-primary:hover {
+  background-color: #E4E4E7;
+  border-color: #E4E4E7;
+}
+
+html.dark .btn-secondary {
+  background-color: #18181B;
+  border-color: #27272A;
+  color: #F4F4F5;
+}
+
+html.dark .btn-secondary:hover {
+  background-color: #27272A;
+  border-color: #3F3F46;
+  color: #FFFFFF;
+}
+
+html.dark .field-input {
+  background-color: #18181B;
+  border-color: #27272A;
+  color: #FAFAFA;
+}
+
+html.dark .field-input::placeholder {
+  color: #71717A;
+}
+
+html.dark .field-input:focus {
+  border-color: #A1A1AA;
+  box-shadow: 0 0 0 2px rgba(250, 250, 250, 0.12);
+}
+
+html.dark .nav-tab {
+  color: #A1A1AA;
+}
+
+html.dark .nav-tab:hover,
+html.dark .nav-tab.is-active {
+  color: #FAFAFA;
+}
+
+html.dark .nav-tab.is-active {
+  border-bottom-color: #FAFAFA;
+}
+
+html.dark .rubric-tab {
+  color: #A1A1AA;
+}
+
+html.dark .rubric-tab:hover,
+html.dark .rubric-tab.is-active {
+  color: #FAFAFA;
+}
+
+html.dark .rubric-tab.is-active {
+  border-bottom-color: #FAFAFA;
+}
+
+html.dark .pill-filter {
+  background-color: #18181B;
+  border-color: #27272A;
+  color: #D4D4D8;
+}
+
+html.dark .pill-filter:hover {
+  background-color: #27272A;
+  border-color: #3F3F46;
+  color: #FAFAFA;
+}
+
+html.dark .pill-filter.is-active {
+  background-color: #FAFAFA;
+  border-color: #FAFAFA;
+  color: #09090B;
+}
+
+html.dark .skeleton-line {
+  background: linear-gradient(90deg, #1E1E22 25%, #27272A 50%, #1E1E22 75%);
+  background-size: 200% 100%;
+}
+
+/* Dark-mode typography & neutral surface reconciliation for non-signage pages */
+html.dark body:not(.signage-mode) #public-app .bg-white:not([data-cylinder-root] *) { background-color: #141417; }
+html.dark body:not(.signage-mode) #public-app .bg-zinc-50:not([data-cylinder-root] *),
+html.dark body:not(.signage-mode) #public-app .bg-slate-50:not([data-cylinder-root] *) { background-color: #18181B; }
+html.dark body:not(.signage-mode) #public-app .bg-slate-100:not([data-cylinder-root] *),
+html.dark body:not(.signage-mode) #public-app .bg-zinc-100:not([data-cylinder-root] *) { background-color: #1F1F24; }
+html.dark body:not(.signage-mode) #public-app .hover\:bg-slate-50:hover,
+html.dark body:not(.signage-mode) #public-app .hover\:bg-zinc-50:hover { background-color: #1E1E23; }
+html.dark body:not(.signage-mode) #public-app .from-white { --tw-gradient-from: #141417 var(--tw-gradient-from-position); }
+html.dark body:not(.signage-mode) #public-app .via-white\/80 { --tw-gradient-stops: var(--tw-gradient-from), rgba(20, 20, 23, 0.85) var(--tw-gradient-via-position), var(--tw-gradient-to); }
+
+html.dark body:not(.signage-mode) #public-app .border-zinc-200:not([data-cylinder-root] *),
+html.dark body:not(.signage-mode) #public-app .border-slate-200:not([data-cylinder-root] *),
+html.dark body:not(.signage-mode) #public-app .border-slate-100:not([data-cylinder-root] *),
+html.dark body:not(.signage-mode) #public-app .border-zinc-300:not([data-cylinder-root] *) { border-color: #27272A; }
+html.dark body:not(.signage-mode) #public-app .divide-zinc-200 > :not([hidden]) ~ :not([hidden]),
+html.dark body:not(.signage-mode) #public-app .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+html.dark body:not(.signage-mode) #public-app .divide-slate-200\/80 > :not([hidden]) ~ :not([hidden]) { border-color: #27272A; }
+
+html.dark body:not(.signage-mode) #public-app .text-zinc-950:not([data-cylinder-root] *),
+html.dark body:not(.signage-mode) #public-app .text-slate-900:not([data-cylinder-root] *),
+html.dark body:not(.signage-mode) #public-app .text-\[\#14161A\]:not([data-cylinder-root] *),
+html.dark body:not(.signage-mode) #public-app .text-parliament-900:not([data-cylinder-root] *) { color: #FAFAFA; }
+html.dark body:not(.signage-mode) #public-app .text-slate-700:not([data-cylinder-root] *),
+html.dark body:not(.signage-mode) #public-app .text-zinc-700:not([data-cylinder-root] *),
+html.dark body:not(.signage-mode) #public-app .text-\[\#3C3A36\]:not([data-cylinder-root] *) { color: #D4D4D8; }
+html.dark body:not(.signage-mode) #public-app .text-slate-600:not([data-cylinder-root] *),
+html.dark body:not(.signage-mode) #public-app .text-zinc-600:not([data-cylinder-root] *),
+html.dark body:not(.signage-mode) #public-app .text-slate-500:not([data-cylinder-root] *),
+html.dark body:not(.signage-mode) #public-app .text-zinc-500:not([data-cylinder-root] *),
+html.dark body:not(.signage-mode) #public-app .text-\[\#57534E\]:not([data-cylinder-root] *) { color: #A1A1AA; }
+html.dark body:not(.signage-mode) #public-app .text-red-700:not([data-cylinder-root] *) { color: #F87171; }
+html.dark body:not(.signage-mode) #public-app .group:hover .group-hover\:text-red-700 { color: #FCA5A5; }
+
+html.dark .article-prose { color: #E4E4E7; }
+html.dark .article-prose > p:first-of-type::first-letter,
+html.dark .article-prose h2,
+html.dark .article-prose h3,
+html.dark .article-prose h4 { color: #FAFAFA; }
+html.dark .article-prose blockquote {
+  background-color: #18181B;
+  border-left-color: #FAFAFA;
+  color: #E4E4E7;
+}
+html.dark .article-prose pre,
+html.dark .article-prose code {
+  background-color: #18181B;
+  border-color: #27272A;
+  color: #F4F4F5;
+}
+html.dark .article-prose a {
+  color: #93C5FD;
+  text-decoration-color: rgba(147, 197, 253, 0.4);
+}
+html.dark .article-prose hr,
+html.dark .article-prose figure,
+html.dark .article-prose figcaption,
+html.dark .article-prose th,
+html.dark .article-prose td { border-color: #27272A; }
+html.dark .article-prose figure,
+html.dark .article-prose figcaption { background-color: #18181B; color: #A1A1AA; }
+html.dark .article-prose figure img { background-color: #09090B; }
+html.dark .article-prose thead th,
+html.dark .article-prose tr:first-child th { background-color: #1E1E22; color: #FAFAFA; }
+html.dark .article-prose tbody tr:nth-child(even) td { background-color: #18181B; }
+html.dark .article-prose aside[data-callout] {
+  background-color: #18181B;
+  border-color: #27272A;
+  border-top-color: #E4E4E7;
+  color: #E4E4E7;
+}
+html.dark .article-prose aside[data-callout="fact"] { border-top-color: #60A5FA; background-color: rgba(30, 58, 138, 0.16); }
+html.dark .article-prose aside[data-callout="quote"] { border-top-color: #F87171; background-color: rgba(127, 29, 29, 0.18); }
+html.dark .article-prose aside[data-callout="note"] { border-top-color: #FBBF24; background-color: rgba(120, 53, 15, 0.18); }
 
 @media (prefers-reduced-motion: reduce) {
   .view-enter,

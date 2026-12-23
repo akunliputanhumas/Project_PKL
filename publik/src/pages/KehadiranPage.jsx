@@ -22,6 +22,7 @@ export default function KehadiranPage({
   referensi,
   absensiState,
   buildMeetingAttendanceRows,
+  theme = "light",
   onChangeAbsensi,
   onOpenDewan
 }) {
@@ -342,15 +343,15 @@ export default function KehadiranPage({
           )}
 
           <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1.5">
-            <div className="inline-flex items-center rounded-md border border-zinc-200 bg-zinc-100 p-0.5" role="tablist" aria-label="Mode tampilan daftar hadir">
+            <div className="inline-flex items-center rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-900 p-0.5" role="tablist" aria-label="Mode tampilan daftar hadir">
               <button
                 type="button"
                 role="tab"
                 aria-selected={absensiState.viewMode === "komisi"}
                 data-absensi-mode="komisi"
                 onClick={() => onChangeAbsensi({ viewMode: "komisi" })}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition-colors ${
-                  absensiState.viewMode === "komisi" ? "bg-zinc-900 text-white" : "text-zinc-600 hover:text-zinc-950"
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-medium transition-colors ${
+                  absensiState.viewMode === "komisi" ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950" : "text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white"
                 }`}
               >
                 <Layers className="w-3.5 h-3.5" />
@@ -362,8 +363,8 @@ export default function KehadiranPage({
                 aria-selected={absensiState.viewMode === "cylinder"}
                 data-absensi-mode="cylinder"
                 onClick={() => onChangeAbsensi({ viewMode: "cylinder" })}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition-colors ${
-                  absensiState.viewMode === "cylinder" ? "bg-zinc-900 text-white" : "text-zinc-600 hover:text-zinc-950"
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-medium transition-colors ${
+                  absensiState.viewMode === "cylinder" ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950" : "text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white"
                 }`}
               >
                 <Orbit className="w-3.5 h-3.5" />
@@ -375,8 +376,8 @@ export default function KehadiranPage({
                 aria-selected={absensiState.viewMode === "grid"}
                 data-absensi-mode="grid"
                 onClick={() => onChangeAbsensi({ viewMode: "grid" })}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition-colors ${
-                  absensiState.viewMode === "grid" ? "bg-zinc-900 text-white" : "text-zinc-600 hover:text-zinc-950"
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-medium transition-colors ${
+                  absensiState.viewMode === "grid" ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950" : "text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white"
                 }`}
               >
                 <Grid2x2 className="w-3.5 h-3.5" />
@@ -417,7 +418,7 @@ export default function KehadiranPage({
           absensiState.viewMode === "komisi" ? (
             <KomisiBoxes
               rows={filteredRows}
-              theme="light"
+              theme={theme}
               mode="accordion"
               openKomisi={absensiState.openKomisi}
               autoPlay={absensiState.autoPlay !== false}
@@ -431,7 +432,7 @@ export default function KehadiranPage({
           ) : absensiState.viewMode === "cylinder" ? (
             <Cylinder3D
               rows={filteredRows}
-              theme="light"
+              theme={theme}
               komisiFilter={absensiState.cylinderKomisi}
               batchIndex={absensiState.cylinderBatch}
               autoPlay={absensiState.autoPlay !== false}
@@ -443,7 +444,7 @@ export default function KehadiranPage({
               onCardOpen={onOpenDewan}
             />
           ) : (
-            <AttendanceGrid rows={filteredRows} theme="light" showStatus={hasMeeting} onCardOpen={onOpenDewan} />
+            <AttendanceGrid rows={filteredRows} theme={theme} showStatus={hasMeeting} onCardOpen={onOpenDewan} />
           )
         ) : allRows.length === 0 ? (
           <div className="panel-card p-10 text-center">
