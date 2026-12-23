@@ -71,7 +71,7 @@ export async function onRequestPost(context) {
     "Tag HTML yang diizinkan di isiBeritaHtml hanya <p>, <strong>, <em>, <h2>, <blockquote>, <ul>, <li>."
   ].filter(Boolean).join("\n");
 
-  const model = String(env.GEMINI_MODEL || "gemini-2.5-flash").trim();
+  const model = String(env.GEMINI_MODEL || "gemini-3.5-flash-lite").trim();
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
 
   const res = await fetch(endpoint, {

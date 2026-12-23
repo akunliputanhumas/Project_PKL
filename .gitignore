@@ -1,5 +1,12 @@
 node_modules/
 dist/
+.env
+.env.local
+.env.*.local
+**/.env
+**/.env.local
+**/.dev.vars
+**/.wrangler/
 worker/.dev.vars
 worker/.wrangler/
 worker/node_modules/

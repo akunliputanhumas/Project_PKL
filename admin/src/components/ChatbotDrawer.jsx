@@ -1,16 +1,22 @@
 import React, { useEffect, useRef, useState } from "react";
 import { MessageSquare, RefreshCw, Send, Settings, X } from "lucide-react";
-import { getChatbotConfig, saveChatbotConfig, getChatbotModeLabel } from "../chatbot/config.js";
-import { askRedaksiChatbot } from "../chatbot/engine.js";
+import {
+  DEFAULT_GEMINI_MODEL,
+  GEMINI_MODEL_PRESETS,
+  getChatbotConfig,
+  saveChatbotConfig,
+  getChatbotModeLabel
+} from "../chatbot/config.js";
+import { askRedaksiChatbot, checkServerGeminiStatus } from "../chatbot/engine.js";
 import { lockScroll, unlockScroll } from "../scrollLock.js";
 
 const INITIAL_MSG = {
   role: "assistant",
-  text: "Halo. Ada yang bisa dibantu untuk naskah berita, pencarian anggota DPRD, atau cek jadwal liputan?",
+  text: "Halo. Saya tersambung langsung dengan data live database DPRD Kabupaten Brebes (50 anggota dewan, jadwal liputan, berita, tim peliput, rapat, dan naskah editor aktif). Apa yang ingin Anda bantu susun atau cek?",
   actions: []
 };
 
-const GEMINI_PRESETS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+const PRESET_VALUES = GEMINI_MODEL_PRESETS.map((p) => p.value);
 
 export default function ChatbotDrawer({ isOpen, onClose, store, getComposerContext }) {
   const [messages, setMessages] = useState([INITIAL_MSG]);
@@ -18,16 +24,17 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
   const [isSending, setIsSending] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [appliedLabels, setAppliedLabels] = useState({});
+  const [serverConfigured, setServerConfigured] = useState(false);
 
   const initCfg = getChatbotConfig();
   const [provider, setProvider] = useState(initCfg.provider);
   const [apiKey, setApiKey] = useState(initCfg.apiKey);
   const [geminiModel, setGeminiModel] = useState(
-    GEMINI_PRESETS.includes(initCfg.model) ? initCfg.model : "gemini-2.5-flash"
+    PRESET_VALUES.includes(initCfg.model) ? initCfg.model : DEFAULT_GEMINI_MODEL
   );
   const [customModel, setCustomModel] = useState(initCfg.model || "gpt-4o-mini");
   const [endpoint, setEndpoint] = useState(initCfg.endpoint || "");
-  const [modeLabel, setModeLabel] = useState(() => getChatbotModeLabel(initCfg));
+  const [modeLabel, setModeLabel] = useState(() => getChatbotModeLabel(initCfg, false));
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState(null);
 
@@ -36,13 +43,21 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
 
   useEffect(() => {
     if (!isOpen) return undefined;
+    let alive = true;
     const cfg = getChatbotConfig();
     setProvider(cfg.provider);
     setApiKey(cfg.apiKey);
-    setGeminiModel(GEMINI_PRESETS.includes(cfg.model) ? cfg.model : "gemini-2.5-flash");
+    setGeminiModel(PRESET_VALUES.includes(cfg.model) ? cfg.model : DEFAULT_GEMINI_MODEL);
     setCustomModel(cfg.model || "gpt-4o-mini");
     setEndpoint(cfg.endpoint || "");
-    setModeLabel(getChatbotModeLabel(cfg));
+    setModeLabel(getChatbotModeLabel(cfg, serverConfigured));
+
+    checkServerGeminiStatus(store).then((st) => {
+      if (!alive) return;
+      setServerConfigured(st.serverConfigured);
+      setModeLabel(getChatbotModeLabel(cfg, st.serverConfigured));
+    });
+
     lockScroll("chatbot");
     const t = setTimeout(() => inputRef.current?.focus(), 30);
 
@@ -51,11 +66,12 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
     };
     document.addEventListener("keydown", onKey);
     return () => {
+      alive = false;
       clearTimeout(t);
       document.removeEventListener("keydown", onKey);
       unlockScroll("chatbot");
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, store]);
 
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
@@ -65,8 +81,8 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
 
   const composerCtx = getComposerContext?.() || null;
   const quickPrompts = composerCtx?.isOpen
-    ? ["Cek kelengkapan naskah", "Buat paragraf pembuka", "Buat ringkasan", "Saran judul", "Buat pesan WA"]
-    : ["Jadwal liputan terdekat", "Siapa Pimpinan DPRD?", "Daftar Komisi III", "Rekap data database"];
+    ? ["Audit kelengkapan naskah saya", "Buatkan paragraf pembuka jurnalistik", "Ringkas berita ini jadi 2 kalimat", "Saran 3 judul berita", "Buatkan teks share WA"]
+    : ["Jadwal liputan aktif saat ini", "Rekap kehadiran rapat terbaru", "Siapa Pimpinan & Ketua Komisi?", "Cek status tim peliput sekarang"];
 
   const sendMessage = async (rawText) => {
     const text = String(rawText || "").trim();
@@ -115,23 +131,36 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
 
   const handleSaveCfg = () => {
     const saved = saveChatbotConfig({ provider, apiKey, model: activeModel, endpoint });
-    setModeLabel(getChatbotModeLabel(saved));
+    setModeLabel(getChatbotModeLabel(saved, serverConfigured));
     setSettingsOpen(false);
   };
 
   const handleTestCfg = async () => {
     const key = String(apiKey || "").trim();
-    if (!key) {
-      setTestResult({ ok: false, text: "Tempel API Key terlebih dahulu." });
+    if (provider === "gemini" && !key && !serverConfigured) {
+      setTestResult({ ok: false, text: "Tempel API Key Gemini terlebih dahulu." });
+      return;
+    }
+    if (provider === "openai" && !key) {
+      setTestResult({ ok: false, text: "Tempel API Key OpenAI terlebih dahulu." });
       return;
     }
     setTesting(true);
     setTestResult(null);
     const saved = saveChatbotConfig({ provider, apiKey: key, model: activeModel, endpoint });
-    setModeLabel(getChatbotModeLabel(saved));
+    setModeLabel(getChatbotModeLabel(saved, serverConfigured));
     try {
-      await askRedaksiChatbot({ message: "Balas singkat: OK", history: [], store, composerContext: null });
-      setTestResult({ ok: true, text: "Terhubung. API Key aktif dan siap digunakan." });
+      const res = await askRedaksiChatbot({
+        message: "Sebutkan jumlah anggota DPRD aktif di database dalam 1 kalimat singkat.",
+        history: [],
+        store,
+        composerContext: null,
+        cfgOverride: saved
+      });
+      setTestResult({
+        ok: true,
+        text: `Terhubung (${res.modelUsed || activeModel}): ${String(res.text || "").slice(0, 120)}`
+      });
     } catch (err) {
       setTestResult({ ok: false, text: err?.message || "Gagal terhubung. Periksa API Key." });
     } finally {
@@ -150,7 +179,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
       <aside
         id="cb-drawer"
         aria-label="Chatbot Redaksi"
-        className="fixed inset-y-0 right-0 z-[56] w-full sm:w-[410px] bg-white border-l border-zinc-200 shadow-modal flex flex-col"
+        className="fixed inset-y-0 right-0 z-[56] w-full sm:w-[420px] bg-white border-l border-zinc-200 shadow-modal flex flex-col"
       >
         <div className="px-4 py-3 border-b border-zinc-200 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -167,7 +196,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
               type="button"
               onClick={() => setSettingsOpen((v) => !v)}
               className="p-1.5 rounded-md text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100"
-              title="Atur Koneksi AI (Opsional)"
+              title="Pengaturan Model & API Key"
               aria-label="Pengaturan Chatbot"
             >
               <Settings className="w-4 h-4" />
@@ -198,7 +227,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
 
         {settingsOpen && (
           <div className="px-4 py-3 bg-zinc-50 border-b border-zinc-200 space-y-2.5 text-xs shrink-0">
-            <div className="font-semibold text-zinc-900">Mode Mesin Chatbot</div>
+            <div className="font-semibold text-zinc-900">Mesin AI Chatbot (Sinkron Live Database)</div>
             <select
               value={provider}
               onChange={(e) => {
@@ -211,34 +240,42 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
               }}
               className="field-input h-8 min-h-0 text-xs"
             >
-              <option value="builtin">Kontekstual Lokal (Database &amp; Naskah Aktif)</option>
-              <option value="gemini">Google Gemini API (Butuh API Key)</option>
-              <option value="openai">OpenAI / Compatible API (Butuh API Key)</option>
+              <option value="gemini">Google Gemini AI (Disarankan · Paham Data Live)</option>
+              <option value="openai">OpenAI / Compatible API</option>
+              <option value="builtin">Mode Lokal (Tanpa AI · Offline)</option>
             </select>
 
             {provider !== "builtin" && (
               <div className="space-y-2">
                 {provider === "gemini" && (
-                  <div className="rounded-md border border-zinc-200 bg-white px-2.5 py-2 text-[11px] text-zinc-600 leading-relaxed">
-                    <span className="font-medium text-zinc-900">Gratis (Free Tier):</span> buat API Key gratis tanpa kartu kredit di{" "}
-                    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="text-brand-900 font-semibold underline">
-                      Google AI Studio
-                    </a>
-                    , lalu tempel di bawah.
+                  <div className={`rounded-md border px-2.5 py-2 text-[11px] leading-relaxed ${serverConfigured ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-zinc-200 bg-white text-zinc-600"}`}>
+                    {serverConfigured ? (
+                      <>
+                        <span className="font-semibold">API Key Server Aktif:</span> Gemini sudah siap dipakai langsung tanpa menempel kunci lagi. Kolom di bawah opsional jika ingin mengganti kunci sementara.
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-medium text-zinc-900">Gratis (Free Tier):</span> buat API Key di{" "}
+                        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="text-brand-900 font-semibold underline">
+                          Google AI Studio
+                        </a>
+                        , lalu tempel di bawah (atau pasang secret <code className="font-mono">GEMINI_API_KEY</code> di Cloudflare Workers).
+                      </>
+                    )}
                   </div>
                 )}
                 <input
                   type="password"
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
-                  placeholder="Tempel API Key (tersimpan lokal di browser ini)"
+                  placeholder={serverConfigured && provider === "gemini" ? "Opsional: biarkan kosong untuk pakai API Key Server" : "Tempel API Key (tersimpan lokal di browser ini)"}
                   className="field-input h-8 min-h-0 text-xs"
                 />
                 {provider === "gemini" ? (
                   <select value={geminiModel} onChange={(e) => setGeminiModel(e.target.value)} className="field-input h-8 min-h-0 text-xs">
-                    <option value="gemini-2.5-flash">gemini-2.5-flash (Gratis · Disarankan)</option>
-                    <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Gratis · Paling Cepat)</option>
-                    <option value="gemini-2.0-flash">gemini-2.0-flash (Gratis · Alternatif)</option>
+                    {GEMINI_MODEL_PRESETS.map((m) => (
+                      <option key={m.value} value={m.value}>{m.label}</option>
+                    ))}
                   </select>
                 ) : (
                   <>
@@ -313,7 +350,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
           })}
           {isSending && (
             <div className="flex justify-start">
-              <div className="rounded-lg px-3 py-2 text-xs bg-white border border-zinc-200 text-zinc-500">Mengetik...</div>
+              <div className="rounded-lg px-3 py-2 text-xs bg-white border border-zinc-200 text-zinc-500">Menyusun jawaban dari data live...</div>
             </div>
           )}
         </div>
@@ -350,7 +387,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
                 sendMessage(input);
               }
             }}
-            placeholder="Tulis pertanyaan atau instruksi..."
+            placeholder="Tanyakan data DPRD, jadwal, kehadiran, atau minta susun berita..."
             className="field-input min-h-[38px] max-h-[110px] py-2 text-xs resize-none flex-1"
           />
           <button type="submit" disabled={isSending} className="btn-primary h-[38px] w-[38px] p-0 shrink-0" aria-label="Kirim">

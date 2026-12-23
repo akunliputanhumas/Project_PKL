@@ -1,4 +1,4 @@
-import { getChatbotConfig } from "./config.js";
+import { getChatbotConfig, DEFAULT_GEMINI_MODEL } from "./config.js";
 import { htmlToPlainText, countWords } from "../editor/sanitize.js";
 
 const ID_DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
@@ -18,103 +18,170 @@ function esc(s) {
   return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function buildSystemPrompt(store, composerCtx) {
-  const dewan = (store?.getDewan?.() || []).filter((d) => d.aktif !== false);
+export async function checkServerGeminiStatus(store) {
+  try {
+    const authToken = await store?.getOperatorAuthToken?.();
+    if (!authToken) return { serverConfigured: false, defaultModel: DEFAULT_GEMINI_MODEL };
+    const res = await fetch("/api/chat", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    if (!res.ok) return { serverConfigured: false, defaultModel: DEFAULT_GEMINI_MODEL };
+    const data = await res.json().catch(() => null);
+    return {
+      serverConfigured: Boolean(data?.serverConfigured),
+      defaultModel: String(data?.defaultModel || DEFAULT_GEMINI_MODEL)
+    };
+  } catch {
+    return { serverConfigured: false, defaultModel: DEFAULT_GEMINI_MODEL };
+  }
+}
+
+function buildLiveDatabaseSnapshot(store, composerCtx) {
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+  const dewan = (store?.getDewan?.() || []).filter((d) => d && d.aktif !== false);
+  const dewanById = new Map(dewan.map((d) => [d.id, d]));
+  const items = store?.getItems?.() || [];
+  const peliput = store?.getPeliput?.() || [];
+  const rapat = store?.getRapat?.() || [];
+
+  const published = items
+    .filter((i) => i.status === "Publikasi")
+    .sort((a, b) => String(b.publishedAt || b.tanggal || "").localeCompare(String(a.publishedAt || a.tanggal || "")));
+  const scheduled = items
+    .filter((i) => i.status !== "Publikasi")
+    .sort((a, b) => `${a.tanggal || ""} ${a.waktu || ""}`.localeCompare(`${b.tanggal || ""} ${b.waktu || ""}`));
+
   const pimpinan = dewan
     .filter((d) => /ketua dprd|wakil ketua dprd/i.test(d.jabatan || ""))
-    .map((d) => `${d.nama} (${d.jabatan}, ${d.fraksi})`)
-    .join("; ");
-  const items = store?.getItems?.() || [];
-  const publishedCount = items.filter((i) => i.status === "Publikasi").length;
-  const scheduledCount = items.filter((i) => i.status !== "Publikasi").length;
+    .map((d) => `- ${d.nama} | ${d.jabatan} | ${d.fraksi || "-"} | ${d.dapil || "-"}`);
 
-  let draftBlock = "Saat ini admin tidak sedang membuka editor berita.";
+  const byKomisi = new Map();
+  for (const d of dewan) {
+    const key = String(d.komisi || "Pimpinan / Lainnya").trim() || "Pimpinan / Lainnya";
+    if (!byKomisi.has(key)) byKomisi.set(key, []);
+    byKomisi.get(key).push(`${d.nama} (${d.jabatan || "Anggota"}, ${d.fraksi || "-"}${d.dapil ? `, ${d.dapil}` : ""})`);
+  }
+  const komisiLines = [];
+  for (const [komisi, members] of byKomisi.entries()) {
+    komisiLines.push(`[${komisi} (${members.length})]: ${members.join("; ")}`);
+  }
+
+  const scheduledLines = scheduled.slice(0, 25).map((it) => {
+    const st = it.peliputStatus ? ` | Status lapangan: ${it.peliputStatus}` : "";
+    const dc = it.dresscode ? ` | Dresscode: ${it.dresscode}` : "";
+    return `- ${it.tanggal || "-"} ${it.waktu || "-"} WIB | [${it.kategori || "-"}] ${it.judul} | Lokasi: ${it.lokasi || "-"} | PIC: ${it.pic || "-"}${dc}${st}`;
+  });
+
+  const publishedLines = published.slice(0, 15).map((it) => {
+    const sum = String(it.ringkasan || "").replace(/\s+/g, " ").trim().slice(0, 140);
+    return `- ${it.tanggal || "-"} | [${it.kategori || "-"}] ${it.judul} | Penulis: ${it.penulis || it.pic || "-"} | Editor: ${it.editor || "-"}${sum ? ` | Ringkas: ${sum}` : ""}`;
+  });
+
+  const peliputLines = peliput.slice(0, 30).map(
+    (p) => `- ${p.nama} (${p.peran || "Peliput"}, WA: ${p.noWa ? "terisi" : "belum diisi"})`
+  );
+
+  const rapatLines = rapat.slice(0, 8).map((r, idx) => {
+    const s = store?.getAttendanceSummary?.(r.id) || { total: 0, hadir: 0, izin: 0, sakit: 0, belumHadir: 0, quorumPct: 0 };
+    let detailAbsent = "";
+    if (idx === 0 && s.total > 0) {
+      const rows = store?.getAbsensiByJadwal?.(r.id) || [];
+      const nonHadir = rows
+        .filter((row) => row.status && row.status !== "Hadir")
+        .slice(0, 20)
+        .map((row) => {
+          const nama = dewanById.get(row.dewanId)?.nama || row.nama || row.dewanId;
+          return `${nama} (${row.status}${row.catatan ? `: ${row.catatan}` : ""})`;
+        });
+      if (nonHadir.length > 0) {
+        detailAbsent = ` | Tidak/Belum Hadir: ${nonHadir.join("; ")}`;
+      }
+    }
+    return `- ${r.tanggal || "-"} ${r.waktu || "-"} WIB | [${r.jenisRapat || "Rapat"}] ${r.judul} | Lokasi: ${r.lokasi || "-"} | Kehadiran: Hadir ${s.hadir}/${s.total} (${s.quorumPct}%), Izin ${s.izin}, Sakit ${s.sakit}, Belum Hadir ${s.belumHadir}${detailAbsent}`;
+  });
+
+  let draftBlock = "Status Editor Berita: Admin saat ini tidak sedang membuka editor berita.";
   if (composerCtx?.isOpen) {
     const d = composerCtx.getDraft();
     const plain = htmlToPlainText(d.isiBeritaHtml || "");
     draftBlock = [
-      "Admin sedang membuka editor berita dengan data saat ini:",
+      "=== DRAF EDITOR BERITA YANG SEDANG DIBUKA ADMIN ===",
       `- Judul: ${d.judul || "(kosong)"}`,
-      `- Rubrik: ${d.kategori || "-"}`,
+      `- Subjudul: ${d.subJudul || "(kosong)"}`,
+      `- Rubrik/Kategori: ${d.kategori || "-"}`,
       `- Tanggal & Jam: ${d.tanggal || "-"} ${d.waktu || ""}`,
       `- Lokasi: ${d.lokasi || "-"}`,
+      `- Penulis: ${d.penulis || "-"} | Editor: ${d.editor || "-"}`,
+      `- Foto Utama: ${d.thumbnailUrl ? "Sudah terpasang" : "BELUM terpasang (wajib sebelum publikasi)"}`,
+      `- Ringkasan: ${d.ringkasan || "(kosong)"}`,
       `- Jumlah kata isi: ${countWords(d.isiBeritaHtml || "")} kata`,
-      plain ? `- Cuplikan isi: ${plain.slice(0, 700)}` : "- Isi naskah masih kosong."
+      plain ? `- Isi naskah lengkap:\n${plain.slice(0, 4500)}` : "- Isi naskah masih kosong."
     ].join("\n");
   }
 
   return [
-    "Anda adalah Chatbot Redaksi Humas Sekretariat DPRD Kabupaten Brebes.",
-    "Jawab dalam Bahasa Indonesia yang ringkas, jelas, profesional, dan langsung bisa dipakai redaksi (tanpa basa-basi berlebih).",
-    `Data live: ${dewan.length} anggota DPRD aktif, ${publishedCount} berita terpublikasi, ${scheduledCount} jadwal terjadwal.`,
-    pimpinan ? `Pimpinan DPRD Brebes: ${pimpinan}.` : "",
+    "Anda adalah Chatbot Redaksi AI resmi Bagian Humas Sekretariat DPRD Kabupaten Brebes.",
+    "Aturan utama:",
+    "1. Jawab dalam Bahasa Indonesia yang jelas, natural, profesional, dan langsung siap dipakai kerja redaksi.",
+    "2. Seluruh data di bawah adalah DATA LIVE REAL-TIME langsung dari database Firestore sistem admin saat pesan ini dikirim.",
+    "3. WAJIB gunakan data live di bawah untuk fakta nama anggota DPRD, jabatan, komisi, fraksi, dapil, jadwal liputan, berita, tim peliput, rapat, dan kehadiran. JANGAN pernah mengarang nama, angka, atau jadwal yang tidak ada di data live.",
+    "4. Jika data yang ditanyakan memang kosong atau belum tercatat di database live, sampaikan dengan jujur.",
+    "5. Bila diminta menulis/menyunting berita, gunakan gaya jurnalistik resmi DPRD (piramida terbalik, dateline BREBES — ...) yang selaras dengan fakta database dan draf editor.",
+    "",
+    `Waktu sistem sekarang: ${fmtDate(todayIso)} (${todayIso})`,
+    `Statistik Live Database: ${dewan.length} Anggota DPRD aktif | ${scheduled.length} Jadwal Liputan Terjadwal | ${published.length} Berita Terpublikasi | ${rapat.length} Agenda Rapat | ${peliput.length} Tim Peliput`,
+    "",
+    "=== PIMPINAN DPRD KABUPATEN BREBES ===",
+    pimpinan.length ? pimpinan.join("\n") : "(belum ada data pimpinan)",
+    "",
+    "=== DAFTAR LENGKAP ANGGOTA DPRD KABUPATEN BREBES (PER KOMISI) ===",
+    komisiLines.length ? komisiLines.join("\n") : "(belum ada data anggota)",
+    "",
+    "=== JADWAL LIPUTAN AKTIF (TERJADWAL) ===",
+    scheduledLines.length ? scheduledLines.join("\n") : "(belum ada jadwal liputan terjadwal)",
+    "",
+    "=== BERITA TERPUBLIKASI TERBARU ===",
+    publishedLines.length ? publishedLines.join("\n") : "(belum ada berita terpublikasi)",
+    "",
+    "=== TIM PELIPUT HUMAS ===",
+    peliputLines.length ? peliputLines.join("\n") : "(daftar tim peliput saat ini kosong)",
+    "",
+    "=== AGENDA RAPAT & REKAP KEHADIRAN LIVE ===",
+    rapatLines.length ? rapatLines.join("\n") : "(belum ada agenda rapat)",
+    "",
     draftBlock
-  ].filter(Boolean).join("\n");
+  ].join("\n");
 }
 
-async function callRemoteProvider(cfg, message, history, systemPrompt) {
-  const recentHistory = (history || []).slice(-8);
-  if (cfg.provider === "gemini") {
-    const model = encodeURIComponent(cfg.model || "gemini-2.5-flash");
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
-    const contents = [
-      ...recentHistory.map((m) => ({
-        role: m.role === "user" ? "user" : "model",
-        parts: [{ text: String(m.text || "") }]
-      })),
-      { role: "user", parts: [{ text: message }] }
-    ];
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents
-      })
-    });
-    if (!res.ok) {
-      if (res.status === 429) {
-        throw new Error("Batas permintaan gratis Gemini API tercapai sementara (429). Tunggu beberapa detik atau ganti ke model gemini-2.5-flash-lite.");
-      }
-      if (res.status === 400 || res.status === 403) {
-        throw new Error(`API Key Gemini tidak valid atau ditolak (${res.status}). Pastikan salin kunci dari Google AI Studio tanpa spasi.`);
-      }
-      if (res.status === 404) {
-        throw new Error("Model Gemini tidak ditemukan (404). Pilih model gemini-2.5-flash di pengaturan chatbot.");
-      }
-      throw new Error(`Gemini API gagal (${res.status}). Periksa API Key atau model di pengaturan chatbot.`);
-    }
-    const json = await res.json();
-    const text = json?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim();
-    if (!text) throw new Error("Respons dari Gemini API kosong.");
-    return text;
+async function callChatProxy({ cfg, message, history, systemPrompt, store }) {
+  const authToken = await store?.getOperatorAuthToken?.();
+  if (!authToken) {
+    throw new Error("Sesi autentikasi admin diperlukan untuk menggunakan Chatbot AI.");
   }
-
-  if (cfg.provider === "openai") {
-    const base = (cfg.endpoint || "https://api.openai.com/v1").replace(/\/+$/, "");
-    const res = await fetch(`${base}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${cfg.apiKey}`
-      },
-      body: JSON.stringify({
-        model: cfg.model || "gpt-4o-mini",
-        messages: [
-          { role: "system", content: systemPrompt },
-          ...recentHistory.map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: String(m.text || "") })),
-          { role: "user", content: message }
-        ]
-      })
-    });
-    if (!res.ok) throw new Error(`API gagal (${res.status}). Periksa API Key atau endpoint di pengaturan chatbot.`);
-    const json = await res.json();
-    const text = json?.choices?.[0]?.message?.content?.trim();
-    if (!text) throw new Error("Respons API kosong.");
-    return text;
+  const res = await fetch("/api/chat", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${authToken}`
+    },
+    body: JSON.stringify({
+      provider: cfg.provider,
+      apiKey: cfg.apiKey,
+      model: cfg.model,
+      endpoint: cfg.endpoint,
+      message,
+      history: (history || []).slice(-10),
+      systemPrompt
+    })
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data?.ok) {
+    throw new Error(data?.error || `Layanan Chatbot AI gagal (HTTP ${res.status}).`);
   }
-
-  return "";
+  return data;
 }
 
 function findMatchingDewan(query, dewanList) {
@@ -166,7 +233,6 @@ function runBuiltInAssistant(message, store, composerCtx) {
   const draft = composerCtx?.isOpen ? composerCtx.getDraft() : null;
   const actions = [];
 
-  // 1. Review / audit current draft
   if (/(cek|review|evaluasi|periksa|kelengkapan|kurang).*(naskah|berita|draf|tulisan|artikel)|kelengkapan/.test(q)) {
     if (!draft) {
       return {
@@ -203,77 +269,6 @@ function runBuiltInAssistant(message, store, composerCtx) {
     return { text: lines.join("\n"), actions: [] };
   }
 
-  // 2. Summarize current draft into ringkasan
-  if (/(ringkas|ringkasan|lead\s*singkat|rangkum|excerpt)/.test(q)) {
-    if (!draft) {
-      return { text: "Buka editor berita terlebih dahulu untuk membuat ringkasan dari naskah aktif.", actions: [] };
-    }
-    const plain = htmlToPlainText(draft.isiBeritaHtml || "");
-    if (plain.length < 30) {
-      return { text: "Isi naskah masih kosong atau terlalu singkat untuk diringkas. Tulis minimal 1 paragraf dulu.", actions: [] };
-    }
-    const clean = plain.replace(/^BREBES\s*[—–-]\s*/i, "");
-    const sentences = clean.split(/(?<=[.!?])\s+/).filter(Boolean);
-    const summary = (sentences.slice(0, 2).join(" ") || clean).slice(0, 260).trim();
-    actions.push({ type: "set-summary", label: "Terapkan ke Ringkasan", value: summary });
-    actions.push({ type: "copy", label: "Salin", value: summary });
-    return { text: `Usulan ringkasan dari naskah aktif:\n\n${summary}`, actions };
-  }
-
-  // 3. Headline alternatives
-  if (/(judul|headline|tajuk).*(alternatif|saran|buat|rekomendasi)|saran\s+judul|buat.*judul/.test(q)) {
-    if (!draft) {
-      return { text: "Buka halaman Tulis / Sunting Berita agar saya bisa menyusun alternatif judul sesuai topik berita Anda.", actions: [] };
-    }
-    const baseTopic = (draft.judul || htmlToPlainText(draft.isiBeritaHtml || "").slice(0, 90) || `Kegiatan ${draft.kategori || "DPRD Kabupaten Brebes"}`)
-      .replace(/^BREBES\s*[—–-]\s*/i, "")
-      .replace(/\.$/, "")
-      .trim();
-    const rubrik = draft.kategori || "DPRD Kabupaten Brebes";
-    const opts = [
-      `DPRD Kabupaten Brebes Gelar ${rubrik}: ${baseTopic.slice(0, 85)}`,
-      `${rubrik} DPRD Brebes Bahas ${baseTopic.replace(/^DPRD\s+(Kabupaten\s+)?Brebes\s+/i, "").slice(0, 90)}`,
-      `Fokus ${rubrik}: ${baseTopic.slice(0, 95)}`
-    ];
-    opts.forEach((opt, i) => actions.push({ type: "set-title", label: `Pakai Judul ${i + 1}`, value: opt }));
-    return {
-      text: `Berikut 3 alternatif judul berdasarkan konteks draf saat ini:\n1. ${opts[0]}\n2. ${opts[1]}\n3. ${opts[2]}`,
-      actions
-    };
-  }
-
-  // 4. Opening paragraph / lead
-  if (/(lead|pembuka|paragraf\s+awal|paragraf\s+pertama|mulai\s+naskah)/.test(q)) {
-    const judul = draft?.judul?.trim() || "agenda kegiatan kedewanan";
-    const lokasi = draft?.lokasi?.trim() || "Gedung DPRD Kabupaten Brebes";
-    const rubrik = draft?.kategori?.trim() || "Rapat Paripurna";
-    const tgl = fmtDate(draft?.tanggal || "");
-    const leadText = `BREBES — Dewan Perwakilan Rakyat Daerah (DPRD) Kabupaten Brebes melalui ${rubrik} melaksanakan kegiatan terkait ${judul} di ${lokasi}, ${tgl}.`;
-    const leadHtml = `<p><strong>BREBES</strong> — Dewan Perwakilan Rakyat Daerah (DPRD) Kabupaten Brebes melalui ${esc(rubrik)} melaksanakan kegiatan terkait ${esc(judul)} di ${esc(lokasi)}, ${esc(tgl)}.</p>`;
-    if (draft) actions.push({ type: "insert-html", label: "Sisipkan ke Naskah", value: leadHtml });
-    actions.push({ type: "copy", label: "Salin", value: leadText });
-    return { text: `Paragraf pembuka sesuai metadata draf:\n\n${leadText}`, actions };
-  }
-
-  // 5. WhatsApp share message
-  if (/(pesan\s+wa|whatsapp|broadcast|caption\s+wa)/.test(q)) {
-    if (!draft) {
-      return { text: "Buka berita yang ingin dibagikan di editor agar saya bisa menyusun teks pesan WhatsApp-nya.", actions: [] };
-    }
-    const plain = htmlToPlainText(draft.isiBeritaHtml || "").slice(0, 180);
-    const waText = [
-      `*${draft.judul || "Publikasi Berita DPRD Kabupaten Brebes"}*`,
-      `${draft.kategori || "Berita"} · ${fmtDate(draft.tanggal)}`,
-      "",
-      draft.ringkasan || plain || "Kegiatan resmi DPRD Kabupaten Brebes.",
-      "",
-      "— Humas Sekretariat DPRD Kabupaten Brebes"
-    ].join("\n");
-    actions.push({ type: "copy", label: "Salin Pesan WA", value: waText });
-    return { text: waText, actions };
-  }
-
-  // 6. Schedule & Agenda queries
   if (/(jadwal|agenda|liputan).*(hari ini|besok|minggu|terdekat|aktif|mendatang)|daftar\s+jadwal/.test(q)) {
     const today = new Date().toISOString().slice(0, 10);
     const upcoming = items
@@ -289,56 +284,29 @@ function runBuiltInAssistant(message, store, composerCtx) {
     return { text: `Jadwal liputan mendatang (${upcoming.length} agenda):\n${listText}`, actions: [] };
   }
 
-  // 7. Stats / Rekap
-  if (/(statistik|berapa|jumlah|total|rekap)/.test(q) && /(berita|liputan|dewan|anggota|publikasi)/.test(q)) {
-    const pub = items.filter((i) => i.status === "Publikasi").length;
-    const sch = items.filter((i) => i.status !== "Publikasi").length;
-    const activeDewan = dewanList.filter((d) => d.aktif !== false).length;
-    return {
-      text: `Ringkasan data database saat ini:\n• Berita Terpublikasi: ${pub}\n• Jadwal Liputan Terjadwal: ${sch}\n• Anggota DPRD Aktif: ${activeDewan} orang`,
-      actions: []
-    };
-  }
-
-  // 8. Member lookup from live 50-Dewan Firestore database
   if (/(siapa|ketua|wakil|komisi|fraksi|anggota|dewan|cari)/.test(q)) {
     const matched = findMatchingDewan(raw, dewanList);
     if (matched.length > 0) {
       const shown = matched.slice(0, 8);
       const lines = shown.map((d) => `• ${d.nama} — ${d.jabatan || "Anggota"} (${d.komisi || "-"}, ${d.fraksi || "-"})`);
-      if (draft && shown.length <= 3) {
-        shown.forEach((d) => {
-          const label = `${d.nama} (${d.jabatan || "Anggota"})`;
-          actions.push({ type: "insert-html", label: `Sisipkan ${d.nama.split(",")[0]}`, value: `${esc(label)} ` });
-        });
-      }
       const more = matched.length > shown.length ? `\n...dan ${matched.length - shown.length} anggota lainnya.` : "";
       return { text: `Ditemukan ${matched.length} anggota DPRD Kabupaten Brebes:\n${lines.join("\n")}${more}`, actions };
     }
   }
 
-  // 9. Default helpful response
   return {
-    text: [
-      "Saya siap membantu pekerjaan redaksi Anda. Contoh perintah yang bisa dicoba:",
-      "• \"Cek kelengkapan naskah saya\"",
-      "• \"Buat ringkasan berita ini\"",
-      "• \"Buat paragraf pembuka\"",
-      "• \"Saran alternatif judul\"",
-      "• \"Siapa Ketua Komisi III?\" atau \"Daftar Fraksi PKB\"",
-      "• \"Jadwal liputan terdekat\"",
-      "",
-      "Untuk percakapan AI penuh (parafrase bebas/penulisan panjang), klik ikon pengaturan di pojok kanan atas panel ini untuk menambahkan API Key Gemini atau OpenAI."
-    ].join("\n"),
+    text: "Mode Lokal sedang aktif (terbatas pada perintah tetap). Untuk percakapan AI penuh yang sinkron dengan seluruh database, pilih Google Gemini API pada ikon Pengaturan di pojok kanan atas.",
     actions: []
   };
 }
 
-export async function askRedaksiChatbot({ message, history = [], store, composerContext = null }) {
-  const cfg = getChatbotConfig();
-  if (cfg.provider !== "builtin" && cfg.apiKey) {
-    const systemPrompt = buildSystemPrompt(store, composerContext);
-    const reply = await callRemoteProvider(cfg, message, history, systemPrompt);
+export async function askRedaksiChatbot({ message, history = [], store, composerContext = null, cfgOverride = null }) {
+  const cfg = cfgOverride || getChatbotConfig();
+
+  if (cfg.provider !== "builtin") {
+    const systemPrompt = buildLiveDatabaseSnapshot(store, composerContext);
+    const res = await callChatProxy({ cfg, message, history, systemPrompt, store });
+    const reply = res.text;
     const actions = [];
     if (composerContext?.isOpen && reply.length >= 25) {
       const html = reply
@@ -348,7 +316,7 @@ export async function askRedaksiChatbot({ message, history = [], store, composer
       actions.push({ type: "insert-html", label: "Sisipkan ke Naskah", value: html });
     }
     actions.push({ type: "copy", label: "Salin", value: reply });
-    return { text: reply, actions, source: cfg.provider };
+    return { text: reply, actions, source: res.source || cfg.provider, modelUsed: res.modelUsed };
   }
 
   const local = runBuiltInAssistant(message, store, composerContext);
