@@ -114,7 +114,8 @@ function renderSignageView() {
       ? (state.signage.displayMode === "komisi"
         ? renderAttendanceKomisiBoxes(rows, {
             theme: "dark",
-            openKomisi: state.signage.openKomisi,
+            mode: "columns",
+            collapsedMap: state.signage.collapsedKomisi,
             clickable: false,
             showStatus: true
           })
@@ -208,7 +209,8 @@ function renderSignageView() {
       ? (state.signage.displayMode === "komisi"
         ? renderAttendanceKomisiBoxes(allDewanRows, {
             theme: "dark",
-            openKomisi: state.signage.openKomisi,
+            mode: "columns",
+            collapsedMap: state.signage.collapsedKomisi,
             clickable: false,
             showStatus: false
           })

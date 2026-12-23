@@ -72,7 +72,18 @@ async function callRemoteProvider(cfg, message, history, systemPrompt) {
         contents
       })
     });
-    if (!res.ok) throw new Error(`Gemini API gagal (${res.status}). Periksa API Key atau model di pengaturan chatbot.`);
+    if (!res.ok) {
+      if (res.status === 429) {
+        throw new Error("Batas permintaan gratis Gemini API tercapai sementara (429). Tunggu beberapa detik atau ganti ke model gemini-2.5-flash-lite.");
+      }
+      if (res.status === 400 || res.status === 403) {
+        throw new Error(`API Key Gemini tidak valid atau ditolak (${res.status}). Pastikan salin kunci dari Google AI Studio tanpa spasi.`);
+      }
+      if (res.status === 404) {
+        throw new Error("Model Gemini tidak ditemukan (404). Pilih model gemini-2.5-flash di pengaturan chatbot.");
+      }
+      throw new Error(`Gemini API gagal (${res.status}). Periksa API Key atau model di pengaturan chatbot.`);
+    }
     const json = await res.json();
     const text = json?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim();
     if (!text) throw new Error("Respons dari Gemini API kosong.");

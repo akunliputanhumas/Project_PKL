@@ -243,6 +243,7 @@ function renderKehadiranView() {
           state.absensi.viewMode === "komisi"
             ? renderAttendanceKomisiBoxes(filteredRows, {
                 theme: "light",
+                mode: "accordion",
                 openKomisi: state.absensi.openKomisi,
                 clickable: true,
                 showStatus: hasMeeting

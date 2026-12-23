@@ -53,33 +53,81 @@ export function groupRowsByKomisi(rows) {
     }));
 }
 
-export function renderAttendanceKomisiBoxes(rows, { theme = "light", openKomisi = null, clickable = true, showStatus = true } = {}) {
+export function renderAttendanceKomisiBoxes(rows, {
+  theme = "light",
+  mode = "accordion",
+  openKomisi = null,
+  collapsedMap = {},
+  clickable = true,
+  showStatus = true
+} = {}) {
   const groups = groupRowsByKomisi(rows);
   const isDark = theme === "dark";
-  const activeOpenKey = openKomisi && groups.some((g) => g.key === openKomisi) ? openKomisi : null;
+  const isColumns = mode === "columns";
+  const activeOpenKey = !isColumns && openKomisi && groups.some((g) => g.key === openKomisi) ? openKomisi : null;
+
+  const containerCls = isColumns
+    ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 items-start"
+    : "space-y-2";
 
   return `
-    <section aria-label="Daftar Kehadiran Per Komisi" class="space-y-2">
+    <section aria-label="Daftar Kehadiran Per Komisi" class="${containerCls}">
       ${groups.map((grp) => {
-        const isOpen = activeOpenKey === grp.key;
+        const isOpen = isColumns ? !Boolean(collapsedMap[grp.key]) : activeOpenKey === grp.key;
         const isCollapsed = !isOpen;
         const boxCls = isDark
-          ? "rounded-lg bg-zinc-900 border border-zinc-800 overflow-hidden"
+          ? "rounded-lg bg-zinc-900 border border-zinc-800 overflow-hidden flex flex-col"
           : "rounded-lg bg-white border border-zinc-200 overflow-hidden shadow-panel";
         const headCls = isDark
           ? `w-full px-3.5 py-2.5 ${isOpen ? "bg-zinc-800/90 border-b border-zinc-800" : "bg-zinc-900 hover:bg-zinc-800/70"} flex items-center justify-between gap-2 text-left transition-colors`
           : `w-full px-3.5 sm:px-4 py-2.5 ${isOpen ? "bg-zinc-900 text-white" : "bg-white hover:bg-zinc-50 text-zinc-950"} flex items-center justify-between gap-2 text-left transition-colors`;
-        const bodyH = isDark ? "max-h-[430px]" : "max-h-[380px]";
-        const innerGrid = isDark
-          ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 p-2.5"
+        const bodyH = isColumns ? "h-[430px]" : "max-h-[380px]";
+        const trackCls = isColumns
+          ? "flex flex-col divide-y divide-zinc-800/90"
           : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 p-2.5 sm:p-3";
+
+        const cardsHtml = grp.rows.map((row) => {
+          const present = isPresentStatus(row.status);
+          const photo = safeHttpUrl(row.fotoUrl || "");
+          const avatar = photo
+            ? `<div class="w-9 h-9 sm:w-10 sm:h-10 rounded-md overflow-hidden border ${isDark ? "border-zinc-700 bg-zinc-800" : "border-zinc-200 bg-zinc-100"} shrink-0">
+                <img src="${esc(photo)}" alt="${esc(row.nama)}" loading="lazy" data-dewan-img="true" class="w-full h-full object-cover object-top" />
+                <div class="hidden w-full h-full ${isDark ? "bg-zinc-800 text-zinc-200" : "bg-zinc-100 text-zinc-800"} font-semibold text-xs items-center justify-center">${esc(getInitials(row.nama))}</div>
+              </div>`
+            : `<div class="w-9 h-9 sm:w-10 sm:h-10 rounded-md ${isDark ? "bg-zinc-800 text-zinc-200 border border-zinc-700" : "bg-zinc-100 text-zinc-800 border border-zinc-200"} font-semibold text-xs flex items-center justify-center shrink-0">${esc(getInitials(row.nama))}</div>`;
+
+          const statusBadge = showStatus
+            ? (isDark
+              ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium border shrink-0 ${present ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35" : "bg-zinc-800 text-zinc-300 border-zinc-700"}"><span class="w-1.5 h-1.5 rounded-full ${present ? "bg-emerald-400" : "bg-zinc-400"}"></span>${present ? "Hadir" : "Tidak Hadir"}</span>`
+              : renderAttendanceBadge(row.status))
+            : "";
+
+          const rowAttrs = clickable && row.dewanId
+            ? `role="button" tabindex="0" data-dewan-detail="${esc(row.dewanId)}"`
+            : "";
+          const cardCls = isColumns
+            ? `px-3 py-2.5 flex items-center gap-2.5 min-w-0 ${clickable ? "hover:bg-zinc-800/50 cursor-pointer" : ""} transition-colors`
+            : `rounded-md border border-zinc-200 bg-white px-3 py-2 flex items-center gap-2.5 min-w-0 ${clickable ? "hover:border-zinc-400 cursor-pointer" : ""} transition-colors`;
+
+          return `
+            <article ${rowAttrs} class="${cardCls}">
+              ${avatar}
+              <div class="min-w-0 flex-1">
+                <div class="text-[12.5px] font-semibold ${isDark ? "text-zinc-100" : "text-zinc-950"} leading-snug line-clamp-2">${esc(row.nama)}</div>
+                <div class="mt-0.5 text-[11px] font-medium ${isDark ? "text-zinc-300" : "text-zinc-700"} truncate">${esc(row.jabatan || "Anggota")}</div>
+                <div class="text-[10.5px] text-zinc-500 truncate">${esc(row.fraksi || "")}</div>
+              </div>
+              ${statusBadge}
+            </article>
+          `;
+        }).join("");
 
         return `
           <div class="komisi-box ${isCollapsed ? "is-collapsed" : ""} ${boxCls}" data-komisi-box="${esc(grp.key)}">
             <button type="button" data-komisi-toggle="${esc(grp.key)}" aria-expanded="${isOpen}" class="${headCls}">
-              <div class="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
-                <span class="text-[13px] font-semibold tracking-tight truncate">${esc(grp.title)}</span>
-                ${grp.subtitle ? `<span class="text-[11px] ${isDark ? "text-zinc-400" : (isOpen ? "text-zinc-300" : "text-zinc-500")} truncate">${esc(grp.subtitle)}</span>` : ""}
+              <div class="min-w-0 flex-1 ${isColumns ? "" : "flex flex-col sm:flex-row sm:items-baseline sm:gap-2"}">
+                <span class="block text-[13px] font-semibold tracking-tight truncate">${esc(grp.title)}</span>
+                ${grp.subtitle ? `<span class="block text-[11px] ${isDark ? "text-zinc-400" : (isOpen ? "text-zinc-300" : "text-zinc-500")} truncate">${esc(grp.subtitle)}</span>` : ""}
               </div>
               <span class="komisi-chevron w-6 h-6 rounded ${isDark ? "bg-zinc-800 text-zinc-300" : (isOpen ? "bg-white/15 text-white" : "bg-zinc-100 text-zinc-600")} flex items-center justify-center shrink-0" aria-hidden="true">
                 ${icon("chevronDown", "w-3.5 h-3.5")}
@@ -87,43 +135,7 @@ export function renderAttendanceKomisiBoxes(rows, { theme = "light", openKomisi 
             </button>
 
             <div class="${isCollapsed ? "hidden " : ""}komisi-scroll-viewport ${bodyH} ${isDark ? "bg-zinc-950/60" : "bg-zinc-50/60 border-t border-zinc-200"}" data-komisi-autoscroll="${esc(grp.key)}">
-              <div class="${innerGrid}">
-                ${grp.rows.map((row) => {
-                  const present = isPresentStatus(row.status);
-                  const photo = safeHttpUrl(row.fotoUrl || "");
-                  const avatar = photo
-                    ? `<div class="w-9 h-9 sm:w-10 sm:h-10 rounded-md overflow-hidden border ${isDark ? "border-zinc-700 bg-zinc-800" : "border-zinc-200 bg-zinc-100"} shrink-0">
-                        <img src="${esc(photo)}" alt="${esc(row.nama)}" loading="lazy" data-dewan-img="true" class="w-full h-full object-cover object-top" />
-                        <div class="hidden w-full h-full ${isDark ? "bg-zinc-800 text-zinc-200" : "bg-zinc-100 text-zinc-800"} font-semibold text-xs items-center justify-center">${esc(getInitials(row.nama))}</div>
-                      </div>`
-                    : `<div class="w-9 h-9 sm:w-10 sm:h-10 rounded-md ${isDark ? "bg-zinc-800 text-zinc-200 border border-zinc-700" : "bg-zinc-100 text-zinc-800 border border-zinc-200"} font-semibold text-xs flex items-center justify-center shrink-0">${esc(getInitials(row.nama))}</div>`;
-
-                  const statusBadge = showStatus
-                    ? (isDark
-                      ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium border shrink-0 ${present ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35" : "bg-zinc-800 text-zinc-300 border-zinc-700"}"><span class="w-1.5 h-1.5 rounded-full ${present ? "bg-emerald-400" : "bg-zinc-400"}"></span>${present ? "Hadir" : "Tidak Hadir"}</span>`
-                      : renderAttendanceBadge(row.status))
-                    : "";
-
-                  const rowAttrs = clickable && row.dewanId
-                    ? `role="button" tabindex="0" data-dewan-detail="${esc(row.dewanId)}"`
-                    : "";
-                  const cardCls = isDark
-                    ? `rounded-md border border-zinc-800 bg-zinc-900/90 px-3 py-2 flex items-center gap-2.5 min-w-0 ${clickable ? "hover:border-zinc-600 cursor-pointer" : ""} transition-colors`
-                    : `rounded-md border border-zinc-200 bg-white px-3 py-2 flex items-center gap-2.5 min-w-0 ${clickable ? "hover:border-zinc-400 cursor-pointer" : ""} transition-colors`;
-
-                  return `
-                    <article ${rowAttrs} class="${cardCls}">
-                      ${avatar}
-                      <div class="min-w-0 flex-1">
-                        <div class="text-[12.5px] font-semibold ${isDark ? "text-zinc-100" : "text-zinc-950"} leading-snug line-clamp-2">${esc(row.nama)}</div>
-                        <div class="mt-0.5 text-[11px] font-medium ${isDark ? "text-zinc-300" : "text-zinc-700"} truncate">${esc(row.jabatan || "Anggota")}</div>
-                        <div class="text-[10.5px] ${isDark ? "text-zinc-500" : "text-zinc-500"} truncate">${esc(row.fraksi || "")}</div>
-                      </div>
-                      ${statusBadge}
-                    </article>
-                  `;
-                }).join("")}
-              </div>
+              <div data-komisi-track class="${trackCls}">${cardsHtml}</div>
             </div>
           </div>
         `;
@@ -270,16 +282,32 @@ export function initAttendanceAnimations(root, { autoPlay = true, isSignage = fa
 
   const prefersReduced = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const scrollBoxes = Array.from(root.querySelectorAll("[data-komisi-autoscroll]")).map((el) => {
-    const item = { el, paused: false, pauseUntil: 0, pos: el.scrollTop || 0 };
+    const item = {
+      el,
+      track: el.querySelector("[data-komisi-track]"),
+      clone: el.querySelector("[data-komisi-clone]"),
+      loopHeight: 0,
+      paused: false,
+      pauseUntil: 0,
+      pos: el.scrollTop || 0
+    };
     const pause = () => { item.paused = true; };
     const resume = () => {
-      item.pos = el.scrollTop;
+      item.pos = item.loopHeight > 0 ? (el.scrollTop % item.loopHeight) : el.scrollTop;
       item.paused = false;
-      item.pauseUntil = performance.now() + 900;
+      item.pauseUntil = performance.now() + 800;
     };
     const onWheel = () => {
-      item.pos = el.scrollTop;
-      item.pauseUntil = performance.now() + 2600;
+      item.pos = item.loopHeight > 0 ? (el.scrollTop % item.loopHeight) : el.scrollTop;
+      item.pauseUntil = performance.now() + 2400;
+    };
+    const onCloneClick = (e) => {
+      if (typeof onCardOpen !== "function") return;
+      const card = e.target?.closest?.("[data-komisi-clone] [data-dewan-detail]");
+      if (card) {
+        const id = card.getAttribute("data-dewan-detail");
+        if (id) onCardOpen(id);
+      }
     };
     el.addEventListener("mouseenter", pause);
     el.addEventListener("mouseleave", resume);
@@ -288,6 +316,7 @@ export function initAttendanceAnimations(root, { autoPlay = true, isSignage = fa
     el.addEventListener("focusin", pause);
     el.addEventListener("focusout", resume);
     el.addEventListener("wheel", onWheel, { passive: true });
+    el.addEventListener("click", onCloneClick);
     attendanceAnimCleanup.push(() => {
       el.removeEventListener("mouseenter", pause);
       el.removeEventListener("mouseleave", resume);
@@ -296,9 +325,35 @@ export function initAttendanceAnimations(root, { autoPlay = true, isSignage = fa
       el.removeEventListener("focusin", pause);
       el.removeEventListener("focusout", resume);
       el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("click", onCloneClick);
     });
     return item;
   });
+
+  const ensureInfiniteLoop = (box) => {
+    if (!box.track || box.el.classList.contains("hidden") || box.el.clientHeight <= 0) return;
+    const baseHeight = box.track.offsetHeight;
+    if (baseHeight <= box.el.clientHeight + 4) {
+      box.loopHeight = 0;
+      return;
+    }
+    if (!box.clone) {
+      const clone = box.track.cloneNode(true);
+      clone.removeAttribute("data-komisi-track");
+      clone.setAttribute("data-komisi-clone", "true");
+      clone.setAttribute("aria-hidden", "true");
+      if (box.track.classList.contains("divide-y")) {
+        clone.classList.add("border-t", "border-zinc-800/90");
+      } else {
+        clone.classList.add("!pt-0");
+      }
+      clone.querySelectorAll("[tabindex]").forEach((n) => n.setAttribute("tabindex", "-1"));
+      box.el.appendChild(clone);
+      box.clone = clone;
+    }
+    const measured = box.clone.offsetTop - box.track.offsetTop;
+    box.loopHeight = measured > 10 ? measured : baseHeight;
+  };
 
   const cylRoot = root.querySelector("[data-cylinder-root]");
   const cylStage = cylRoot?.querySelector("[data-cyl-stage]");
@@ -463,21 +518,13 @@ export function initAttendanceAnimations(root, { autoPlay = true, isSignage = fa
       scrollBoxes.forEach((box) => {
         if (box.el.classList.contains("hidden")) { box.pos = 0; return; }
         if (box.paused || now < box.pauseUntil || !box.el.isConnected) return;
-        const maxScroll = box.el.scrollHeight - box.el.clientHeight;
-        if (maxScroll <= 6) return;
-        box.pos += dt * (isSignage ? 26 : 22);
-        if (box.pos >= maxScroll) {
-          box.el.scrollTop = maxScroll;
-          box.pos = 0;
-          box.pauseUntil = now + 2200;
-          setTimeout(() => {
-            if (box.el.isConnected && !box.paused) {
-              box.el.scrollTo({ top: 0, behavior: "smooth" });
-            }
-          }, 1600);
-        } else {
-          box.el.scrollTop = box.pos;
+        ensureInfiniteLoop(box);
+        if (!box.loopHeight || box.loopHeight <= 0) return;
+        box.pos += dt * (isSignage ? 28 : 24);
+        if (box.pos >= box.loopHeight) {
+          box.pos -= box.loopHeight;
         }
+        box.el.scrollTop = box.pos;
       });
     }
 

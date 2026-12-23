@@ -54,11 +54,22 @@ export function initChatbotDrawer({ rootEl, store, getComposerContext }) {
           <option value="openai">OpenAI / Compatible API (Butuh API Key)</option>
         </select>
         <div id="cb-remote-fields" class="hidden space-y-2">
-          <input id="cb-apikey" type="password" placeholder="Tempel API Key (disimpan di browser ini saja)" class="field-input h-8 min-h-0 text-xs" />
-          <input id="cb-model" type="text" placeholder="Model (mis: gemini-2.5-flash atau gpt-4o-mini)" class="field-input h-8 min-h-0 text-xs" />
+          <div id="cb-gemini-hint" class="rounded-md border border-zinc-200 bg-white px-2.5 py-2 text-[11px] text-zinc-600 leading-relaxed">
+            <span class="font-medium text-zinc-900">Gratis (Free Tier):</span> buat API Key gratis tanpa kartu kredit di
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-brand-900 font-semibold underline">Google AI Studio</a>, lalu tempel di bawah.
+          </div>
+          <input id="cb-apikey" type="password" placeholder="Tempel API Key (tersimpan lokal di browser ini)" class="field-input h-8 min-h-0 text-xs" />
+          <select id="cb-gemini-model-preset" class="field-input h-8 min-h-0 text-xs">
+            <option value="gemini-2.5-flash">gemini-2.5-flash (Gratis · Disarankan)</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Gratis · Paling Cepat)</option>
+            <option value="gemini-2.0-flash">gemini-2.0-flash (Gratis · Alternatif)</option>
+          </select>
+          <input id="cb-model" type="text" placeholder="Model (mis: gpt-4o-mini)" class="field-input h-8 min-h-0 text-xs hidden" />
           <input id="cb-endpoint" type="url" placeholder="Endpoint khusus (opsional, untuk OpenAI-compatible)" class="field-input h-8 min-h-0 text-xs hidden" />
+          <div id="cb-test-status" class="hidden text-[11px] font-medium"></div>
         </div>
         <div class="flex items-center justify-end gap-2">
+          <button type="button" id="cb-test-cfg" class="hidden btn-secondary h-7 min-h-0 px-2.5 text-xs">Uji Koneksi</button>
           <button type="button" id="cb-save-cfg" class="btn-primary h-7 min-h-0 px-3 text-xs">Simpan</button>
         </div>
       </div>
@@ -85,18 +96,35 @@ export function initChatbotDrawer({ rootEl, store, getComposerContext }) {
   const settingsPanel = rootEl.querySelector("#cb-settings-panel");
   const providerSel = rootEl.querySelector("#cb-provider");
   const apiKeyIn = rootEl.querySelector("#cb-apikey");
+  const geminiHint = rootEl.querySelector("#cb-gemini-hint");
+  const geminiPreset = rootEl.querySelector("#cb-gemini-model-preset");
   const modelIn = rootEl.querySelector("#cb-model");
   const endpointIn = rootEl.querySelector("#cb-endpoint");
   const remoteFields = rootEl.querySelector("#cb-remote-fields");
+  const testCfgBtn = rootEl.querySelector("#cb-test-cfg");
+  const testStatus = rootEl.querySelector("#cb-test-status");
+
+  const syncProviderFields = (p) => {
+    if (remoteFields) remoteFields.classList.toggle("hidden", p === "builtin");
+    if (testCfgBtn) testCfgBtn.classList.toggle("hidden", p === "builtin");
+    if (geminiHint) geminiHint.classList.toggle("hidden", p !== "gemini");
+    if (geminiPreset) geminiPreset.classList.toggle("hidden", p !== "gemini");
+    if (modelIn) modelIn.classList.toggle("hidden", p !== "openai");
+    if (endpointIn) endpointIn.classList.toggle("hidden", p !== "openai");
+  };
 
   const syncSettingsUI = () => {
     const cfg = getChatbotConfig();
     if (providerSel) providerSel.value = cfg.provider;
     if (apiKeyIn) apiKeyIn.value = cfg.apiKey;
     if (modelIn) modelIn.value = cfg.model;
+    if (geminiPreset) {
+      geminiPreset.value = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"].includes(cfg.model)
+        ? cfg.model
+        : "gemini-2.5-flash";
+    }
     if (endpointIn) endpointIn.value = cfg.endpoint;
-    if (remoteFields) remoteFields.classList.toggle("hidden", cfg.provider === "builtin");
-    if (endpointIn) endpointIn.classList.toggle("hidden", cfg.provider !== "openai");
+    syncProviderFields(cfg.provider);
     if (modeBadge) modeBadge.textContent = getChatbotModeLabel(cfg);
   };
 
@@ -217,16 +245,37 @@ export function initChatbotDrawer({ rootEl, store, getComposerContext }) {
   });
   providerSel?.addEventListener("change", () => {
     const p = providerSel.value;
-    remoteFields.classList.toggle("hidden", p === "builtin");
-    endpointIn.classList.toggle("hidden", p !== "openai");
-    if (p === "gemini" && (!modelIn.value || modelIn.value.startsWith("gpt-"))) modelIn.value = "gemini-2.5-flash";
+    syncProviderFields(p);
+    if (testStatus) testStatus.classList.add("hidden");
     if (p === "openai" && (!modelIn.value || modelIn.value.startsWith("gemini-"))) modelIn.value = "gpt-4o-mini";
+  });
+  const readActiveModel = () => (providerSel.value === "gemini" ? geminiPreset.value : modelIn.value);
+  testCfgBtn?.addEventListener("click", async () => {
+    const key = String(apiKeyIn.value || "").trim();
+    if (!key) {
+      if (testStatus) { testStatus.textContent = "Tempel API Key terlebih dahulu."; testStatus.className = "text-[11px] font-medium text-red-600"; }
+      apiKeyIn?.focus();
+      return;
+    }
+    testCfgBtn.disabled = true;
+    testCfgBtn.textContent = "Menguji...";
+    saveChatbotConfig({ provider: providerSel.value, apiKey: key, model: readActiveModel(), endpoint: endpointIn.value });
+    try {
+      await askRedaksiChatbot({ message: "Balas singkat: OK", history: [], store, composerContext: null });
+      if (testStatus) { testStatus.textContent = "Terhubung. API Key aktif dan siap digunakan."; testStatus.className = "text-[11px] font-medium text-emerald-700"; }
+      syncSettingsUI();
+    } catch (err) {
+      if (testStatus) { testStatus.textContent = err?.message || "Gagal terhubung. Periksa API Key."; testStatus.className = "text-[11px] font-medium text-red-600"; }
+    } finally {
+      testCfgBtn.disabled = false;
+      testCfgBtn.textContent = "Uji Koneksi";
+    }
   });
   rootEl.querySelector("#cb-save-cfg")?.addEventListener("click", () => {
     saveChatbotConfig({
       provider: providerSel.value,
       apiKey: apiKeyIn.value,
-      model: modelIn.value,
+      model: readActiveModel(),
       endpoint: endpointIn.value
     });
     settingsOpen = false;

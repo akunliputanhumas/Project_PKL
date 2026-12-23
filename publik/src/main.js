@@ -82,7 +82,7 @@ const state = {
     userPicked: false,
     displayMode: "komisi",
     autoPlay: true,
-    openKomisi: null,
+    collapsedKomisi: {},
     cylinderKomisi: "Semua",
     cylinderBatch: 0
   }
@@ -439,8 +439,19 @@ function bindAttendanceDisplayControls(root, bucket, { isSignage = false } = {})
     btn.addEventListener("click", () => {
       const key = btn.getAttribute("data-komisi-toggle");
       if (!key) return;
-      bucket.openKomisi = bucket.openKomisi === key ? null : key;
-      syncKomisiAccordionDom();
+      if (isSignage) {
+        const box = btn.closest("[data-komisi-box]");
+        const viewport = box?.querySelector("[data-komisi-autoscroll]");
+        const nextCollapsed = !Boolean(bucket.collapsedKomisi?.[key]);
+        bucket.collapsedKomisi = bucket.collapsedKomisi || {};
+        bucket.collapsedKomisi[key] = nextCollapsed;
+        box?.classList.toggle("is-collapsed", nextCollapsed);
+        viewport?.classList.toggle("hidden", nextCollapsed);
+        btn.setAttribute("aria-expanded", String(!nextCollapsed));
+      } else {
+        bucket.openKomisi = bucket.openKomisi === key ? null : key;
+        syncKomisiAccordionDom();
+      }
     });
   });
 
