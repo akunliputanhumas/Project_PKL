@@ -81,10 +81,10 @@ export function renderAttendanceKomisiBoxes(rows, {
         const headCls = isDark
           ? `w-full px-3.5 py-2.5 ${isOpen ? "bg-zinc-800/90 border-b border-zinc-800" : "bg-zinc-900 hover:bg-zinc-800/70"} flex items-center justify-between gap-2 text-left transition-colors`
           : `w-full px-3.5 sm:px-4 py-2.5 ${isOpen ? "bg-zinc-900 text-white" : "bg-white hover:bg-zinc-50 text-zinc-950"} flex items-center justify-between gap-2 text-left transition-colors`;
-        const bodyH = isColumns ? "h-[430px]" : "max-h-[380px]";
+        const bodyH = isColumns ? "h-[430px]" : "max-h-[256px]";
         const trackCls = isColumns
           ? "flex flex-col divide-y divide-zinc-800/90"
-          : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 p-2.5 sm:p-3";
+          : "grid grid-cols-1 sm:grid-cols-2 gap-2 px-2.5 sm:px-3 py-1";
 
         const cardsHtml = grp.rows.map((row) => {
           const present = isPresentStatus(row.status);
@@ -280,7 +280,6 @@ export function initAttendanceAnimations(root, { autoPlay = true, isSignage = fa
   stopAttendanceAnimations();
   if (!root) return;
 
-  const prefersReduced = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const scrollBoxes = Array.from(root.querySelectorAll("[data-komisi-autoscroll]")).map((el) => {
     const item = {
       el,
@@ -295,11 +294,11 @@ export function initAttendanceAnimations(root, { autoPlay = true, isSignage = fa
     const resume = () => {
       item.pos = item.loopHeight > 0 ? (el.scrollTop % item.loopHeight) : el.scrollTop;
       item.paused = false;
-      item.pauseUntil = performance.now() + 800;
+      item.pauseUntil = performance.now() + 650;
     };
     const onWheel = () => {
       item.pos = item.loopHeight > 0 ? (el.scrollTop % item.loopHeight) : el.scrollTop;
-      item.pauseUntil = performance.now() + 2400;
+      item.pauseUntil = performance.now() + 2000;
     };
     const onCloneClick = (e) => {
       if (typeof onCardOpen !== "function") return;
@@ -335,6 +334,10 @@ export function initAttendanceAnimations(root, { autoPlay = true, isSignage = fa
     const baseHeight = box.track.offsetHeight;
     if (baseHeight <= box.el.clientHeight + 4) {
       box.loopHeight = 0;
+      if (box.clone) {
+        box.clone.remove();
+        box.clone = null;
+      }
       return;
     }
     if (!box.clone) {
@@ -344,8 +347,6 @@ export function initAttendanceAnimations(root, { autoPlay = true, isSignage = fa
       clone.setAttribute("aria-hidden", "true");
       if (box.track.classList.contains("divide-y")) {
         clone.classList.add("border-t", "border-zinc-800/90");
-      } else {
-        clone.classList.add("!pt-0");
       }
       clone.querySelectorAll("[tabindex]").forEach((n) => n.setAttribute("tabindex", "-1"));
       box.el.appendChild(clone);
@@ -354,6 +355,16 @@ export function initAttendanceAnimations(root, { autoPlay = true, isSignage = fa
     const measured = box.clone.offsetTop - box.track.offsetTop;
     box.loopHeight = measured > 10 ? measured : baseHeight;
   };
+
+  if (scrollBoxes.length > 0) {
+    const onBoxResize = () => {
+      scrollBoxes.forEach((b) => {
+        if (!b.el.classList.contains("hidden")) ensureInfiniteLoop(b);
+      });
+    };
+    window.addEventListener("resize", onBoxResize, { passive: true });
+    attendanceAnimCleanup.push(() => window.removeEventListener("resize", onBoxResize));
+  }
 
   const cylRoot = root.querySelector("[data-cylinder-root]");
   const cylStage = cylRoot?.querySelector("[data-cyl-stage]");
@@ -514,13 +525,13 @@ export function initAttendanceAnimations(root, { autoPlay = true, isSignage = fa
     const dt = Math.min(0.06, Math.max(0, (now - lastTs) / 1000));
     lastTs = now;
 
-    if (autoPlay && !prefersReduced && scrollBoxes.length > 0) {
+    if (autoPlay && scrollBoxes.length > 0) {
       scrollBoxes.forEach((box) => {
         if (box.el.classList.contains("hidden")) { box.pos = 0; return; }
         if (box.paused || now < box.pauseUntil || !box.el.isConnected) return;
         ensureInfiniteLoop(box);
         if (!box.loopHeight || box.loopHeight <= 0) return;
-        box.pos += dt * (isSignage ? 28 : 24);
+        box.pos += dt * (isSignage ? 28 : 26);
         if (box.pos >= box.loopHeight) {
           box.pos -= box.loopHeight;
         }
@@ -539,7 +550,7 @@ export function initAttendanceAnimations(root, { autoPlay = true, isSignage = fa
           cylState.angle += diff * Math.min(1, dt * 8);
         }
         changed = true;
-      } else if (autoPlay && !prefersReduced && !cylState.paused && !cylState.dragging && cylState.count > 1) {
+      } else if (autoPlay && !cylState.paused && !cylState.dragging && cylState.count > 1) {
         const delta = dt * (isSignage ? 15 : 13);
         cylState.angle += delta;
         cylState.accumulatedDeg += delta;
