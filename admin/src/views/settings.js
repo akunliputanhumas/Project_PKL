@@ -523,7 +523,7 @@ export function createSettingsView(ctx) {
         const authToken = await store.getOperatorAuthToken();
         const res = await testGowaConnection(cfgNow, authToken);
         const count = res.devices.length;
-        const first = res.devices[0];
+        const first = res.devices[0] || res.deviceInfo;
         const firstName = first?.name || first?.device || first?.jid || "";
         const deviceNum = first?.device && first?.name && first.device !== first.name ? ` · ${first.device}` : "";
         const pkgInfo = first?.package ? ` · Paket ${first.package}` : "";
@@ -531,7 +531,7 @@ export function createSettingsView(ctx) {
         showGowaSettingsStatus(
           count > 0
             ? `Terhubung ke ${prov} (${firstName || `${count} perangkat aktif`}${deviceNum}${pkgInfo}${quotaInfo}).`
-            : `${prov} merespons, tetapi perangkat WhatsApp belum tersambung (pindai QR terlebih dahulu).`,
+            : `${prov} merespons (${firstName || "perangkat"}${deviceNum}${quotaInfo}), tetapi status WhatsApp sedang terputus (disconnect). Buka md.fonnte.com → menu Device → klik Connect lalu scan ulang QR WhatsApp.`,
           count > 0 ? "success" : "info"
         );
       } catch (err) {

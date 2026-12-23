@@ -45,6 +45,17 @@ function normalizeFonnteTarget(raw) {
   return digits;
 }
 
+function formatFonnteError(raw, fallback) {
+  const msg = String(raw || "").trim();
+  if (/disconnected\s+device/i.test(msg)) {
+    return "Perangkat WhatsApp di Fonnte sedang terputus (disconnected). Buka md.fonnte.com → menu Device → klik Connect lalu scan ulang QR WhatsApp di HP.";
+  }
+  if (/invalid\s+token/i.test(msg)) {
+    return "Token Perangkat Fonnte tidak valid. Salin ulang Device Token dari menu Device di md.fonnte.com.";
+  }
+  return msg || fallback;
+}
+
 export async function onRequestPost(context) {
   const { request, env = {} } = context;
   const firebaseApiKey = String(env.FIREBASE_WEB_API_KEY || DEFAULT_FIREBASE_API_KEY).trim();
@@ -73,7 +84,7 @@ export async function onRequestPost(context) {
     const data = await upstream.json().catch(() => null);
     if (!upstream.ok || data?.status === false) {
       return jsonResponse(
-        { error: data?.reason || data?.detail || `Token Fonnte ditolak (HTTP ${upstream.status}).` },
+        { error: formatFonnteError(data?.reason || data?.detail, `Token Fonnte ditolak (HTTP ${upstream.status}).`) },
         upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502
       );
     }
@@ -108,7 +119,7 @@ export async function onRequestPost(context) {
     const data = await upstream.json().catch(() => null);
     if (!upstream.ok || data?.status === false) {
       return jsonResponse(
-        { error: data?.reason || data?.detail || `Gagal memuat daftar grup WA dari Fonnte (HTTP ${upstream.status}).` },
+        { error: formatFonnteError(data?.reason || data?.detail, `Gagal memuat daftar grup WA dari Fonnte (HTTP ${upstream.status}).`) },
         502
       );
     }
@@ -152,7 +163,7 @@ export async function onRequestPost(context) {
     const data = await upstream.json().catch(() => null);
     if (!upstream.ok || data?.status === false) {
       return jsonResponse(
-        { error: data?.reason || data?.detail || `Gagal mengirim pesan melalui Fonnte (HTTP ${upstream.status}).` },
+        { error: formatFonnteError(data?.reason || data?.detail, `Gagal mengirim pesan melalui Fonnte (HTTP ${upstream.status}).`) },
         502
       );
     }

@@ -3,7 +3,7 @@ import {
 } from "../utils.js";
 import {
   bindLiveErrorClear, clearFieldError, clearFormErrors, setFieldError, applyValidationErrors,
-  sanitizePlainInput, validateMeaningfulText, validateOptionalText,
+  sanitizePlainInput, validateMeaningfulText, validateOptionalText, validateOptionalIndoPhone,
   validateDateISO, validateTime24h, validateOnlineForAction
 } from "../validation.js";
 import { CONSTANTS } from "../store.js";
@@ -150,9 +150,10 @@ export function createJadwalFormView(ctx) {
                 </select>
 
                 <div id="quick-peliput-box" class="hidden mt-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
-                  <div class="flex items-center gap-2">
-                    <input id="quick-peliput-nama" type="text" class="field-input min-h-[34px] py-1 text-xs" placeholder="Nama peliput..." />
-                    <button type="button" id="quick-peliput-save" class="btn-primary text-xs py-1.5 px-3 min-h-[34px] shrink-0">Simpan</button>
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                    <input id="quick-peliput-nama" type="text" class="sm:col-span-6 field-input min-h-[34px] py-1 text-xs" placeholder="Nama peliput..." />
+                    <input id="quick-peliput-nowa" type="tel" maxlength="30" class="sm:col-span-4 field-input min-h-[34px] py-1 text-xs tabular-nums" placeholder="No. WA (08...)" />
+                    <button type="button" id="quick-peliput-save" class="sm:col-span-2 btn-primary text-xs py-1.5 px-3 min-h-[34px] shrink-0">Simpan</button>
                   </div>
                 </div>
               </div>
@@ -261,6 +262,7 @@ export function createJadwalFormView(ctx) {
     const conflictAlertEl = dom.main.querySelector("#schedule-conflict-alert");
     const quickBox = dom.main.querySelector("#quick-peliput-box");
     const quickInput = dom.main.querySelector("#quick-peliput-nama");
+    const quickWaInput = dom.main.querySelector("#quick-peliput-nowa");
     const quickSaveBtn = dom.main.querySelector("#quick-peliput-save");
 
     const checkScheduleConflict = () => {
@@ -319,34 +321,53 @@ export function createJadwalFormView(ctx) {
 
     const submitQuickPeliput = () => {
       const nama = sanitizePlainInput(quickInput.value);
+      const noWa = sanitizePlainInput(quickWaInput?.value);
       const err = validateMeaningfulText(nama, "Nama peliput", { min: 2, max: 150 });
       if (err) {
         setFieldError(quickInput, err);
         quickInput.focus();
         return;
       }
+      const waErr = validateOptionalIndoPhone(noWa, "Nomor WhatsApp");
+      if (waErr) {
+        setFieldError(quickWaInput, waErr);
+        quickWaInput?.focus();
+        return;
+      }
       clearFieldError(quickInput);
+      clearFieldError(quickWaInput);
       const existingPel = store.findPeliputByName(nama);
       if (existingPel) {
+        if (noWa && !existingPel.noWa) {
+          store.updatePeliput(existingPel.id, { noWa });
+        }
         picSelect.value = existingPel.nama;
         quickBox.classList.add("hidden");
         quickInput.value = "";
+        if (quickWaInput) quickWaInput.value = "";
+        syncWaPersonalLabel();
+        checkScheduleConflict();
         return;
       }
-      store.addPeliput({ nama, peran: "Tim Peliput Humas", noWa: "" });
+      store.addPeliput({ nama, peran: "Tim Peliput Humas", noWa });
       picSelect.innerHTML = buildPicOptionsHtml(nama);
       picSelect.value = nama;
       quickInput.value = "";
+      if (quickWaInput) quickWaInput.value = "";
       quickBox.classList.add("hidden");
+      syncWaPersonalLabel();
+      checkScheduleConflict();
       setInlineNotice(`Peliput "${nama}" ditambahkan dan langsung dipilih.`, { tone: "success", autoHideMs: 2800 });
     };
 
     quickSaveBtn?.addEventListener("click", submitQuickPeliput);
-    quickInput?.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        submitQuickPeliput();
-      }
+    [quickInput, quickWaInput].forEach((inp) => {
+      inp?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          submitQuickPeliput();
+        }
+      });
     });
 
     const dresscodeInput = dom.main.querySelector("#fld-dresscode");
@@ -530,11 +551,12 @@ export function createJadwalFormView(ctx) {
                   detail: `Info penugasan terkirim otomatis via ${providerName} ke ${okLabels.join(" & ")}`
                 });
               }
+              const firstErr = sent.find((r) => r.status === "rejected")?.reason?.message || "";
               setInlineNotice(
                 okCount > 0
                   ? `Jadwal tersimpan & notifikasi WA terkirim otomatis via ${providerName} (${okLabels.join(" & ")}).`
-                  : `Jadwal tersimpan, tetapi pengiriman WA otomatis via ${providerName} gagal. Periksa token/koneksi di Pengaturan.`,
-                { tone: okCount > 0 ? "success" : "warning", autoHideMs: 5200 }
+                  : `Jadwal tersimpan, tetapi WA otomatis gagal: ${firstErr || `periksa koneksi ${providerName} di Pengaturan.`}`,
+                { tone: okCount > 0 ? "success" : "warning", autoHideMs: 6500 }
               );
               sentWaFeedback = true;
             } else if (wantsPersonal && !matchedPic?.noWa) {

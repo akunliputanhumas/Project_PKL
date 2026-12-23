@@ -168,19 +168,20 @@ export async function testGowaConnection(cfgInput = null, authToken = "") {
     }
     const data = await callFonnteProxy({ action: "device", token }, authToken);
     const dev = data?.device || {};
+    const deviceObj = {
+      device: String(dev.device || "").trim(),
+      name: String(dev.name || dev.device || "Perangkat Fonnte").trim(),
+      status: String(dev.status || (data?.connected ? "connect" : "disconnect")).trim(),
+      quota: dev.quota,
+      package: String(dev.package || "").trim(),
+      expired: String(dev.expired || "").trim()
+    };
     return {
       ok: true,
       provider: "fonnte",
-      devices: data?.connected
-        ? [{
-            device: String(dev.device || "").trim(),
-            name: String(dev.name || dev.device || "Perangkat Fonnte").trim(),
-            status: String(dev.status || "connect").trim(),
-            quota: dev.quota,
-            package: String(dev.package || "").trim(),
-            expired: String(dev.expired || "").trim()
-          }]
-        : []
+      connected: Boolean(data?.connected),
+      deviceInfo: deviceObj,
+      devices: data?.connected ? [deviceObj] : []
     };
   }
 
