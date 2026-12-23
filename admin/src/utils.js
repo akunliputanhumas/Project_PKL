@@ -280,8 +280,9 @@ export function paginateRows(rows, page, pageSize) {
   };
 }
 
-export function renderPaginationFooter({ page, totalPages, total, startNum, endNum, pageSize, prefix }) {
+export function renderPaginationFooter({ page, totalPages, total, startNum, endNum, pageSize, prefix, pageSizeOptions = [10, 25, 50] }) {
   if (total === 0) return "";
+  const sizes = pageSizeOptions.includes(pageSize) ? pageSizeOptions : [...pageSizeOptions, pageSize].sort((a, b) => a - b);
   return `
     <div class="px-4 py-3 bg-slate-50/80 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600">
       <div class="flex flex-wrap items-center gap-3">
@@ -289,7 +290,7 @@ export function renderPaginationFooter({ page, totalPages, total, startNum, endN
         <label class="inline-flex items-center gap-1.5">
           <span>Per halaman:</span>
           <select id="${prefix}-page-size" class="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-parliament-900 focus:border-parliament-700 focus:outline-none">
-            ${[10, 25, 50].map((sz) => `<option value="${sz}" ${pageSize === sz ? "selected" : ""}>${sz}</option>`).join("")}
+            ${sizes.map((sz) => `<option value="${sz}" ${pageSize === sz ? "selected" : ""}>${sz}</option>`).join("")}
           </select>
         </label>
       </div>

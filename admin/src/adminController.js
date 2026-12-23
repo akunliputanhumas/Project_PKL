@@ -50,7 +50,7 @@ export function mountAdminWorkspace(callbacks) {
     weekOffset: 0,
     globalQuery: "",
     globalScope: "jadwal",
-    jadwal: { scope: "semua", search: "", category: "Semua", status: "Semua", page: 1, pageSize: 10, confirmDeleteId: null },
+    jadwal: { scope: "semua", search: "", category: "Semua", status: "Semua", page: 1, pageSize: 9, confirmDeleteId: null },
     produksi: { search: "", category: "Semua", draggedId: null, justPublishedId: null },
     arsip: {
       search: "",

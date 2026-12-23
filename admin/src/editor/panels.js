@@ -76,7 +76,7 @@ export function bindEditorResourcePanels({
     const safeSrc = safeHttpsImageSrc(src);
     if (!safeSrc) {
       if (inlineImgStatus) {
-        inlineImgStatus.textContent = "Masukkan tautan foto https:// yang valid atau unggah file WebP (.webp).";
+        inlineImgStatus.textContent = "Masukkan tautan foto https:// yang valid atau unggah file foto.";
         inlineImgStatus.className = "text-xs text-red-600 font-medium";
       }
       return false;
@@ -112,7 +112,7 @@ export function bindEditorResourcePanels({
     inlineImgUploadBtn.disabled = true;
     inlineImgUploadBtn.textContent = "Mengunggah...";
     if (inlineImgStatus) {
-      inlineImgStatus.textContent = "Mengunggah foto...";
+      inlineImgStatus.textContent = "Mengonversi ke WebP & mengunggah...";
       inlineImgStatus.className = "text-xs text-zinc-700 font-medium";
     }
     try {

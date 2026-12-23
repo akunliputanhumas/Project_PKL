@@ -577,7 +577,11 @@ export function createLiputanViews(ctx) {
           <div>
             <h1 class="text-xl font-semibold tracking-tight text-slate-900">Jadwal Liputan</h1>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" id="jadwal-to-publikasi" class="btn-secondary">
+              ${icon("archive", "w-4 h-4")}
+              <span>Lihat Semua Publikasi</span>
+            </button>
             <button type="button" id="jadwal-to-peliput" class="btn-secondary">
               ${icon("users", "w-4 h-4")}
               <span>Tim Peliput</span>
@@ -633,6 +637,11 @@ export function createLiputanViews(ctx) {
     `;
 
     dom.main.querySelector("#jadwal-add-btn")?.addEventListener("click", () => openScheduleFormPage());
+    dom.main.querySelector("#jadwal-to-publikasi")?.addEventListener("click", () => {
+      state.arsip.statusFilter = "Publikasi";
+      state.arsip.page = 1;
+      navigate("arsip");
+    });
     dom.main.querySelector("#jadwal-to-peliput")?.addEventListener("click", () => navigate("peliput"));
     dom.main.querySelectorAll("[data-jadwal-scope]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -712,60 +721,46 @@ export function createLiputanViews(ctx) {
     const pg = paginateRows(filtered, state.jadwal.page, state.jadwal.pageSize);
     state.jadwal.page = pg.page;
 
-    const renderActionCluster = (item, isMobile = false) => {
+    const renderCardFooter = (item) => {
       if (state.jadwal.confirmDeleteId === item.id) {
         return `
-          <div class="inline-flex items-center gap-1.5 ${isMobile ? "w-full justify-end" : ""}">
-            <span class="text-xs font-semibold text-red-700 mr-1">Hapus jadwal ini?</span>
-            <button type="button" data-confirm-delete-item="${esc(item.id)}" class="btn-danger">Ya, Hapus</button>
-            <button type="button" data-cancel-delete-item class="btn-secondary text-xs py-1.5 px-2.5 min-h-[34px]">Batal</button>
+          <div class="w-full flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-red-700">Hapus jadwal ini?</span>
+            <div class="inline-flex items-center gap-1.5">
+              <button type="button" data-confirm-delete-item="${esc(item.id)}" class="btn-danger text-xs py-1 px-2.5 min-h-[30px]">Ya, Hapus</button>
+              <button type="button" data-cancel-delete-item class="btn-secondary text-xs py-1 px-2.5 min-h-[30px]">Batal</button>
+            </div>
           </div>
         `;
       }
 
-      if (isMobile) {
-        return `
-          ${item.status === "Terjadwal" ? `
-            <button type="button" data-open-wa="${esc(item.id)}" class="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-md text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-              ${icon("message", "w-3.5 h-3.5")}
-              <span>Info WA</span>
-            </button>
-            <button type="button" data-open-composer="${esc(item.id)}" class="btn-secondary text-xs py-1.5 px-2.5 min-h-[34px]">
-              ${icon("edit", "w-3.5 h-3.5")}
-              <span>Tulis Berita</span>
-            </button>
-          ` : `
-            <button type="button" data-open-composer="${esc(item.id)}" class="btn-secondary text-xs py-1.5 px-2.5 min-h-[34px]">
-              ${icon("edit", "w-3.5 h-3.5")}
-              <span>Sunting Berita</span>
-            </button>
-          `}
-          <button type="button" data-edit-id="${esc(item.id)}" class="btn-ghost text-xs ml-auto">Edit</button>
-          <button type="button" data-ask-delete-item="${esc(item.id)}" class="btn-ghost text-xs text-red-700 hover:bg-red-50">Hapus</button>
-        `;
-      }
-
       return `
-        <div class="inline-flex items-center justify-end gap-1.5">
+        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
           ${item.status === "Terjadwal" ? `
-            <button type="button" data-open-wa="${esc(item.id)}" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[32px] rounded-md text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition-colors" title="Kirim Info Penugasan WhatsApp">
+            <button type="button" data-open-wa="${esc(item.id)}" class="inline-flex items-center gap-1 px-2.5 py-1 min-h-[30px] rounded-md text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition-colors" title="Kirim Info Penugasan WhatsApp">
               ${icon("message", "w-3.5 h-3.5")}
               <span>Info WA</span>
             </button>
-            <button type="button" data-open-composer="${esc(item.id)}" class="btn-secondary text-xs py-1 px-2.5 min-h-[32px]">
+            <button type="button" data-open-composer="${esc(item.id)}" class="btn-secondary text-xs py-1 px-2.5 min-h-[30px]">
               ${icon("edit", "w-3.5 h-3.5")}
               <span>Tulis Berita</span>
             </button>
           ` : `
-            <button type="button" data-open-preview="${esc(item.id)}" class="btn-ghost text-xs py-1 px-2 min-h-[32px]">
+            <button type="button" data-open-composer="${esc(item.id)}" class="btn-secondary text-xs py-1 px-2.5 min-h-[30px]">
+              ${icon("edit", "w-3.5 h-3.5")}
+              <span>Sunting</span>
+            </button>
+            <button type="button" data-open-preview="${esc(item.id)}" class="btn-ghost text-xs py-1 px-2 min-h-[30px]">
               <span>Pratinjau</span>
             </button>
           `}
-          <button type="button" data-edit-id="${esc(item.id)}" class="p-1.5 rounded-md text-slate-600 hover:text-parliament-900 hover:bg-slate-100" title="Edit jadwal" aria-label="Edit jadwal">
-            ${icon("pencil", "w-4 h-4")}
+        </div>
+        <div class="inline-flex items-center gap-1 shrink-0">
+          <button type="button" data-edit-id="${esc(item.id)}" class="p-1.5 rounded-md text-slate-600 hover:text-parliament-900 hover:bg-slate-200/70 transition-colors" title="Edit jadwal" aria-label="Edit jadwal">
+            ${icon("pencil", "w-3.5 h-3.5")}
           </button>
-          <button type="button" data-ask-delete-item="${esc(item.id)}" class="p-1.5 rounded-md text-slate-600 hover:text-red-700 hover:bg-red-50" title="Hapus jadwal" aria-label="Hapus jadwal">
-            ${icon("trash", "w-4 h-4")}
+          <button type="button" data-ask-delete-item="${esc(item.id)}" class="p-1.5 rounded-md text-slate-600 hover:text-red-700 hover:bg-red-50 transition-colors" title="Hapus jadwal" aria-label="Hapus jadwal">
+            ${icon("trash", "w-3.5 h-3.5")}
           </button>
         </div>
       `;
@@ -773,114 +768,76 @@ export function createLiputanViews(ctx) {
 
     container.innerHTML = `
       <div class="bg-white border border-slate-300 rounded-lg shadow-panel overflow-hidden">
-        <!-- Desktop Table -->
-        <div class="hidden md:block overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="bg-slate-100 border-b border-slate-300 text-xs font-semibold text-slate-600">
-                <th class="py-3 px-4 whitespace-nowrap">Tanggal &amp; Jam</th>
-                <th class="py-3 px-4">Kegiatan &amp; Lokasi</th>
-                <th class="py-3 px-4 whitespace-nowrap">Kategori</th>
-                <th class="py-3 px-4">Tim Peliput</th>
-                <th class="py-3 px-4 whitespace-nowrap">Tahap</th>
-                <th class="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-200 text-sm">
-              ${pg.slice.map((item) => `
-                <tr class="${state.jadwal.confirmDeleteId === item.id ? "bg-red-50/50" : "hover:bg-slate-50/70"} transition-colors">
-                  <td class="py-3.5 px-4 align-top whitespace-nowrap">
-                    <div class="font-semibold text-parliament-900 tabular-nums">${esc(formatDateShort(item.tanggal))}</div>
-                    <div class="text-xs text-slate-600 tabular-nums mt-0.5">${esc(item.waktu)} WIB</div>
-                  </td>
-                  <td class="py-3.5 px-4 align-top max-w-md">
-                    <button type="button" data-open-detail="${esc(item.id)}" class="text-left font-semibold text-parliament-900 hover:text-parliament-700 leading-snug">
+        <div data-motion-stagger class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 p-4">
+          ${pg.slice.map((item) => {
+            const cStyle = getCategoryStyle(item.kategori);
+            const isConfirmDel = state.jadwal.confirmDeleteId === item.id;
+            return `
+              <article class="card-elevate rounded-xl border ${isConfirmDel ? "border-red-300 bg-red-50/40" : "border-slate-200 bg-white"} overflow-hidden flex flex-col justify-between transition-colors">
+                <div>
+                  <div class="h-1 w-full" style="background-color:${cStyle.dot}" aria-hidden="true"></div>
+                  <div class="p-4 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                        ${renderCategoryBadge(item.kategori)}
+                        ${item.status === "Terjadwal" ? renderPeliputStatusBadge(item.peliputStatus) : ""}
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        ${item.status === "Terjadwal" ? `
+                          <button
+                            type="button"
+                            data-toggle-publik="${esc(item.id)}"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold border transition-colors ${
+                              item.tampilPublik !== false
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                                : "border-slate-300 bg-slate-100 text-slate-600 hover:bg-slate-200"
+                            }"
+                          >
+                            <span class="w-1.5 h-1.5 rounded-full ${item.tampilPublik !== false ? "bg-emerald-600" : "bg-slate-400"}"></span>
+                            <span>${item.tampilPublik !== false ? "Publik" : "Internal"}</span>
+                          </button>
+                        ` : ""}
+                        ${renderStageBadge(item.status)}
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 text-xs font-semibold text-parliament-900 tabular-nums">
+                      ${icon("clock", "w-3.5 h-3.5 text-slate-500 shrink-0")}
+                      <span>${esc(formatDateShort(item.tanggal))} · ${esc(item.waktu)} WIB</span>
+                    </div>
+
+                    <button type="button" data-open-detail="${esc(item.id)}" class="block w-full text-left text-[14.5px] font-bold text-parliament-900 hover:text-parliament-700 hover:underline leading-snug line-clamp-2">
                       ${esc(item.judul)}
                     </button>
-                    <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-                      <span class="inline-flex items-center gap-1.5">
-                        ${icon("mapPin", "w-3.5 h-3.5 text-slate-500")}
-                        <span>${esc(item.lokasi)}</span>
-                      </span>
+
+                    <div class="pt-0.5 space-y-1.5 text-xs text-slate-600">
+                      <div class="flex items-start gap-1.5 min-w-0">
+                        ${icon("mapPin", "w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5")}
+                        <span class="line-clamp-2">${esc(item.lokasi)}</span>
+                      </div>
+                      <div class="flex items-center gap-1.5 min-w-0">
+                        ${icon("users", "w-3.5 h-3.5 text-slate-400 shrink-0")}
+                        <span class="truncate font-medium text-slate-800">${esc(item.pic)}</span>
+                      </div>
                       ${item.dresscode ? `
-                        <span class="inline-flex items-center gap-1 text-parliament-800 bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-md font-medium">
-                          ${icon("shirt", "w-3 h-3 text-parliament-700")}
-                          <span>${esc(item.dresscode)}</span>
-                        </span>
+                        <div class="inline-flex items-center gap-1 text-parliament-800 bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-md font-medium max-w-full">
+                          ${icon("shirt", "w-3 h-3 text-parliament-700 shrink-0")}
+                          <span class="truncate">${esc(item.dresscode)}</span>
+                        </div>
                       ` : ""}
                     </div>
-                  </td>
-                  <td class="py-3.5 px-4 align-top whitespace-nowrap">${renderCategoryBadge(item.kategori)}</td>
-                  <td class="py-3.5 px-4 align-top text-xs font-medium text-slate-800">${esc(item.pic)}</td>
-                  <td class="py-3.5 px-4 align-top whitespace-nowrap">
-                    <div class="flex flex-col items-start gap-1.5">
-                      ${renderStageBadge(item.status)}
-                      ${item.status === "Terjadwal" ? `
-                        <button
-                          type="button"
-                          data-toggle-publik="${esc(item.id)}"
-                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold border transition-colors ${
-                            item.tampilPublik !== false
-                              ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                              : "border-slate-300 bg-slate-100 text-slate-600 hover:bg-slate-200"
-                          }"
-                        >
-                          <span class="w-1.5 h-1.5 rounded-full ${item.tampilPublik !== false ? "bg-emerald-600" : "bg-slate-400"}"></span>
-                          <span>${item.tampilPublik !== false ? "Publik" : "Internal"}</span>
-                        </button>
-                      ` : ""}
-                    </div>
-                  </td>
-                  <td class="py-3.5 px-4 align-top text-right whitespace-nowrap">
-                    ${renderActionCluster(item, false)}
-                  </td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
-        </div>
-
-        <!-- Mobile List View -->
-        <div class="md:hidden divide-y divide-slate-200">
-          ${pg.slice.map((item) => `
-            <div class="p-4 space-y-2.5 ${state.jadwal.confirmDeleteId === item.id ? "bg-red-50/50" : ""}">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                ${renderCategoryBadge(item.kategori)}
-                <div class="flex items-center gap-1.5">
-                  ${item.status === "Terjadwal" ? `
-                    <button
-                      type="button"
-                      data-toggle-publik="${esc(item.id)}"
-                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold border ${
-                        item.tampilPublik !== false
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                          : "border-slate-300 bg-slate-100 text-slate-600"
-                      }"
-                    >
-                      <span class="w-1.5 h-1.5 rounded-full ${item.tampilPublik !== false ? "bg-emerald-600" : "bg-slate-400"}"></span>
-                      <span>${item.tampilPublik !== false ? "Publik" : "Internal"}</span>
-                    </button>
-                  ` : ""}
-                  ${renderStageBadge(item.status)}
+                  </div>
                 </div>
-              </div>
-              <button type="button" data-open-detail="${esc(item.id)}" class="block text-left text-sm font-bold text-parliament-900 leading-snug">
-                ${esc(item.judul)}
-              </button>
-              <div class="space-y-1 text-xs text-slate-600">
-                <div class="flex items-center gap-1.5 tabular-nums">${icon("clock", "w-3.5 h-3.5 text-slate-500")} ${esc(formatDateShort(item.tanggal))} · ${esc(item.waktu)} WIB</div>
-                <div class="flex items-center gap-1.5">${icon("mapPin", "w-3.5 h-3.5 text-slate-500")} ${esc(item.lokasi)}</div>
-                <div class="flex items-center gap-1.5">${icon("users", "w-3.5 h-3.5 text-slate-500")} ${esc(item.pic)}</div>
-                ${item.dresscode ? `<div class="flex items-center gap-1.5 text-parliament-800 font-medium">${icon("shirt", "w-3.5 h-3.5 text-parliament-700")} ${esc(item.dresscode)}</div>` : ""}
-              </div>
-              <div class="pt-2.5 flex flex-wrap items-center gap-2 border-t border-slate-100">
-                ${renderActionCluster(item, true)}
-              </div>
-            </div>
-          `).join("")}
+
+                <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+                  ${renderCardFooter(item)}
+                </div>
+              </article>
+            `;
+          }).join("")}
         </div>
 
-        ${renderPaginationFooter({ ...pg, pageSize: state.jadwal.pageSize, prefix: "jadwal" })}
+        ${renderPaginationFooter({ ...pg, pageSize: state.jadwal.pageSize, prefix: "jadwal", pageSizeOptions: [6, 9, 12, 18] })}
       </div>
     `;
 

@@ -199,7 +199,7 @@ export default function App() {
         </div>
       </div>
 
-      <input id="logo-file-input" type="file" accept="image/webp,.webp" className="hidden" aria-hidden="true" />
+      <input id="logo-file-input" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" class="hidden" aria-hidden="true" />
       <div id="search-suggest-backdrop" className="hidden fixed inset-0 z-[34] bg-zinc-950/15 backdrop-blur-[1px] transition-opacity touch-none" aria-hidden="true" />
       <div id="search-suggestion-portal" className="hidden fixed z-40 bg-white dark:bg-[#111B2E] border border-[#D4DFEE] dark:border-[#243656] rounded-xl shadow-elevated overflow-hidden overscroll-contain" role="listbox" aria-label="Saran pencarian" />
 

@@ -8,7 +8,7 @@ import {
 } from "../validation.js";
 import { CONSTANTS } from "../store.js";
 import {
-  getGowaConfig, getServerFonnteMeta,
+  getGowaConfig, getServerFonnteMeta, refreshServerFonnteStatus,
   normalizeGowaTarget, testGowaConnection, fetchGowaGroups
 } from "../gowa.js";
 
@@ -64,7 +64,7 @@ export function createSettingsView(ctx) {
             <div class="flex items-center gap-2">
               <button type="button" id="btn-upload-logo" class="btn-secondary text-xs py-1.5 px-3 min-h-[34px]">
                 ${icon("upload", "w-3.5 h-3.5")}
-                <span>Unggah Logo (.webp)</span>
+                <span>Unggah Logo</span>
               </button>
               ${branding.logoDataUrl ? `<button type="button" id="btn-remove-logo" class="btn-ghost text-xs text-red-700 hover:bg-red-50">Hapus</button>` : ""}
             </div>
@@ -146,7 +146,15 @@ export function createSettingsView(ctx) {
 
         <form id="gowa-settings-form" novalidate class="bg-white border border-slate-300 rounded-lg shadow-panel p-5 sm:p-6 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200">
-            <h2 class="text-sm font-bold text-slate-900">Integrasi WhatsApp</h2>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-sm font-bold text-slate-900">Integrasi WhatsApp</h2>
+              ${gowaCfg.provider !== "gowa" && (gowaCfg.serverConfigured || gowaCfg.fonnteToken.length >= 8) ? `
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                  <span>Terkonfigurasi</span>
+                </span>
+              ` : ""}
+            </div>
             <label class="inline-flex items-center gap-2 text-xs font-semibold text-parliament-900 cursor-pointer">
               <input id="gowa-enabled" name="enabled" type="checkbox" ${gowaCfg.enabled ? "checked" : ""} class="rounded border-slate-300 text-parliament-900 focus:ring-parliament-900" />
               <span>Aktif</span>
@@ -165,8 +173,22 @@ export function createSettingsView(ctx) {
             </div>
 
             <div data-field-group id="fonnte-token-wrap" class="sm:col-span-2 ${gowaCfg.provider === "gowa" ? "hidden" : ""}">
-              <label for="fonnte-token-input" class="field-label">Token Perangkat</label>
-              <input id="fonnte-token-input" name="fonnteToken" type="password" autocomplete="off" maxlength="200" value="${esc(gowaCfg.fonnteToken || "")}" placeholder="Token perangkat" class="field-input font-mono text-xs" />
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label for="fonnte-token-input" class="field-label mb-0">Token Perangkat</label>
+                ${gowaCfg.serverConfigured && !gowaCfg.fonnteToken ? `
+                  <span class="text-[11px] font-semibold text-emerald-700">Aktif di server · tidak perlu diisi ulang</span>
+                ` : ""}
+              </div>
+              <input
+                id="fonnte-token-input"
+                name="fonnteToken"
+                type="password"
+                autocomplete="off"
+                maxlength="200"
+                value="${esc(gowaCfg.fonnteToken || "")}"
+                placeholder="${gowaCfg.serverConfigured ? "Tersimpan di server — kosongkan jika tidak diganti" : "Masukkan token perangkat"}"
+                class="field-input font-mono text-xs"
+              />
             </div>
 
             <div data-field-group id="gowa-mode-wrap" class="${gowaCfg.provider !== "gowa" ? "hidden" : ""}">
@@ -553,6 +575,17 @@ export function createSettingsView(ctx) {
     dom.main.querySelector("#btn-page-logout")?.addEventListener("click", async () => {
       await store.signOutFirebaseOperator();
     });
+
+    if (!getServerFonnteMeta().checked) {
+      store.getOperatorAuthToken()
+        .then((tok) => refreshServerFonnteStatus(tok))
+        .then((meta) => {
+          if (state.view === "pengaturan" && meta?.serverConfigured && !state.dirtyForm) {
+            renderOrgSettingsPageView();
+          }
+        })
+        .catch(() => {});
+    }
   }
 
   return { openOrgSettingsPage, renderOrgSettingsPageView };

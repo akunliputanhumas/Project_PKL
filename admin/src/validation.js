@@ -168,33 +168,61 @@ export function validateOptionalIndoPhone(raw, label = "Nomor WhatsApp") {
   return "";
 }
 
-const ALLOWED_PHOTO_TYPES = new Set(["image/webp"]);
-const ALLOWED_PHOTO_EXTS = /\.webp$/i;
+export const PHOTO_INPUT_ACCEPT =
+  "image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif";
 
-export function validatePhotoFile(file, { maxMb = 5 } = {}) {
+const ALLOWED_PHOTO_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+  "image/heic-sequence",
+  "image/heif-sequence"
+]);
+const ALLOWED_PHOTO_EXTS = /\.(jpe?g|png|webp|heic|heif)$/i;
+const HEIC_EXT_RE = /\.(heic|heif)$/i;
+const HEIC_BRANDS = new Set(["heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs", "mif1", "msf1"]);
+
+export function isHeicBytes(bytes) {
+  if (!bytes || bytes.length < 12) return false;
+  const ftyp = String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]);
+  if (ftyp !== "ftyp") return false;
+  const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]).toLowerCase();
+  return HEIC_BRANDS.has(brand);
+}
+
+export function validatePhotoFile(file, { maxMb = 10 } = {}) {
   if (!file) return "";
   if (typeof file.size !== "number" || file.size <= 0) return "File foto kosong.";
   if (file.size < 100) return "File foto rusak.";
-  if (!ALLOWED_PHOTO_TYPES.has(file.type)) return "Hanya foto berformat WebP (.webp) yang diizinkan.";
-  if (file.name && !ALLOWED_PHOTO_EXTS.test(file.name)) return "Ekstensi file wajib .webp.";
+  const hasHeicExt = Boolean(file.name && HEIC_EXT_RE.test(file.name));
+  const mime = String(file.type || "").toLowerCase();
+  const mimeOk = ALLOWED_PHOTO_TYPES.has(mime) || (hasHeicExt && (!mime || mime === "application/octet-stream"));
+  if (!mimeOk) return "Format foto harus JPG, PNG, WebP, atau HEIC.";
+  if (file.name && !ALLOWED_PHOTO_EXTS.test(file.name)) return "Ekstensi file harus .jpg, .png, .webp, atau .heic.";
   if (file.size > maxMb * 1024 * 1024) return `Ukuran foto maksimal ${maxMb} MB.`;
   return "";
 }
 
-function matchesWebpSignature(bytes) {
+function matchesSupportedPhotoSignature(bytes) {
   if (!bytes || bytes.length < 12) return false;
-  return (
+  const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const isPng =
+    bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
+    bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+  const isWebp =
     bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
-    bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50
-  );
+    bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+  return isJpeg || isPng || isWebp || isHeicBytes(bytes);
 }
 
-export async function validatePhotoFileDeep(file, { maxMb = 5 } = {}) {
+export async function validatePhotoFileDeep(file, { maxMb = 10 } = {}) {
   const basicErr = validatePhotoFile(file, { maxMb });
   if (basicErr) return basicErr;
   try {
     const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-    if (!matchesWebpSignature(bytes)) return "File bukan gambar WebP (.webp) yang valid.";
+    if (!matchesSupportedPhotoSignature(bytes)) return "File bukan gambar JPG, PNG, WebP, atau HEIC yang valid.";
   } catch {
     return "File gambar tidak dapat dibaca.";
   }
@@ -202,8 +230,8 @@ export async function validatePhotoFileDeep(file, { maxMb = 5 } = {}) {
 }
 
 export async function validateLogoFile(file) {
-  if (!file) return "Pilih file logo WebP terlebih dahulu.";
-  return validatePhotoFileDeep(file, { maxMb: 2 });
+  if (!file) return "Pilih file logo terlebih dahulu.";
+  return validatePhotoFileDeep(file, { maxMb: 5 });
 }
 
 export function validateOnlineForAction(actionLabel = "menyimpan data") {

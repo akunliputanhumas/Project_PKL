@@ -1,4 +1,4 @@
-import { buildDewanPhotoPath } from "../firebase.js";
+import { buildDewanPhotoPath, compressPhotoFile } from "../firebase.js";
 import { downloadAttendancePdfReport } from "../pdf.js";
 import { filterAndRankByQuery } from "../fuzzy.js";
 import { pulseElement } from "../motion.js";
@@ -1225,9 +1225,9 @@ export function createDewanViews(ctx) {
                 ${renderDewanAvatar(editing?.nama || "AD", editing?.fotoUrl || "", "w-16 h-16")}
               </div>
               <div class="flex-1 min-w-0 space-y-2">
-                <div class="text-xs font-semibold text-slate-900">Foto Profil (.webp)</div>
+                <div class="text-xs font-semibold text-slate-900">Foto Profil (otomatis ke WebP)</div>
                 <div class="flex flex-wrap items-center gap-2">
-                  <input id="dw-foto-file" type="file" accept="image/webp,.webp" class="hidden" />
+                  <input id="dw-foto-file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" class="hidden" />
                   <button type="button" id="dw-foto-pick-btn" class="btn-secondary text-xs py-1.5 px-3">
                     ${icon("camera", "w-3.5 h-3.5")}
                     <span>${editing?.fotoUrl ? "Ganti Foto" : "Pilih Foto"}</span>
@@ -1361,21 +1361,30 @@ export function createDewanViews(ctx) {
         return;
       }
       clearFieldError(fotoPickBtn);
-      pendingPhotoFile = file;
-      photoCleared = false;
-      const reader = new FileReader();
-      reader.onerror = () => {
-        pendingPhotoFile = null;
-        setFieldError(fotoPickBtn, "Gagal membaca berkas foto. Pilih ulang gambar lain.");
-      };
-      reader.onload = () => {
+      const origPickHtml = fotoPickBtn ? fotoPickBtn.innerHTML : "";
+      if (fotoPickBtn) {
+        fotoPickBtn.disabled = true;
+        fotoPickBtn.textContent = "Mengonversi...";
+      }
+      try {
+        const converted = await compressPhotoFile(file, { maxSide: 600, quality: 0.84 });
+        pendingPhotoFile = new File([converted.blob], "foto-dewan.webp", { type: "image/webp" });
+        photoCleared = false;
         if (fotoPreviewWrap) {
           const nm = container.querySelector("#dw-nama")?.value.trim() || editing?.nama || "AD";
-          fotoPreviewWrap.innerHTML = renderDewanAvatar(nm, String(reader.result || ""), "w-16 h-16");
+          fotoPreviewWrap.innerHTML = renderDewanAvatar(nm, converted.dataUrl, "w-16 h-16");
         }
         fotoRemoveBtn?.classList.remove("hidden");
-      };
-      reader.readAsDataURL(file);
+      } catch (convErr) {
+        pendingPhotoFile = null;
+        if (fotoFileInput) fotoFileInput.value = "";
+        setFieldError(fotoPickBtn, convErr?.message || "Gagal memproses foto ke WebP.");
+      } finally {
+        if (fotoPickBtn) {
+          fotoPickBtn.disabled = false;
+          fotoPickBtn.innerHTML = origPickHtml;
+        }
+      }
     });
 
     fotoRemoveBtn?.addEventListener("click", () => {

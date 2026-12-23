@@ -44,65 +44,114 @@ export function buildDewanPhotoPath({ komisi, fraksi, nama, ext = "webp" }) {
   return `dewan/${komSlug}/${frkSlug}/${nameSlug}.${cleanExt}`;
 }
 
-export function compressPhotoFile(file, { maxSide = 600, quality = 0.84 } = {}) {
-  return new Promise((resolve, reject) => {
-    if (!file || file.type !== "image/webp" || (file.name && !/\.webp$/i.test(file.name))) {
-      reject(new Error("Hanya foto berformat WebP (.webp) yang diizinkan."));
-      return;
-    }
-    if (typeof file.size !== "number" || file.size < 100) {
-      reject(new Error("Berkas foto kosong atau rusak."));
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      reject(new Error("Ukuran foto maksimal 5 MB."));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Gagal membaca berkas foto."));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error("Berkas gambar WebP rusak atau tidak dapat diproses."));
-      img.onload = () => {
-        if (!img.width || !img.height || img.width < 16 || img.height < 16) {
-          reject(new Error("Resolusi gambar terlalu kecil (minimal 16×16 piksel)."));
-          return;
-        }
-        if (img.width * img.height > 40000000) {
-          reject(new Error("Resolusi gambar terlalu besar (maksimal 40 megapiksel)."));
-          return;
-        }
-        const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
-        const w = Math.max(1, Math.round(img.width * scale));
-        const h = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          reject(new Error("Browser tidak dapat memproses gambar."));
-          return;
-        }
-        ctx.clearRect(0, 0, w, h);
-        ctx.drawImage(img, 0, 0, w, h);
+const CONVERTIBLE_PHOTO_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+  "image/heic-sequence",
+  "image/heif-sequence"
+]);
+const HEIC_EXT_PATTERN = /\.(heic|heif)$/i;
+const HEIC_FTYP_BRANDS = new Set(["heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs", "mif1", "msf1"]);
 
-        const dataUrl = canvas.toDataURL("image/webp", quality);
-        canvas.toBlob(
-          (blob) => {
-            if (!blob || blob.size === 0 || blob.type !== "image/webp") {
-              reject(new Error("Gagal mengompresi gambar ke format WebP."));
-              return;
-            }
-            resolve({ blob, dataUrl, width: w, height: h, ext: "webp", contentType: "image/webp" });
-          },
-          "image/webp",
-          quality
-        );
-      };
-      img.src = String(reader.result || "");
+async function isHeicBlob(file) {
+  const mime = String(file?.type || "").toLowerCase();
+  if (mime.includes("heic") || mime.includes("heif")) return true;
+  if (file?.name && HEIC_EXT_PATTERN.test(file.name)) return true;
+  try {
+    const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    if (bytes.length >= 12 && String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]) === "ftyp") {
+      const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]).toLowerCase();
+      return HEIC_FTYP_BRANDS.has(brand);
+    }
+  } catch {}
+  return false;
+}
+
+function loadBlobAsImage(blob) {
+  return new Promise((resolve, reject) => {
+    const objUrl = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objUrl);
+      resolve(img);
     };
-    reader.readAsDataURL(file);
+    img.onerror = () => {
+      URL.revokeObjectURL(objUrl);
+      reject(new Error("Berkas gambar rusak atau tidak dapat diproses."));
+    };
+    img.src = objUrl;
   });
+}
+
+export async function compressPhotoFile(file, { maxSide = 600, quality = 0.84 } = {}) {
+  const mime = String(file?.type || "").toLowerCase();
+  const hasHeicExt = Boolean(file?.name && HEIC_EXT_PATTERN.test(file.name));
+  const mimeAllowed = CONVERTIBLE_PHOTO_TYPES.has(mime) || (hasHeicExt && (!mime || mime === "application/octet-stream"));
+  if (!file || !mimeAllowed) {
+    throw new Error("Format foto harus JPG, PNG, WebP, atau HEIC.");
+  }
+  if (typeof file.size !== "number" || file.size < 100) {
+    throw new Error("Berkas foto kosong atau rusak.");
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error("Ukuran foto maksimal 10 MB.");
+  }
+
+  let sourceBlob = file;
+  if (await isHeicBlob(file)) {
+    try {
+      const mod = await import("heic2any");
+      const heic2any = mod?.default || mod;
+      const converted = await heic2any({ blob: file, toType: "image/png", quality: 0.92 });
+      sourceBlob = Array.isArray(converted) ? converted[0] : converted;
+      if (!sourceBlob || sourceBlob.size === 0) {
+        throw new Error("Gagal mengonversi gambar HEIC.");
+      }
+    } catch (err) {
+      throw new Error(err?.message || "Gagal mengonversi berkas HEIC/HEIF ke WebP.");
+    }
+  }
+
+  const img = await loadBlobAsImage(sourceBlob);
+  if (!img.width || !img.height || img.width < 16 || img.height < 16) {
+    throw new Error("Resolusi gambar terlalu kecil (minimal 16×16 piksel).");
+  }
+  if (img.width * img.height > 40000000) {
+    throw new Error("Resolusi gambar terlalu besar (maksimal 40 megapiksel).");
+  }
+
+  const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+  const w = Math.max(1, Math.round(img.width * scale));
+  const h = Math.max(1, Math.round(img.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("Browser tidak dapat memproses gambar.");
+  }
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+
+  const dataUrl = canvas.toDataURL("image/webp", quality);
+  const blob = await new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (b) => {
+        if (!b || b.size === 0 || b.type !== "image/webp") {
+          reject(new Error("Gagal mengonversi gambar ke format WebP."));
+          return;
+        }
+        resolve(b);
+      },
+      "image/webp",
+      quality
+    );
+  });
+
+  return { blob, dataUrl, width: w, height: h, ext: "webp", contentType: "image/webp" };
 }
 
 class SupabaseStorageClient {

@@ -382,7 +382,7 @@ export function renderNewsComposerPage({
     clearThumbError();
     isUploadingPhoto = true;
     thumbUploadBtn.disabled = true;
-    thumbUploadBtn.querySelector("span").textContent = "Mengunggah...";
+    thumbUploadBtn.querySelector("span").textContent = "Mengonversi & mengunggah...";
     try {
       const judul = judulInput?.value.trim() || "berita-dprd";
       const prevReplaceable = uploadedThumbUrl && uploadedThumbUrl !== initialThumbUrl ? uploadedThumbUrl : "";

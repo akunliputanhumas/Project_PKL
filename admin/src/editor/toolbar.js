@@ -217,7 +217,7 @@ export function buildEditorShellHtml({
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="text-xs font-semibold text-zinc-900">Sisipkan Foto dalam Naskah</span>
           <div class="flex items-center gap-2">
-            <input type="file" data-role="inline-img-file" accept="image/webp,.webp" class="hidden" />
+            <input type="file" data-role="inline-img-file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" class="hidden" />
             <button type="button" data-action="upload-inline-img" class="btn-primary h-8 min-h-0 px-3 text-xs">Unggah Foto</button>
             <button type="button" data-close-bars class="btn-ghost h-8 min-h-0 px-2 text-xs">Tutup</button>
           </div>
@@ -240,7 +240,7 @@ export function buildEditorShellHtml({
             <button type="button" data-action="insert-inline-img" class="btn-secondary h-8 min-h-0 px-3 text-xs">Sisipkan ke Naskah</button>
           </div>
         </div>
-        <div data-role="inline-img-status" class="text-xs text-zinc-500">Format WebP (.webp) atau tautan HTTPS.</div>
+        <div data-role="inline-img-status" class="text-xs text-zinc-500">JPG, PNG, WebP, atau HEIC (otomatis ke WebP) atau tautan HTTPS.</div>
       </div>
 
       <div data-role="table-bar" data-resource-bar class="hidden bg-zinc-50 border-b border-zinc-200 px-3 py-2.5 space-y-2">
