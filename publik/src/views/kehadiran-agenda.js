@@ -170,35 +170,35 @@ function renderKehadiranView() {
       </section>
     ` : ""}
 
-    <section class="panel-card p-4 mb-5">
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
-        <div class="md:col-span-3 relative">
+    <section class="panel-card p-3.5 sm:p-4 mb-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 sm:gap-3">
+        <div class="lg:col-span-3 relative">
           <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">${icon("search", "w-4 h-4")}</span>
           <input id="absensi-search" type="search" maxlength="120" value="${esc(state.absensi.search)}" placeholder="Cari nama atau jabatan..." class="field-input pl-9 pr-9" />
           <button type="button" id="absensi-search-clear" aria-label="Hapus pencarian anggota dewan" class="${state.absensi.search.trim() ? "" : "hidden "}absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors">
             ${icon("x", "w-3.5 h-3.5")}
           </button>
         </div>
-        <div class="md:col-span-3">
+        <div class="lg:col-span-3">
           <select id="absensi-komisi" aria-label="Filter Komisi" class="field-input">
             ${komisiList.map((k) => `<option value="${esc(k)}" ${k === state.absensi.komisi ? "selected" : ""}>${esc(k === "Semua" ? "Semua Komisi" : k)}</option>`).join("")}
           </select>
         </div>
-        <div class="md:col-span-3">
+        <div class="lg:col-span-3">
           <select id="absensi-fraksi" aria-label="Filter Fraksi" class="field-input">
             ${fraksiList.map((f) => `<option value="${esc(f)}" ${f === state.absensi.fraksi ? "selected" : ""}>${esc(f === "Semua" ? "Semua Fraksi" : f)}</option>`).join("")}
           </select>
         </div>
-        <div class="md:col-span-3">
+        <div class="lg:col-span-3">
           <select id="absensi-dapil" aria-label="Filter Dapil" class="field-input">
             ${dapilList.map((dp) => `<option value="${esc(dp)}" ${dp === state.absensi.dapil ? "selected" : ""}>${esc(dp === "Semua" ? "Semua Dapil" : dp)}</option>`).join("")}
           </select>
         </div>
       </div>
 
-      <div class="mt-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="mt-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5">
         ${hasMeeting ? `
-          <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
             ${statusTabs
               .map(
                 (st) => `
@@ -211,17 +211,17 @@ function renderKehadiranView() {
           </div>
         ` : `<div></div>`}
 
-        <div class="flex flex-wrap items-center gap-1.5">
-          <div class="inline-flex items-center rounded-[4px] border border-slate-300 bg-slate-50 p-0.5" role="tablist" aria-label="Mode tampilan daftar hadir">
-            <button type="button" role="tab" aria-selected="${state.absensi.viewMode === "komisi"}" data-absensi-mode="komisi" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] text-xs font-semibold transition-colors ${state.absensi.viewMode === "komisi" ? "bg-zinc-900 text-white" : "text-slate-600 hover:text-slate-900"}">
+        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-1.5">
+          <div class="inline-flex items-center rounded-md border border-zinc-200 bg-zinc-100 p-0.5" role="tablist" aria-label="Mode tampilan daftar hadir">
+            <button type="button" role="tab" aria-selected="${state.absensi.viewMode === "komisi"}" data-absensi-mode="komisi" class="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition-colors ${state.absensi.viewMode === "komisi" ? "bg-zinc-900 text-white" : "text-zinc-600 hover:text-zinc-950"}">
               ${icon("layers", "w-3.5 h-3.5")}
               <span>Per Komisi</span>
             </button>
-            <button type="button" role="tab" aria-selected="${state.absensi.viewMode === "cylinder"}" data-absensi-mode="cylinder" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] text-xs font-semibold transition-colors ${state.absensi.viewMode === "cylinder" ? "bg-zinc-900 text-white" : "text-slate-600 hover:text-slate-900"}">
+            <button type="button" role="tab" aria-selected="${state.absensi.viewMode === "cylinder"}" data-absensi-mode="cylinder" class="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition-colors ${state.absensi.viewMode === "cylinder" ? "bg-zinc-900 text-white" : "text-zinc-600 hover:text-zinc-950"}">
               ${icon("orbit", "w-3.5 h-3.5")}
               <span>Silinder 3D</span>
             </button>
-            <button type="button" role="tab" aria-selected="${state.absensi.viewMode === "grid"}" data-absensi-mode="grid" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] text-xs font-semibold transition-colors ${state.absensi.viewMode === "grid" ? "bg-zinc-900 text-white" : "text-slate-600 hover:text-slate-900"}">
+            <button type="button" role="tab" aria-selected="${state.absensi.viewMode === "grid"}" data-absensi-mode="grid" class="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition-colors ${state.absensi.viewMode === "grid" ? "bg-zinc-900 text-white" : "text-zinc-600 hover:text-zinc-950"}">
               ${icon("grid", "w-3.5 h-3.5")}
               <span>Grid</span>
             </button>
@@ -230,9 +230,6 @@ function renderKehadiranView() {
             <button type="button" id="absensi-toggle-autoplay" class="pill-filter ${state.absensi.autoPlay ? "is-active" : ""}">
               ${icon(state.absensi.autoPlay ? "pause" : "play", "w-3 h-3")}
               <span>${state.absensi.autoPlay ? "Auto-Jalan" : "Dijeda"}</span>
-            </button>
-            <button type="button" id="absensi-toggle-all-komisi" class="pill-filter">
-              ${Object.values(state.absensi.collapsedKomisi || {}).some(Boolean) ? "Buka Semua" : "Tutup Semua"}
             </button>
           ` : ""}
         </div>
@@ -246,7 +243,7 @@ function renderKehadiranView() {
           state.absensi.viewMode === "komisi"
             ? renderAttendanceKomisiBoxes(filteredRows, {
                 theme: "light",
-                collapsedMap: state.absensi.collapsedKomisi,
+                openKomisi: state.absensi.openKomisi,
                 clickable: true,
                 showStatus: hasMeeting
               })
@@ -274,9 +271,9 @@ function renderKehadiranView() {
                       const footText = row.dapil || "—";
 
                       return `
-                        <article role="button" tabindex="0" data-gsap-reveal data-motion-card data-dewan-detail="${esc(row.dewanId)}" class="panel-card p-2.5 sm:p-3.5 min-w-0 flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer hover:border-parliament-900/50 hover:shadow-md transition-colors text-left">
+                        <article role="button" tabindex="0" data-gsap-reveal data-motion-card data-dewan-detail="${esc(row.dewanId)}" class="panel-card p-2.5 sm:p-3.5 min-w-0 flex flex-col justify-between gap-2.5 cursor-pointer hover:border-zinc-400 hover:shadow-sm transition-colors text-left">
                           <div class="min-w-0">
-                            <div class="flex items-start justify-between gap-1.5 sm:gap-2">
+                            <div class="flex flex-wrap items-center justify-between gap-1.5">
                               ${avatarHtml}
                               ${hasMeeting ? renderAttendanceBadge(row.status) : ""}
                             </div>

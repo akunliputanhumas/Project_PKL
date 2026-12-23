@@ -53,73 +53,77 @@ export function groupRowsByKomisi(rows) {
     }));
 }
 
-export function renderAttendanceKomisiBoxes(rows, { theme = "light", collapsedMap = {}, clickable = true, showStatus = true } = {}) {
+export function renderAttendanceKomisiBoxes(rows, { theme = "light", openKomisi = null, clickable = true, showStatus = true } = {}) {
   const groups = groupRowsByKomisi(rows);
   const isDark = theme === "dark";
-  const gridCls = isDark
-    ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 items-start"
-    : "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start";
+  const activeOpenKey = openKomisi && groups.some((g) => g.key === openKomisi) ? openKomisi : null;
 
   return `
-    <section aria-label="Daftar Kehadiran Per Komisi" class="${gridCls}">
+    <section aria-label="Daftar Kehadiran Per Komisi" class="space-y-2">
       ${groups.map((grp) => {
-        const isCollapsed = Boolean(collapsedMap[grp.key]);
+        const isOpen = activeOpenKey === grp.key;
+        const isCollapsed = !isOpen;
         const boxCls = isDark
-          ? "rounded-lg bg-zinc-900 border border-zinc-700/35 overflow-hidden flex flex-col"
-          : "panel-card overflow-hidden flex flex-col shadow-[0_1px_2px_rgba(11,31,58,0.04)]";
+          ? "rounded-lg bg-zinc-900 border border-zinc-800 overflow-hidden"
+          : "rounded-lg bg-white border border-zinc-200 overflow-hidden shadow-panel";
         const headCls = isDark
-          ? "w-full px-3.5 py-3 bg-[#10294C] hover:bg-[#14335E] border-b border-zinc-700/30 flex items-center justify-between gap-2 text-left transition-colors"
-          : "w-full px-4 py-3 bg-zinc-900 hover:bg-[#132D52] text-white flex items-center justify-between gap-2 text-left transition-colors";
-        const bodyH = isDark ? "h-[430px]" : "max-h-[340px]";
+          ? `w-full px-3.5 py-2.5 ${isOpen ? "bg-zinc-800/90 border-b border-zinc-800" : "bg-zinc-900 hover:bg-zinc-800/70"} flex items-center justify-between gap-2 text-left transition-colors`
+          : `w-full px-3.5 sm:px-4 py-2.5 ${isOpen ? "bg-zinc-900 text-white" : "bg-white hover:bg-zinc-50 text-zinc-950"} flex items-center justify-between gap-2 text-left transition-colors`;
+        const bodyH = isDark ? "max-h-[430px]" : "max-h-[380px]";
+        const innerGrid = isDark
+          ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 p-2.5"
+          : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 p-2.5 sm:p-3";
 
         return `
           <div class="komisi-box ${isCollapsed ? "is-collapsed" : ""} ${boxCls}" data-komisi-box="${esc(grp.key)}">
-            <button type="button" data-komisi-toggle="${esc(grp.key)}" aria-expanded="${!isCollapsed}" class="${headCls}">
-              <div class="min-w-0">
-                <div class="text-xs sm:text-[13px] font-bold tracking-tight ${isDark ? "text-zinc-300" : "text-white"} truncate">${esc(grp.title)}</div>
-                ${grp.subtitle ? `<div class="text-[10.5px] ${isDark ? "text-slate-300" : "text-slate-300"} truncate mt-0.5">${esc(grp.subtitle)}</div>` : ""}
+            <button type="button" data-komisi-toggle="${esc(grp.key)}" aria-expanded="${isOpen}" class="${headCls}">
+              <div class="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
+                <span class="text-[13px] font-semibold tracking-tight truncate">${esc(grp.title)}</span>
+                ${grp.subtitle ? `<span class="text-[11px] ${isDark ? "text-zinc-400" : (isOpen ? "text-zinc-300" : "text-zinc-500")} truncate">${esc(grp.subtitle)}</span>` : ""}
               </div>
-              <span class="komisi-chevron w-7 h-7 rounded-md ${isDark ? "bg-white/10 text-zinc-300" : "bg-white/10 text-white"} flex items-center justify-center shrink-0" aria-hidden="true">
-                ${icon("chevronDown", "w-4 h-4")}
+              <span class="komisi-chevron w-6 h-6 rounded ${isDark ? "bg-zinc-800 text-zinc-300" : (isOpen ? "bg-white/15 text-white" : "bg-zinc-100 text-zinc-600")} flex items-center justify-center shrink-0" aria-hidden="true">
+                ${icon("chevronDown", "w-3.5 h-3.5")}
               </span>
             </button>
 
-            <div class="${isCollapsed ? "hidden " : ""}komisi-scroll-viewport ${bodyH} ${isDark ? "divide-y divide-white/10 bg-[#091A31]" : "divide-y divide-slate-200/80 bg-white"}" data-komisi-autoscroll="${esc(grp.key)}">
-              ${grp.rows.map((row) => {
-                const present = isPresentStatus(row.status);
-                const photo = safeHttpUrl(row.fotoUrl || "");
-                const avatar = photo
-                  ? `<div class="w-10 h-10 rounded-md overflow-hidden border ${isDark ? "border-white/15 bg-[#132D52]" : "border-slate-200 bg-parliament-100"} shrink-0">
-                      <img src="${esc(photo)}" alt="${esc(row.nama)}" loading="lazy" data-dewan-img="true" class="w-full h-full object-cover object-top" />
-                      <div class="hidden w-full h-full ${isDark ? "bg-[#132D52] text-[#E8C97E]" : "bg-parliament-100 text-parliament-900"} font-bold text-xs items-center justify-center">${esc(getInitials(row.nama))}</div>
-                    </div>`
-                  : `<div class="w-10 h-10 rounded-md ${isDark ? "bg-[#132D52] text-[#E8C97E] border border-zinc-700/30" : "bg-parliament-100 text-parliament-900 border border-[#C6D8EF]"} font-bold text-xs flex items-center justify-center shrink-0">${esc(getInitials(row.nama))}</div>`;
+            <div class="${isCollapsed ? "hidden " : ""}komisi-scroll-viewport ${bodyH} ${isDark ? "bg-zinc-950/60" : "bg-zinc-50/60 border-t border-zinc-200"}" data-komisi-autoscroll="${esc(grp.key)}">
+              <div class="${innerGrid}">
+                ${grp.rows.map((row) => {
+                  const present = isPresentStatus(row.status);
+                  const photo = safeHttpUrl(row.fotoUrl || "");
+                  const avatar = photo
+                    ? `<div class="w-9 h-9 sm:w-10 sm:h-10 rounded-md overflow-hidden border ${isDark ? "border-zinc-700 bg-zinc-800" : "border-zinc-200 bg-zinc-100"} shrink-0">
+                        <img src="${esc(photo)}" alt="${esc(row.nama)}" loading="lazy" data-dewan-img="true" class="w-full h-full object-cover object-top" />
+                        <div class="hidden w-full h-full ${isDark ? "bg-zinc-800 text-zinc-200" : "bg-zinc-100 text-zinc-800"} font-semibold text-xs items-center justify-center">${esc(getInitials(row.nama))}</div>
+                      </div>`
+                    : `<div class="w-9 h-9 sm:w-10 sm:h-10 rounded-md ${isDark ? "bg-zinc-800 text-zinc-200 border border-zinc-700" : "bg-zinc-100 text-zinc-800 border border-zinc-200"} font-semibold text-xs flex items-center justify-center shrink-0">${esc(getInitials(row.nama))}</div>`;
 
-                const statusBadge = showStatus
-                  ? (isDark
-                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border shrink-0 ${present ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40" : "bg-slate-800/80 text-slate-300 border-slate-600/60"}"><span class="w-1.5 h-1.5 rounded-full ${present ? "bg-emerald-400" : "bg-slate-400"}"></span>${present ? "Hadir" : "Tidak Hadir"}</span>`
-                    : renderAttendanceBadge(row.status))
-                  : "";
+                  const statusBadge = showStatus
+                    ? (isDark
+                      ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium border shrink-0 ${present ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35" : "bg-zinc-800 text-zinc-300 border-zinc-700"}"><span class="w-1.5 h-1.5 rounded-full ${present ? "bg-emerald-400" : "bg-zinc-400"}"></span>${present ? "Hadir" : "Tidak Hadir"}</span>`
+                      : renderAttendanceBadge(row.status))
+                    : "";
 
-                const rowAttrs = clickable && row.dewanId
-                  ? `role="button" tabindex="0" data-dewan-detail="${esc(row.dewanId)}"`
-                  : "";
-                const rowHover = clickable
-                  ? (isDark ? "hover:bg-white/5 cursor-pointer" : "hover:bg-slate-50 cursor-pointer")
-                  : "";
+                  const rowAttrs = clickable && row.dewanId
+                    ? `role="button" tabindex="0" data-dewan-detail="${esc(row.dewanId)}"`
+                    : "";
+                  const cardCls = isDark
+                    ? `rounded-md border border-zinc-800 bg-zinc-900/90 px-3 py-2 flex items-center gap-2.5 min-w-0 ${clickable ? "hover:border-zinc-600 cursor-pointer" : ""} transition-colors`
+                    : `rounded-md border border-zinc-200 bg-white px-3 py-2 flex items-center gap-2.5 min-w-0 ${clickable ? "hover:border-zinc-400 cursor-pointer" : ""} transition-colors`;
 
-                return `
-                  <article ${rowAttrs} class="px-3.5 py-2.5 flex items-center gap-3 transition-colors ${rowHover}">
-                    ${avatar}
-                    <div class="min-w-0 flex-1">
-                      <div class="text-[13px] font-semibold ${isDark ? "text-white" : "text-slate-900"} leading-snug line-clamp-2">${esc(row.nama)}</div>
-                      <div class="mt-0.5 text-[11px] font-medium ${isDark ? "text-[#E8C97E]" : "text-zinc-950"} truncate">${esc(row.jabatan || "Anggota")}</div>
-                      <div class="text-[10.5px] ${isDark ? "text-slate-400" : "text-slate-500"} truncate">${esc(row.fraksi || "")}</div>
-                    </div>
-                    ${statusBadge}
-                  </article>
-                `;
-              }).join("")}
+                  return `
+                    <article ${rowAttrs} class="${cardCls}">
+                      ${avatar}
+                      <div class="min-w-0 flex-1">
+                        <div class="text-[12.5px] font-semibold ${isDark ? "text-zinc-100" : "text-zinc-950"} leading-snug line-clamp-2">${esc(row.nama)}</div>
+                        <div class="mt-0.5 text-[11px] font-medium ${isDark ? "text-zinc-300" : "text-zinc-700"} truncate">${esc(row.jabatan || "Anggota")}</div>
+                        <div class="text-[10.5px] ${isDark ? "text-zinc-500" : "text-zinc-500"} truncate">${esc(row.fraksi || "")}</div>
+                      </div>
+                      ${statusBadge}
+                    </article>
+                  `;
+                }).join("")}
+              </div>
             </div>
           </div>
         `;
@@ -144,44 +148,46 @@ export function renderAttendanceCylinder3D(rows, { theme = "light", komisiFilter
   const firstRow = ringRows[0] || null;
 
   const panelCls = isDark
-    ? "rounded-xl bg-gradient-to-b from-[#0B1F3A] via-[#08172C] to-[#0B1F3A] border border-zinc-700/35 p-4 sm:p-5 space-y-4"
-    : "rounded-xl bg-gradient-to-b from-[#F8FAFC] via-[#EEF2F7] to-[#F8FAFC] border border-slate-200 p-4 sm:p-5 space-y-4";
+    ? "rounded-xl bg-gradient-to-b from-zinc-900 via-zinc-950 to-zinc-900 border border-zinc-800 p-3.5 sm:p-5 space-y-3.5"
+    : "rounded-xl bg-gradient-to-b from-zinc-50 via-zinc-100/80 to-zinc-50 border border-zinc-200 p-3.5 sm:p-5 space-y-3.5";
 
   const pillCls = (active) => {
     if (isDark) {
       return active
-        ? "bg-[#C99D44] text-[#071426] border-zinc-700 font-bold"
-        : "bg-[#10294C] text-slate-200 border-white/15 hover:border-zinc-700/60";
+        ? "bg-white text-zinc-950 border-white font-semibold"
+        : "bg-zinc-900 text-zinc-300 border-zinc-700 hover:border-zinc-500";
     }
     return active
-      ? "bg-zinc-900 text-white border-zinc-900 font-bold"
-      : "bg-white text-slate-700 border-slate-300 hover:border-zinc-900";
+      ? "bg-zinc-900 text-white border-zinc-900 font-semibold"
+      : "bg-white text-zinc-700 border-zinc-200 hover:border-zinc-400";
   };
 
   return `
     <section aria-label="Tampilan Silinder 3D Kehadiran Dewan" class="${panelCls}" data-cylinder-root data-cylinder-total-batches="${totalBatches}" data-cylinder-batch="${safeBatch}" data-cylinder-theme="${theme}">
-      <div class="flex flex-wrap items-center justify-between gap-2.5">
-        <div class="flex flex-wrap items-center gap-1.5 max-w-full">
+      <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap max-w-full">
           ${komisiChoices.map((k) => {
             const label = k === "Semua" ? "Semua Komisi" : parseKomisiParts(k).title;
-            return `<button type="button" data-cyl-komisi="${esc(k)}" class="px-2.5 py-1 rounded-md text-[11.5px] sm:text-xs border transition-colors whitespace-nowrap ${pillCls(k === activeKomisi)}">${esc(label)}</button>`;
+            return `<button type="button" data-cyl-komisi="${esc(k)}" class="px-2.5 py-1 rounded-md text-[11.5px] sm:text-xs border transition-colors whitespace-nowrap shrink-0 ${pillCls(k === activeKomisi)}">${esc(label)}</button>`;
           }).join("")}
         </div>
 
-        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-1.5 shrink-0">
           ${totalBatches > 1 ? `
             <div class="inline-flex items-center gap-1 mr-1">
-              <button type="button" data-cyl-batch-step="-1" class="px-2 py-1 rounded-md text-xs font-semibold border ${isDark ? "border-white/15 bg-white/5 text-white hover:bg-white/15" : "border-slate-300 bg-white text-slate-700 hover:border-zinc-900"}" aria-label="Kelompok sebelumnya">&laquo;</button>
-              <span class="text-[11px] font-mono tabular-nums px-1.5 ${isDark ? "text-[#E8C97E]" : "text-slate-600"}">Bagian ${safeBatch + 1}/${totalBatches}</span>
-              <button type="button" data-cyl-batch-step="1" class="px-2 py-1 rounded-md text-xs font-semibold border ${isDark ? "border-white/15 bg-white/5 text-white hover:bg-white/15" : "border-slate-300 bg-white text-slate-700 hover:border-zinc-900"}" aria-label="Kelompok berikutnya">&raquo;</button>
+              <button type="button" data-cyl-batch-step="-1" class="px-2 py-1 rounded-md text-xs font-medium border ${isDark ? "border-zinc-700 bg-zinc-900 text-white hover:bg-zinc-800" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"}" aria-label="Kelompok sebelumnya">&laquo;</button>
+              <span class="text-[11px] font-mono tabular-nums px-1.5 ${isDark ? "text-zinc-300" : "text-zinc-600"}">Bagian ${safeBatch + 1}/${totalBatches}</span>
+              <button type="button" data-cyl-batch-step="1" class="px-2 py-1 rounded-md text-xs font-medium border ${isDark ? "border-zinc-700 bg-zinc-900 text-white hover:bg-zinc-800" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"}" aria-label="Kelompok berikutnya">&raquo;</button>
             </div>
           ` : ""}
-          <button type="button" data-cyl-step="-1" class="px-2.5 py-1 rounded-md text-xs font-semibold border ${isDark ? "border-white/15 bg-white/10 text-white hover:bg-white/20" : "border-slate-300 bg-white text-slate-700 hover:border-zinc-900"}" aria-label="Putar kiri">&larr;</button>
-          <button type="button" data-cyl-toggle-play class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold border ${isDark ? "border-zinc-700/50 bg-[#10294C] text-zinc-300 hover:bg-[#173866]" : "border-zinc-900 bg-zinc-900 text-white hover:bg-[#132D52]"}">
-            ${icon(autoPlay ? "pause" : "play", "w-3 h-3")}
-            <span>${autoPlay ? "Jeda Putar" : "Putar 3D"}</span>
-          </button>
-          <button type="button" data-cyl-step="1" class="px-2.5 py-1 rounded-md text-xs font-semibold border ${isDark ? "border-white/15 bg-white/10 text-white hover:bg-white/20" : "border-slate-300 bg-white text-slate-700 hover:border-zinc-900"}" aria-label="Putar kanan">&rarr;</button>
+          <div class="inline-flex items-center gap-1.5">
+            <button type="button" data-cyl-step="-1" class="px-2.5 py-1 rounded-md text-xs font-medium border ${isDark ? "border-zinc-700 bg-zinc-900 text-white hover:bg-zinc-800" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"}" aria-label="Putar kiri">&larr;</button>
+            <button type="button" data-cyl-toggle-play class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium border ${isDark ? "border-zinc-700 bg-zinc-800 text-white hover:bg-zinc-700" : "border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800"}">
+              ${icon(autoPlay ? "pause" : "play", "w-3 h-3")}
+              <span>${autoPlay ? "Jeda" : "Putar 3D"}</span>
+            </button>
+            <button type="button" data-cyl-step="1" class="px-2.5 py-1 rounded-md text-xs font-medium border ${isDark ? "border-zinc-700 bg-zinc-900 text-white hover:bg-zinc-800" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"}" aria-label="Putar kanan">&rarr;</button>
+          </div>
         </div>
       </div>
 
@@ -191,11 +197,11 @@ export function renderAttendanceCylinder3D(rows, { theme = "light", komisiFilter
             const present = isPresentStatus(row.status);
             const photo = safeHttpUrl(row.fotoUrl || "");
             const cardBorder = isDark
-              ? (present && showStatus ? "border-emerald-400/60 bg-[#0D2444]" : "border-zinc-700/35 bg-zinc-900")
-              : (present && showStatus ? "border-emerald-500/60 bg-white" : "border-slate-300 bg-white");
+              ? (present && showStatus ? "border-emerald-500/50 bg-zinc-900" : "border-zinc-700 bg-zinc-900")
+              : (present && showStatus ? "border-emerald-500/60 bg-white" : "border-zinc-200 bg-white");
             const badgeHtml = showStatus
               ? (isDark
-                ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${present ? "bg-emerald-500/25 text-emerald-200 border-emerald-400/50" : "bg-slate-900/80 text-slate-200 border-slate-500/60"}"><span class="w-1.5 h-1.5 rounded-full ${present ? "bg-emerald-400" : "bg-slate-400"}"></span>${present ? "Hadir" : "Tidak Hadir"}</span>`
+                ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${present ? "bg-emerald-500/20 text-emerald-200 border-emerald-500/40" : "bg-zinc-900/90 text-zinc-200 border-zinc-700"}"><span class="w-1.5 h-1.5 rounded-full ${present ? "bg-emerald-400" : "bg-zinc-400"}"></span>${present ? "Hadir" : "Tidak Hadir"}</span>`
                 : renderAttendanceBadge(row.status))
               : "";
 
@@ -210,17 +216,17 @@ export function renderAttendanceCylinder3D(rows, { theme = "light", komisiFilter
                 data-cyl-status="${showStatus ? (present ? "Hadir" : "Tidak Hadir") : ""}"
                 ${clickable && row.dewanId ? `data-cyl-dewan-id="${esc(row.dewanId)}"` : ""}
               >
-                <div class="relative flex-1 min-h-0 ${isDark ? "bg-[#132D52]" : "bg-slate-100"} overflow-hidden">
+                <div class="relative flex-1 min-h-0 ${isDark ? "bg-zinc-800" : "bg-zinc-100"} overflow-hidden">
                   ${photo
                     ? `<img src="${esc(photo)}" alt="${esc(row.nama)}" draggable="false" data-dewan-img="true" class="w-full h-full object-cover object-top pointer-events-none" />
-                       <div class="hidden w-full h-full ${isDark ? "bg-[#132D52] text-zinc-300" : "bg-[#E8EEF7] text-zinc-950"} font-serif text-3xl font-bold items-center justify-center">${esc(getInitials(row.nama))}</div>`
-                    : `<div class="w-full h-full ${isDark ? "bg-gradient-to-br from-[#132D52] to-[#08172C] text-zinc-300" : "bg-gradient-to-br from-[#E8EEF7] to-[#D6E2F2] text-zinc-950"} font-serif text-3xl font-bold flex items-center justify-center">${esc(getInitials(row.nama))}</div>`}
+                       <div class="hidden w-full h-full ${isDark ? "bg-zinc-800 text-zinc-200" : "bg-zinc-100 text-zinc-800"} font-serif text-3xl font-bold items-center justify-center">${esc(getInitials(row.nama))}</div>`
+                    : `<div class="w-full h-full ${isDark ? "bg-zinc-800 text-zinc-200" : "bg-zinc-100 text-zinc-800"} font-serif text-3xl font-bold flex items-center justify-center">${esc(getInitials(row.nama))}</div>`}
                   ${badgeHtml ? `<div class="absolute top-2 right-2 shadow-sm">${badgeHtml}</div>` : ""}
                 </div>
-                <div class="p-2.5 sm:p-3 ${isDark ? "bg-zinc-900 border-t border-white/10" : "bg-white border-t border-slate-200"}">
-                  <div class="text-xs sm:text-[13px] font-bold ${isDark ? "text-white" : "text-slate-900"} leading-snug line-clamp-2">${esc(row.nama)}</div>
-                  <div class="mt-0.5 text-[10.5px] font-semibold ${isDark ? "text-[#E8C97E]" : "text-red-700"} truncate">${esc(row.jabatan || "Anggota")}</div>
-                  <div class="text-[10px] ${isDark ? "text-slate-400" : "text-slate-500"} truncate">${esc(row.fraksi || parseKomisiParts(row.komisi).title)}</div>
+                <div class="p-2.5 sm:p-3 ${isDark ? "bg-zinc-900 border-t border-zinc-800" : "bg-white border-t border-zinc-200"}">
+                  <div class="text-xs sm:text-[13px] font-semibold ${isDark ? "text-white" : "text-zinc-950"} leading-snug line-clamp-2">${esc(row.nama)}</div>
+                  <div class="mt-0.5 text-[10.5px] font-medium ${isDark ? "text-zinc-300" : "text-red-700"} truncate">${esc(row.jabatan || "Anggota")}</div>
+                  <div class="text-[10px] ${isDark ? "text-zinc-400" : "text-zinc-500"} truncate">${esc(row.fraksi || parseKomisiParts(row.komisi).title)}</div>
                 </div>
               </article>
             `;
@@ -229,13 +235,13 @@ export function renderAttendanceCylinder3D(rows, { theme = "light", komisiFilter
       </div>
 
       ${firstRow ? `
-        <div data-cyl-spotlight class="rounded-lg border ${isDark ? "border-white/10 bg-zinc-950/80 text-white" : "border-slate-200 bg-white text-slate-900"} px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div data-cyl-spotlight class="rounded-lg border ${isDark ? "border-zinc-800 bg-zinc-950 text-white" : "border-zinc-200 bg-white text-zinc-950"} px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="min-w-0">
-            <span data-cyl-spot-name class="font-bold">${esc(firstRow.nama)}</span>
-            <span class="${isDark ? "text-slate-400" : "text-slate-400"} mx-1.5">&middot;</span>
-            <span data-cyl-spot-meta class="${isDark ? "text-slate-300" : "text-slate-600"}">${esc([firstRow.jabatan, parseKomisiParts(firstRow.komisi).title, firstRow.fraksi].filter(Boolean).join(" · "))}</span>
+            <span data-cyl-spot-name class="font-semibold">${esc(firstRow.nama)}</span>
+            <span class="text-zinc-400 mx-1.5">&middot;</span>
+            <span data-cyl-spot-meta class="${isDark ? "text-zinc-400" : "text-zinc-600"}">${esc([firstRow.jabatan, parseKomisiParts(firstRow.komisi).title, firstRow.fraksi].filter(Boolean).join(" · "))}</span>
           </div>
-          <span data-cyl-spot-status class="font-semibold ${isDark ? "text-zinc-300" : "text-zinc-950"} shrink-0">
+          <span data-cyl-spot-status class="font-semibold ${isDark ? "text-zinc-200" : "text-zinc-950"} shrink-0">
             ${showStatus ? (isPresentStatus(firstRow.status) ? "Hadir" : "Tidak Hadir") : ""}
           </span>
         </div>
@@ -455,6 +461,7 @@ export function initAttendanceAnimations(root, { autoPlay = true, isSignage = fa
 
     if (autoPlay && !prefersReduced && scrollBoxes.length > 0) {
       scrollBoxes.forEach((box) => {
+        if (box.el.classList.contains("hidden")) { box.pos = 0; return; }
         if (box.paused || now < box.pauseUntil || !box.el.isConnected) return;
         const maxScroll = box.el.scrollHeight - box.el.clientHeight;
         if (maxScroll <= 6) return;

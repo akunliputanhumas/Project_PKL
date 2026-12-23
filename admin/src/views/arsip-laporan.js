@@ -133,7 +133,7 @@ export function createArsipLaporanViews(ctx) {
               <button type="button" id="arsip-close-cats" class="btn-ghost text-xs py-1 px-2.5">Tutup</button>
             </div>
             <form id="arsip-add-cat-form" novalidate class="p-3.5 border-b border-slate-200 flex flex-wrap sm:flex-nowrap items-start gap-2">
-              <div class="flex-1 min-w-[200px]" data-field-group>
+              <div class="flex-1 min-w-0 w-full sm:w-auto" data-field-group>
                 <label for="arsip-new-cat-input" class="sr-only">Nama kategori berita baru</label>
                 <input id="arsip-new-cat-input" name="nama" type="text" maxlength="120" placeholder="Tambah kategori berita baru (mis. Reses, Audiensi, Bapemperda)..." class="field-input" />
               </div>
@@ -826,11 +826,11 @@ export function createArsipLaporanViews(ctx) {
             <strong class="tabular-nums text-slate-900">${filteredPublished.length}</strong> publikasi · <span class="text-slate-900 font-medium">${esc(periodLabel)}</span>
           </div>
           <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-            <select id="laporan-month-filter" class="field-input w-auto min-w-[155px] py-1.5 min-h-[34px] text-xs">
+            <select id="laporan-month-filter" class="field-input w-full sm:w-auto sm:min-w-[155px] py-1.5 min-h-[34px] text-xs">
               <option value="Semua" ${state.laporan.month === "Semua" ? "selected" : ""}>Semua Bulan</option>
               ${months.map((m) => `<option value="${esc(m)}" ${state.laporan.month === m ? "selected" : ""}>${esc(formatMonthKey(m))}</option>`).join("")}
             </select>
-            <select id="laporan-category-filter" class="field-input w-auto min-w-[180px] py-1.5 min-h-[34px] text-xs">
+            <select id="laporan-category-filter" class="field-input w-full sm:w-auto sm:min-w-[180px] py-1.5 min-h-[34px] text-xs">
               <option value="Semua" ${state.laporan.category === "Semua" ? "selected" : ""}>Semua Kategori (${scopedPublished.length})</option>
               ${categories.map((cat) => {
                 const cnt = scopedPublished.filter((i) => i.kategori.toLowerCase() === cat.toLowerCase()).length;
@@ -1001,7 +1001,7 @@ export function createArsipLaporanViews(ctx) {
               </div>
               <p class="text-xs text-slate-500">Riwayat kronologis publikasi, kehadiran dewan, pengiriman WA, dan perubahan data sistem.</p>
             </div>
-            <select id="laporan-audit-filter" aria-label="Filter jenis aktivitas" class="field-input w-auto min-w-[170px] py-1.5 min-h-[34px] text-xs bg-white">
+            <select id="laporan-audit-filter" aria-label="Filter jenis aktivitas" class="field-input w-full sm:w-auto sm:min-w-[170px] py-1.5 min-h-[34px] text-xs bg-white">
               <option value="Semua" ${auditFilter === "Semua" ? "selected" : ""}>Semua Aktivitas (${auditLogs.length})</option>
               ${Object.entries(AUDIT_ACTION_BADGE).map(([k, meta]) => `<option value="${esc(k)}" ${auditFilter === k ? "selected" : ""}>${esc(meta.label)}</option>`).join("")}
             </select>

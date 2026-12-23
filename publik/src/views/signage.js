@@ -85,22 +85,22 @@ function renderSignageView() {
 
   const signageModeBarHtml = (showAutoPlay = true) => `
     <div class="flex flex-wrap items-center gap-1.5 max-w-full">
-      <div class="inline-flex flex-wrap items-center rounded-md border border-zinc-700/40 bg-zinc-950 p-0.5 max-w-full" role="tablist" aria-label="Mode tampilan layar ruang sidang">
-        <button type="button" data-signage-mode="komisi" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded text-[11px] sm:text-xs font-semibold transition-colors ${state.signage.displayMode === "komisi" ? "bg-[#C99D44] text-[#071426]" : "text-slate-300 hover:text-white"}">
+      <div class="inline-flex flex-wrap items-center rounded-md border border-zinc-800 bg-zinc-950 p-0.5 max-w-full" role="tablist" aria-label="Mode tampilan layar ruang sidang">
+        <button type="button" data-signage-mode="komisi" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded text-[11px] sm:text-xs font-medium transition-colors ${state.signage.displayMode === "komisi" ? "bg-white text-zinc-950" : "text-zinc-300 hover:text-white"}">
           ${icon("layers", "w-3.5 h-3.5")}
           <span>Per Komisi</span>
         </button>
-        <button type="button" data-signage-mode="cylinder" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded text-[11px] sm:text-xs font-semibold transition-colors ${state.signage.displayMode === "cylinder" ? "bg-[#C99D44] text-[#071426]" : "text-slate-300 hover:text-white"}">
+        <button type="button" data-signage-mode="cylinder" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded text-[11px] sm:text-xs font-medium transition-colors ${state.signage.displayMode === "cylinder" ? "bg-white text-zinc-950" : "text-zinc-300 hover:text-white"}">
           ${icon("orbit", "w-3.5 h-3.5")}
           <span>Silinder 3D</span>
         </button>
-        <button type="button" data-signage-mode="grid" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded text-[11px] sm:text-xs font-semibold transition-colors ${state.signage.displayMode === "grid" ? "bg-[#C99D44] text-[#071426]" : "text-slate-300 hover:text-white"}">
+        <button type="button" data-signage-mode="grid" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded text-[11px] sm:text-xs font-medium transition-colors ${state.signage.displayMode === "grid" ? "bg-white text-zinc-950" : "text-zinc-300 hover:text-white"}">
           ${icon("grid", "w-3.5 h-3.5")}
           <span>Grid</span>
         </button>
       </div>
       ${showAutoPlay && state.signage.displayMode === "komisi" ? `
-        <button type="button" id="signage-toggle-autoplay" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-white/10 hover:bg-white/20 text-[11px] sm:text-xs font-semibold text-zinc-300 transition-colors shrink-0">
+        <button type="button" id="signage-toggle-autoplay" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[11px] sm:text-xs font-medium text-zinc-200 transition-colors shrink-0">
           ${icon(state.signage.autoPlay ? "pause" : "play", "w-3 h-3")}
           <span>${state.signage.autoPlay ? "Auto-Jalan" : "Dijeda"}</span>
         </button>
@@ -114,7 +114,7 @@ function renderSignageView() {
       ? (state.signage.displayMode === "komisi"
         ? renderAttendanceKomisiBoxes(rows, {
             theme: "dark",
-            collapsedMap: state.signage.collapsedKomisi,
+            openKomisi: state.signage.openKomisi,
             clickable: false,
             showStatus: true
           })
@@ -208,7 +208,7 @@ function renderSignageView() {
       ? (state.signage.displayMode === "komisi"
         ? renderAttendanceKomisiBoxes(allDewanRows, {
             theme: "dark",
-            collapsedMap: state.signage.collapsedKomisi,
+            openKomisi: state.signage.openKomisi,
             clickable: false,
             showStatus: false
           })
@@ -316,7 +316,7 @@ function renderSignageView() {
             <label for="signage-meeting-select" class="sr-only">Pilih Agenda Rapat atau Tampilan Layar TV</label>
             <select
               id="signage-meeting-select"
-              class="w-full h-9 rounded-md border border-zinc-700/50 bg-[#10294C] px-3 text-xs font-medium text-white focus:outline-none focus:border-[#E8C97E] cursor-pointer"
+              class="w-full h-9 rounded-md border border-zinc-700 bg-zinc-950 px-3 text-xs font-medium text-white focus:outline-none focus:border-zinc-400 cursor-pointer"
             >
               ${selectorOptionsHtml}
             </select>
@@ -337,45 +337,45 @@ function renderSignageView() {
         </div>
       </header>
 
-      <div class="flex-1 p-4 sm:p-6 space-y-6">
+      <div class="flex-1 p-3 sm:p-5 space-y-4">
         ${mainZoneHtml}
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-          <section class="rounded-lg bg-zinc-900 border border-white/15 overflow-hidden">
-            <div class="px-4 py-2.5 bg-[#10294C] border-b border-zinc-700/50 flex items-center justify-between">
-              <h2 class="text-xs font-bold uppercase tracking-[0.12em] text-zinc-300">Agenda Kedewanan Mendatang</h2>
-              <span class="font-mono text-xs text-slate-300">${upcoming.length}</span>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          <section class="rounded-lg bg-zinc-900 border border-zinc-800 overflow-hidden">
+            <div class="px-4 py-2.5 bg-zinc-950/60 border-b border-zinc-800 flex items-center justify-between">
+              <h2 class="text-xs font-semibold uppercase tracking-[0.1em] text-zinc-200">Agenda Kedewanan Mendatang</h2>
+              <span class="font-mono text-xs text-zinc-400">${upcoming.length}</span>
             </div>
-            <div class="divide-y divide-white/10 max-h-[320px] overflow-y-auto overscroll-contain">
+            <div class="divide-y divide-zinc-800 max-h-[320px] overflow-y-auto overscroll-contain">
               ${upcoming.length
                 ? upcoming.map((ag) => `
                   <div class="px-4 py-3">
-                    <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-[#E8C97E]">
+                    <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-zinc-400">
                       <span>${esc(formatDateShort(ag.tanggal))} · ${esc(formatTimeWib(ag.waktu))}</span>
-                      <span class="text-slate-300">${esc(ag.kategori)}</span>
+                      <span class="text-zinc-300">${esc(ag.kategori)}</span>
                     </div>
                     <div class="mt-1 text-sm font-semibold text-white leading-snug line-clamp-2">${esc(ag.judul)}</div>
-                    <div class="mt-0.5 text-xs text-slate-400 truncate">${esc(ag.lokasi || "Gedung DPRD Kabupaten Brebes")}</div>
+                    <div class="mt-0.5 text-xs text-zinc-400 truncate">${esc(ag.lokasi || "Gedung DPRD Kabupaten Brebes")}</div>
                   </div>
                 `).join("")
-                : `<div class="p-4 text-xs text-slate-400">Belum ada agenda mendatang terjadwal.</div>`}
+                : `<div class="p-4 text-xs text-zinc-400">Belum ada agenda mendatang terjadwal.</div>`}
             </div>
           </section>
 
-          <section class="rounded-lg bg-zinc-900 border border-white/15 overflow-hidden">
-            <div class="px-4 py-2.5 bg-[#10294C] border-b border-zinc-700/50 flex items-center justify-between">
-              <h2 class="text-xs font-bold uppercase tracking-[0.12em] text-zinc-300">Publikasi Berita Terbaru</h2>
-              <span class="font-mono text-xs text-slate-300">${allNews.length}</span>
+          <section class="rounded-lg bg-zinc-900 border border-zinc-800 overflow-hidden">
+            <div class="px-4 py-2.5 bg-zinc-950/60 border-b border-zinc-800 flex items-center justify-between">
+              <h2 class="text-xs font-semibold uppercase tracking-[0.1em] text-zinc-200">Publikasi Berita Terbaru</h2>
+              <span class="font-mono text-xs text-zinc-400">${allNews.length}</span>
             </div>
-            <div class="divide-y divide-white/10 max-h-[320px] overflow-y-auto overscroll-contain">
+            <div class="divide-y divide-zinc-800 max-h-[320px] overflow-y-auto overscroll-contain">
               ${allNews.length
                 ? allNews.slice(0, 12).map((n) => `
                   <div class="px-4 py-3">
-                    <div class="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#E8C97E]">${esc(n.kategori)} · ${esc(formatDateShort(n.publishedAt || n.tanggal))}</div>
+                    <div class="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-zinc-400">${esc(n.kategori)} · ${esc(formatDateShort(n.publishedAt || n.tanggal))}</div>
                     <div class="mt-1 font-serif text-sm font-bold text-white leading-snug line-clamp-2">${esc(n.judul)}</div>
                   </div>
                 `).join("")
-                : `<div class="p-4 text-xs text-slate-400">Belum ada berita terbaru.</div>`}
+                : `<div class="p-4 text-xs text-zinc-400">Belum ada berita terbaru.</div>`}
             </div>
           </section>
         </div>

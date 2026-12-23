@@ -69,7 +69,7 @@ const state = {
     dapil: "Semua",
     viewMode: "komisi",
     autoPlay: true,
-    collapsedKomisi: {},
+    openKomisi: null,
     cylinderKomisi: "Semua",
     cylinderBatch: 0
   },
@@ -82,7 +82,7 @@ const state = {
     userPicked: false,
     displayMode: "komisi",
     autoPlay: true,
-    collapsedKomisi: {},
+    openKomisi: null,
     cylinderKomisi: "Semua",
     cylinderBatch: 0
   }
@@ -410,21 +410,37 @@ function patchSearchResultsZone(zoneId, htmlStr, clearBtnId, queryValue) {
 
 function bindAttendanceDisplayControls(root, bucket, { isSignage = false } = {}) {
   if (!root || !bucket) return;
+  const syncKomisiAccordionDom = () => {
+    const activeKey = bucket.openKomisi || null;
+    root.querySelectorAll("[data-komisi-box]").forEach((box) => {
+      const k = box.getAttribute("data-komisi-box");
+      const isOpen = Boolean(activeKey && k === activeKey);
+      const btn = box.querySelector("[data-komisi-toggle]");
+      const viewport = box.querySelector("[data-komisi-autoscroll]");
+      const sub = btn?.querySelector("span:nth-child(2)");
+      const chev = btn?.querySelector(".komisi-chevron");
+      box.classList.toggle("is-collapsed", !isOpen);
+      viewport?.classList.toggle("hidden", !isOpen);
+      if (!isOpen && viewport) viewport.scrollTop = 0;
+      btn?.setAttribute("aria-expanded", String(isOpen));
+      if (btn) {
+        if (isSignage) {
+          btn.className = `w-full px-3.5 py-2.5 ${isOpen ? "bg-zinc-800/90 border-b border-zinc-800" : "bg-zinc-900 hover:bg-zinc-800/70"} flex items-center justify-between gap-2 text-left transition-colors`;
+        } else {
+          btn.className = `w-full px-3.5 sm:px-4 py-2.5 ${isOpen ? "bg-zinc-900 text-white" : "bg-white hover:bg-zinc-50 text-zinc-950"} flex items-center justify-between gap-2 text-left transition-colors`;
+          if (sub) sub.className = `text-[11px] ${isOpen ? "text-zinc-300" : "text-zinc-500"} truncate`;
+          if (chev) chev.className = `komisi-chevron w-6 h-6 rounded ${isOpen ? "bg-white/15 text-white" : "bg-zinc-100 text-zinc-600"} flex items-center justify-center shrink-0`;
+        }
+      }
+    });
+  };
+
   root.querySelectorAll("[data-komisi-toggle]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const key = btn.getAttribute("data-komisi-toggle");
       if (!key) return;
-      const box = btn.closest("[data-komisi-box]");
-      const viewport = box?.querySelector("[data-komisi-autoscroll]");
-      const nextCollapsed = !Boolean(bucket.collapsedKomisi[key]);
-      bucket.collapsedKomisi[key] = nextCollapsed;
-      box?.classList.toggle("is-collapsed", nextCollapsed);
-      viewport?.classList.toggle("hidden", nextCollapsed);
-      btn.setAttribute("aria-expanded", String(!nextCollapsed));
-      const toggleAllBtn = document.getElementById("absensi-toggle-all-komisi");
-      if (toggleAllBtn && !isSignage) {
-        toggleAllBtn.textContent = Object.values(bucket.collapsedKomisi || {}).some(Boolean) ? "Buka Semua" : "Tutup Semua";
-      }
+      bucket.openKomisi = bucket.openKomisi === key ? null : key;
+      syncKomisiAccordionDom();
     });
   });
 
@@ -690,17 +706,6 @@ function bindViewEvents() {
 
     app.querySelector("#absensi-toggle-autoplay")?.addEventListener("click", () => {
       state.absensi.autoPlay = !state.absensi.autoPlay;
-      render({ isFilterUpdate: true, preserveScroll: true });
-    });
-
-    app.querySelector("#absensi-toggle-all-komisi")?.addEventListener("click", () => {
-      const boxes = Array.from(app.querySelectorAll("[data-komisi-box]"));
-      const anyCollapsed = boxes.some((b) => b.classList.contains("is-collapsed"));
-      const nextCollapsed = !anyCollapsed;
-      boxes.forEach((b) => {
-        const key = b.getAttribute("data-komisi-box");
-        if (key) state.absensi.collapsedKomisi[key] = nextCollapsed;
-      });
       render({ isFilterUpdate: true, preserveScroll: true });
     });
 

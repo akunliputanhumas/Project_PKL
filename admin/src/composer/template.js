@@ -19,7 +19,7 @@ export function buildComposerHtml({
 }) {
   return `
     <div class="space-y-4">
-      <div class="sticky top-14 z-10 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3 bg-[#FAFAFA]/95 backdrop-blur border-b border-zinc-200 flex flex-wrap items-center justify-between gap-3">
+      <div class="sticky top-14 z-10 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 bg-[#FAFAFA]/95 backdrop-blur border-b border-zinc-200 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
           <button type="button" id="nc-back-list" class="btn-secondary text-xs py-1.5 px-3 min-h-[34px] shrink-0">
             ${lucideIcon("arrowLeft", "w-3.5 h-3.5")}
@@ -39,7 +39,7 @@ export function buildComposerHtml({
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto shrink-0">
           <span id="nc-readiness-pill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border border-amber-200 bg-amber-50 text-amber-800 tabular-nums">
             0/4 Kelengkapan
           </span>

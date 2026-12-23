@@ -476,19 +476,19 @@ function renderBeritaView() {
                   <div class="news-section-head">
                     <h2 class="news-section-title">Sorotan Utama</h2>
                   </div>
-                  <div class="divide-y divide-[#ECE8DF]">
+                  <div class="divide-y divide-zinc-200">
                     ${spotlight
                       .map((sp) => {
                         const spThumb = safeHttpsUrl(sp.thumbnailUrl);
                         return `
-                          <article class="group card-interactive py-4 first:pt-3.5 last:pb-1 flex items-start gap-3">
+                          <article class="group card-interactive py-3.5 first:pt-3 last:pb-1 flex items-start gap-3">
                             <div class="min-w-0 flex-1">
-                              <div class="flex items-center gap-1.5 text-[11px] text-[#57534E]">
+                              <div class="flex items-center gap-1.5 text-[11px] text-zinc-500">
                                 <span class="font-bold uppercase tracking-wide text-red-700">${esc(sp.kategori)}</span>
                                 <span aria-hidden="true">&middot;</span>
                                 <span class="font-mono tabular-nums">${esc(formatDateShort(sp.publishedAt || sp.tanggal))}</span>
                               </div>
-                              <h3 class="mt-1 font-serif text-[15.5px] font-bold text-[#14161A] leading-[1.3] line-clamp-3">
+                              <h3 class="mt-1 font-serif text-[15px] sm:text-[15.5px] font-bold text-zinc-950 leading-[1.3] line-clamp-3">
                                 <a href="#berita/${esc(encodeURIComponent(sp.id))}" data-open-article="${esc(sp.id)}" class="group-hover:text-red-700 transition-colors">
                                   ${esc(sp.judul)}
                                 </a>
@@ -496,7 +496,7 @@ function renderBeritaView() {
                             </div>
                             ${
                               spThumb
-                                ? `<a href="#berita/${esc(encodeURIComponent(sp.id))}" data-open-article="${esc(sp.id)}" class="news-photo-frame block w-[98px] sm:w-[106px] aspect-[4/3] shrink-0 mt-0.5">
+                                ? `<a href="#berita/${esc(encodeURIComponent(sp.id))}" data-open-article="${esc(sp.id)}" class="news-photo-frame block w-[86px] sm:w-[104px] aspect-[4/3] shrink-0 mt-0.5">
                                     <img src="${esc(spThumb)}" alt="${esc(sp.judul)}" loading="lazy" />
                                   </a>`
                                 : ""
@@ -516,13 +516,13 @@ function renderBeritaView() {
 
   const fokusBandHtml = fokusItems.length
     ? `
-      <section aria-label="Fokus Kegiatan Dewan" class="mb-6 bg-zinc-900 border-t-[3px] border-zinc-700 rounded-[2px] p-5 sm:p-6 text-white">
-        <div class="pb-3 mb-5 border-b border-white/15 flex flex-wrap items-center justify-between gap-2">
+      <section aria-label="Fokus Kegiatan Dewan" class="mb-6 bg-zinc-900 border-t-2 border-zinc-800 rounded-md p-4 sm:p-6 text-white">
+        <div class="pb-3 mb-4 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <span class="w-2 h-4 rounded-[1px] bg-[#C99D44] shrink-0" aria-hidden="true"></span>
-            <h2 class="text-xs font-extrabold uppercase tracking-[0.12em] text-zinc-300">Fokus Kegiatan Dewan</h2>
+            <span class="w-1.5 h-4 rounded-[1px] bg-red-600 shrink-0" aria-hidden="true"></span>
+            <h2 class="text-xs font-bold uppercase tracking-[0.1em] text-zinc-100">Fokus Kegiatan Dewan</h2>
           </div>
-          <span class="font-mono text-[11px] text-slate-300">Liputan Pilihan Redaksi</span>
+          <span class="font-mono text-[11px] text-zinc-400">Pilihan Redaksi</span>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -564,7 +564,7 @@ function renderBeritaView() {
           <span class="font-mono text-xs text-[#57534E] tabular-nums">${filtered.length} artikel</span>
         </div>
 
-        <div class="divide-y divide-[#E5E0D5] stagger-grid">
+        <div class="divide-y divide-zinc-200 stagger-grid">
           ${streamItems
             .map((item) => {
               const thumbUrl = safeHttpsUrl(item.thumbnailUrl);
@@ -661,8 +661,8 @@ function renderBeritaView() {
 
     <section aria-label="Kanal Rubrik dan Pencarian Berita" class="news-sheet px-3.5 sm:px-5 mb-5">
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2 lg:gap-4">
-        <div class="relative min-w-0 flex-1 border-b lg:border-b-0 border-[#ECE8DF]">
-          <div class="flex items-center gap-5 overflow-x-auto no-scrollbar pr-8">
+        <div class="relative min-w-0 flex-1 border-b lg:border-b-0 border-zinc-200">
+          <div class="flex items-center gap-4 sm:gap-5 overflow-x-auto no-scrollbar pr-8">
             ${categories
               .map((cat) => `
                 <button type="button" data-berita-cat="${esc(cat)}" class="rubric-tab ${cat === state.berita.category ? "is-active" : ""}">
@@ -674,15 +674,15 @@ function renderBeritaView() {
           <div class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white via-white/80 to-transparent" aria-hidden="true"></div>
         </div>
 
-        <div class="flex items-center gap-2 py-2 lg:py-1.5 shrink-0">
-          <div class="relative flex-1 lg:w-[225px]">
-            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">${icon("search", "w-3.5 h-3.5")}</span>
-            <input id="berita-search" type="search" maxlength="120" value="${esc(state.berita.search)}" placeholder="Cari berita..." class="w-full h-9 rounded-[2px] border border-slate-200 bg-slate-50 pl-8 pr-8 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-zinc-900 transition-colors" />
-            <button type="button" id="berita-search-clear" aria-label="Hapus pencarian berita" class="${state.berita.search.trim() ? "" : "hidden "}absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded text-slate-400 hover:text-slate-900">
+        <div class="flex flex-col min-[420px]:flex-row items-stretch min-[420px]:items-center gap-2 py-2 lg:py-1.5 shrink-0 w-full lg:w-auto">
+          <div class="relative flex-1 lg:w-[225px] min-w-0">
+            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none">${icon("search", "w-3.5 h-3.5")}</span>
+            <input id="berita-search" type="search" maxlength="120" value="${esc(state.berita.search)}" placeholder="Cari berita..." class="w-full h-9 rounded-md border border-zinc-200 bg-zinc-50 pl-8 pr-8 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:bg-white focus:border-zinc-900 transition-colors" />
+            <button type="button" id="berita-search-clear" aria-label="Hapus pencarian berita" class="${state.berita.search.trim() ? "" : "hidden "}absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded text-zinc-400 hover:text-zinc-900">
               ${icon("x", "w-3.5 h-3.5")}
             </button>
           </div>
-          <select id="berita-month" aria-label="Filter Bulan" class="h-9 rounded-[2px] border border-slate-200 bg-slate-50 px-2.5 text-xs text-slate-700 focus:outline-none focus:bg-white focus:border-zinc-900 transition-colors shrink-0">
+          <select id="berita-month" aria-label="Filter Bulan" class="w-full min-[420px]:w-auto h-9 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 text-xs text-zinc-700 focus:outline-none focus:bg-white focus:border-zinc-900 transition-colors shrink-0">
             ${months.map((m) => `<option value="${esc(m)}" ${m === state.berita.month ? "selected" : ""}>${esc(formatMonthOpt(m))}</option>`).join("")}
           </select>
         </div>

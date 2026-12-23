@@ -1772,7 +1772,7 @@ export function createDewanViews(ctx) {
                         name="nama"
                         value="${esc(entry.nama)}"
                         aria-label="Ubah nama ${esc(cfg.label)}"
-                        class="field-input flex-1 min-w-[160px]"
+                        class="field-input flex-1 min-w-0 w-full sm:w-auto"
                       />
                       <div class="flex items-center gap-1.5 shrink-0">
                         <button type="submit" class="btn-primary text-xs py-1.5 px-3">

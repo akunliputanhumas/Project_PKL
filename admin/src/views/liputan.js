@@ -205,7 +205,7 @@ export function createLiputanViews(ctx) {
             <div id="dash-wa-digest-status" class="hidden rounded-md border px-3 py-2 text-xs font-medium" role="status"></div>
             <textarea id="dash-wa-digest-text" rows="6" class="field-input font-mono text-xs bg-white leading-relaxed">${esc(buildDailyScheduleDigest(items, todayISO))}</textarea>
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <input id="dash-wa-digest-target" type="text" value="${esc(getGowaConfig().defaultGroupJid || "")}" placeholder="Nomor WA / ID Grup (@g.us)..." class="field-input text-xs font-mono flex-1 min-w-[220px]" />
+              <input id="dash-wa-digest-target" type="text" value="${esc(getGowaConfig().defaultGroupJid || "")}" placeholder="Nomor WA / ID Grup (@g.us)..." class="field-input text-xs font-mono flex-1 min-w-0 w-full sm:w-auto" />
               <div class="flex flex-wrap items-center gap-2">
                 <button type="button" id="dash-wa-remind-btn" class="btn-secondary text-xs py-1.5 px-3 min-h-[34px]">
                   ${icon("clock", "w-3.5 h-3.5")}

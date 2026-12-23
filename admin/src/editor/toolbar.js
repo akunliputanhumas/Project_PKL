@@ -39,7 +39,7 @@ export function buildEditorShellHtml({
               <option value="BLOCKQUOTE">Kutipan</option>
               <option value="PRE">Blok Teks / Kutipan Data</option>
             </select>
-            <select data-role="font-family" aria-label="Jenis Huruf" title="Jenis Huruf (21 Font)" class="editor-tool-select w-[148px]">
+            <select data-role="font-family" aria-label="Jenis Huruf" title="Jenis Huruf (21 Font)" class="editor-tool-select w-[124px] sm:w-[148px]">
               ${fontOptGroups}
             </select>
             <div class="inline-flex items-center rounded-md border border-zinc-200 bg-white overflow-hidden">
@@ -206,7 +206,7 @@ export function buildEditorShellHtml({
       </div>
 
       <div data-role="link-bar" data-resource-bar class="hidden bg-zinc-50 border-b border-zinc-200 px-3 py-2 flex flex-wrap items-center gap-2">
-        <input type="url" data-role="link-input" placeholder="https://dprd.brebeskab.go.id/..." class="field-input flex-1 min-w-[200px] h-8 min-h-0 text-xs" />
+        <input type="url" data-role="link-input" placeholder="https://dprd.brebeskab.go.id/..." class="field-input flex-1 min-w-0 w-full sm:w-auto h-8 min-h-0 text-xs" />
         <button type="button" data-action="apply-link" class="btn-primary h-8 min-h-0 px-3 text-xs">Pasang</button>
         <button type="button" data-action="unlink" class="hidden btn-ghost h-8 min-h-0 px-2.5 text-xs text-red-600 hover:bg-red-50">Hapus Tautan</button>
         <button type="button" data-action="cancel-link" class="btn-secondary h-8 min-h-0 px-2.5 text-xs">Batal</button>
@@ -282,7 +282,7 @@ export function buildEditorShellHtml({
 
       <div data-role="dewan-bar" data-resource-bar class="hidden bg-zinc-50 border-b border-zinc-200 px-3 py-2.5 space-y-2">
         <div class="flex flex-wrap items-center gap-2">
-          <input type="search" data-role="dewan-search" placeholder="Cari nama anggota/pimpinan DPRD, komisi, atau fraksi..." class="field-input h-8 min-h-0 text-xs flex-1 min-w-[200px]" />
+          <input type="search" data-role="dewan-search" placeholder="Cari nama anggota/pimpinan DPRD, komisi, atau fraksi..." class="field-input h-8 min-h-0 text-xs flex-1 min-w-0 w-full sm:w-auto" />
           <label class="inline-flex items-center gap-1.5 text-xs text-zinc-700 cursor-pointer shrink-0">
             <input type="checkbox" data-role="dewan-with-role" checked class="rounded border-zinc-300 text-zinc-900" />
             <span>Sertakan Jabatan</span>
@@ -309,8 +309,8 @@ export function buildEditorShellHtml({
       </div>
 
       <div data-role="find-bar" data-resource-bar class="hidden bg-zinc-50 border-b border-zinc-200 px-3 py-2.5 flex flex-wrap items-center gap-2">
-        <input type="text" data-role="find-query" placeholder="Cari kata..." class="field-input h-8 min-h-0 text-xs w-40 sm:w-48" />
-        <input type="text" data-role="replace-query" placeholder="Ganti dengan..." class="field-input h-8 min-h-0 text-xs w-40 sm:w-48" />
+        <input type="text" data-role="find-query" placeholder="Cari kata..." class="field-input h-8 min-h-0 text-xs w-full sm:w-44" />
+        <input type="text" data-role="replace-query" placeholder="Ganti dengan..." class="field-input h-8 min-h-0 text-xs w-full sm:w-44" />
         <button type="button" data-action="replace-one" class="btn-secondary h-8 min-h-0 px-2.5 text-xs">Ganti Satu</button>
         <button type="button" data-action="replace-all" class="btn-primary h-8 min-h-0 px-2.5 text-xs">Ganti Semua</button>
         <span data-role="find-status" class="text-xs text-zinc-600 tabular-nums"></span>
@@ -325,7 +325,7 @@ export function buildEditorShellHtml({
           aria-multiline="true"
           aria-label="Isi naskah berita"
           data-placeholder="${placeholder.replace(/"/g, "&quot;")}"
-          class="editor-page article-prose mx-auto bg-white border border-zinc-200 shadow-panel rounded-md min-h-[380px] sm:min-h-[460px] px-5 sm:px-10 py-7 sm:py-9 focus:outline-none focus:border-zinc-400"
+          class="editor-page article-prose mx-auto bg-white border border-zinc-200 shadow-panel rounded-md min-h-[340px] sm:min-h-[460px] px-3.5 sm:px-10 py-5 sm:py-9 focus:outline-none focus:border-zinc-400"
         ></div>
         <textarea
           data-role="source-textarea"
