@@ -53,7 +53,7 @@ export default function Header({
                 }}
                 className="truncate text-slate-100 hover:text-[#F0CF7F] transition-colors font-medium"
               >
-                Portal Berita Resmi &amp; Informasi Kedewanan DPRD Kabupaten Brebes
+                Portal Berita &amp; Informasi Publik — Divisi Humas DPRD Kabupaten Brebes
               </a>
             )}
           </div>
@@ -92,12 +92,12 @@ export default function Header({
             <div className="min-w-0">
               <span
                 id="public-brand-name"
-                className="block font-serif text-[18px] sm:text-[23px] font-bold tracking-[-0.02em] text-[#0F2942] dark:text-slate-50 group-hover:text-[#1A436B] dark:group-hover:text-[#F0CF7F] transition-colors truncate leading-none"
+                className="block font-serif text-[17px] sm:text-[21px] font-bold tracking-[-0.02em] text-[#0F2942] dark:text-slate-50 group-hover:text-[#1A436B] dark:group-hover:text-[#F0CF7F] transition-colors truncate leading-none"
               >
-                Warta Parlemen
-              </span>
-              <span className="block text-[10px] sm:text-[10.5px] font-semibold uppercase tracking-[0.11em] text-[#64748B] dark:text-[#94A3B8] mt-1 truncate">
                 DPRD Kabupaten Brebes
+              </span>
+              <span className="block text-[10px] sm:text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-[#E5BE67] mt-1 truncate">
+                Divisi Humas
               </span>
             </div>
           </a>

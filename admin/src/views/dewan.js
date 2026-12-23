@@ -384,24 +384,23 @@ export function createDewanViews(ctx) {
     const activeMeeting = meetings.find((m) => m.id === state.dewan.selectedJadwalId) || null;
     const summary = activeMeeting ? store.getAttendanceSummary(activeMeeting.id) : { total: 0, hadir: 0, izin: 0, sakit: 0, belumHadir: 0, quorumPct: 0 };
     const filterOpts = store.getDewanFilterOptions();
-    const portalBase = (store.getBranding().publicPortalUrl || "http://127.0.0.1:4174").replace(/\/+$/g, "");
-    const signageUrl = `${portalBase}/#signage`;
+    const portalBase = String(store.getBranding().publicPortalUrl || "").trim().replace(/\/+$/g, "");
+    const signageUrl = portalBase ? `${portalBase}/#signage` : "";
 
     container.innerHTML = `
       <div class="space-y-5">
         <!-- Pengelola Agenda Rapat Mandiri + Ekspor -->
         <section aria-label="Pengelolaan Agenda Rapat" class="bg-white border border-slate-300 rounded-lg shadow-panel p-4 sm:p-5 space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
-            <div class="flex items-center gap-1.5">
-              <h2 class="text-sm font-bold text-slate-900">Agenda Rapat Dewan</h2>
-              ${renderInfoHint("Agenda rapat berdiri sendiri (terpisah dari jadwal liputan) khusus untuk pencatatan daftar hadir anggota DPRD.")}
-            </div>
+            <h2 class="text-sm font-bold text-slate-900">Agenda Rapat Dewan</h2>
             <div class="flex flex-wrap items-center gap-2 shrink-0">
-              <a href="${esc(signageUrl)}" target="_blank" rel="noopener noreferrer" id="btn-open-signage" class="btn-secondary text-xs py-1.5 px-3 text-zinc-900">
-                ${icon("tv", "w-3.5 h-3.5")}
-                <span>Layar TV</span>
-              </a>
-              <button type="button" id="dewan-export-pdf" data-tip="Unduh berkas PDF daftar hadir resmi monokrom untuk arsip rapat." class="btn-secondary text-xs py-1.5 px-3" ${!activeMeeting || summary.total === 0 ? "disabled" : ""}>
+              ${signageUrl ? `
+                <a href="${esc(signageUrl)}" target="_blank" rel="noopener noreferrer" id="btn-open-signage" class="btn-secondary text-xs py-1.5 px-3 text-zinc-900">
+                  ${icon("tv", "w-3.5 h-3.5")}
+                  <span>Layar TV</span>
+                </a>
+              ` : ""}
+              <button type="button" id="dewan-export-pdf" class="btn-secondary text-xs py-1.5 px-3" ${!activeMeeting || summary.total === 0 ? "disabled" : ""}>
                 ${icon("fileText", "w-4 h-4")}
                 <span>Unduh PDF</span>
               </button>
@@ -415,11 +414,10 @@ export function createDewanViews(ctx) {
           ${meetings.length === 0 ? `
             <div class="py-6 text-center space-y-3">
               <p class="text-sm font-semibold text-slate-900">Belum ada agenda rapat tercatat.</p>
-              <p class="text-xs text-slate-500 max-w-md mx-auto">Tambahkan agenda rapat baru untuk mulai mengisi dan memverifikasi daftar hadir anggota DPRD.</p>
               <div>
                 <button type="button" id="dewan-empty-add-rapat" class="btn-primary">
                   ${icon("plus", "w-4 h-4")}
-                  <span>Buat Agenda Rapat Pertama</span>
+                  <span>Buat Agenda Rapat</span>
                 </button>
               </div>
             </div>
@@ -1227,9 +1225,9 @@ export function createDewanViews(ctx) {
                 ${renderDewanAvatar(editing?.nama || "AD", editing?.fotoUrl || "", "w-16 h-16")}
               </div>
               <div class="flex-1 min-w-0 space-y-2">
-                <div class="text-xs font-semibold text-slate-900">Foto Profil Anggota Dewan</div>
+                <div class="text-xs font-semibold text-slate-900">Foto Profil (.webp)</div>
                 <div class="flex flex-wrap items-center gap-2">
-                  <input id="dw-foto-file" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+                  <input id="dw-foto-file" type="file" accept="image/webp,.webp" class="hidden" />
                   <button type="button" id="dw-foto-pick-btn" class="btn-secondary text-xs py-1.5 px-3">
                     ${icon("camera", "w-3.5 h-3.5")}
                     <span>${editing?.fotoUrl ? "Ganti Foto" : "Pilih Foto"}</span>
@@ -1280,7 +1278,6 @@ export function createDewanViews(ctx) {
                 <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                   <input id="dw-aktif" name="aktif" type="checkbox" ${editing?.aktif === false ? "" : "checked"} class="rounded border-slate-300 text-parliament-900 focus:ring-parliament-900" />
                   <span class="font-medium text-slate-800">Status Anggota Aktif</span>
-                  <span class="text-slate-500">(nonaktifkan jika PAW / tidak lagi menjabat agar riwayat rapat lama tetap tersimpan)</span>
                 </label>
               </div>
             </div>

@@ -76,7 +76,7 @@ export function bindEditorResourcePanels({
     const safeSrc = safeHttpsImageSrc(src);
     if (!safeSrc) {
       if (inlineImgStatus) {
-        inlineImgStatus.textContent = "Masukkan tautan foto https:// yang valid atau unggah file gambar.";
+        inlineImgStatus.textContent = "Masukkan tautan foto https:// yang valid atau unggah file WebP (.webp).";
         inlineImgStatus.className = "text-xs text-red-600 font-medium";
       }
       return false;

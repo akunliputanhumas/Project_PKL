@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play } from "../Icons.jsx";
 import DewanAvatar from "../DewanAvatar.jsx";
-import { AttendanceBadge } from "../Badges.jsx";
-import { groupRowsByKomisi, isPresentStatus, parseKomisiParts } from "../../utils.js";
+import { groupRowsByKomisi, parseKomisiParts } from "../../utils.js";
 
 const AUTO_INTERVAL_MS = 2800;
 
@@ -34,7 +33,6 @@ export default function SpotlightCarousel({
   komisiFilter = "Semua",
   autoPlay = true,
   clickable = true,
-  showStatus = true,
   isSignage = false,
   onSelectKomisi,
   onTogglePlay,
@@ -275,7 +273,6 @@ export default function SpotlightCarousel({
       >
         {visibleItems.map(({ rel, idx, row }) => {
           if (!row) return null;
-          const present = isPresentStatus(row.status);
           const normDrag = metrics.stride > 0 ? dragPx / metrics.stride : 0;
           const visualPos = -rel + normDrag;
           const absPos = Math.abs(visualPos);
@@ -294,14 +291,10 @@ export default function SpotlightCarousel({
 
           const cardSurface = isDark
             ? isCenter
-              ? present && showStatus
-                ? "border-emerald-400/80 bg-[#132038] shadow-2xl ring-1 ring-emerald-400/30"
-                : "border-[#E5BE67]/80 bg-[#132038] shadow-2xl ring-1 ring-[#E5BE67]/25"
+              ? "border-[#E5BE67]/85 bg-[#132038] shadow-2xl ring-1 ring-[#E5BE67]/30"
               : "border-[#243656] bg-[#111B2E]/95 shadow-lg"
             : isCenter
-              ? present && showStatus
-                ? "border-emerald-600/80 bg-white shadow-2xl ring-2 ring-emerald-500/15"
-                : "border-[#0F2942] bg-white shadow-2xl ring-2 ring-[#0F2942]/15"
+              ? "border-[#0F2942] bg-white shadow-2xl ring-2 ring-[#0F2942]/15"
               : "border-[#D4DFEE] bg-white/95 shadow-md";
 
           return (
@@ -333,11 +326,6 @@ export default function SpotlightCarousel({
                   className="w-full h-full border-0 rounded-none"
                   textClass="font-serif text-4xl font-bold"
                 />
-                {showStatus && (
-                  <div className="absolute top-2.5 right-2.5 shadow-sm">
-                    <AttendanceBadge status={row.status} dark={isDark} />
-                  </div>
-                )}
               </div>
               <div className={`p-3 sm:p-3.5 text-center ${isDark ? "bg-[#132038] border-t border-[#243656]" : "bg-white border-t border-[#E4EAF3]"}`}>
                 <div className={`text-[13px] sm:text-sm font-bold leading-snug line-clamp-2 ${isDark ? "text-slate-50" : "text-[#0F1E33]"}`}>
@@ -373,11 +361,6 @@ export default function SpotlightCarousel({
                   .join(" · ")}
               </span>
             </div>
-            {showStatus && (
-              <div className="shrink-0">
-                <AttendanceBadge status={activeRow.status} dark={isDark} />
-              </div>
-            )}
           </div>
           {isRunning && (
             <div className="absolute inset-x-0 bottom-0 h-[2.5px] bg-transparent">

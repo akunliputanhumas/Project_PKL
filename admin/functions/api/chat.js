@@ -204,7 +204,7 @@ export async function onRequestPost(context) {
   const activeKey = clientKey || serverKey;
   if (activeKey.length < 10) {
     return jsonResponse(
-      { error: "API Key Gemini belum diatur. Tempel API Key di pengaturan chatbot atau tambahkan secret GEMINI_API_KEY di Cloudflare." },
+      { error: "API Key layanan AI belum diatur." },
       400
     );
   }

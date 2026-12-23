@@ -1,9 +1,9 @@
 export const APP_CONFIG = {
   APP: {
     env: "production",
-    orgName: "DPRD Kab. Brebes",
-    subtitle: "Humas & Publikasi",
-    roleLabel: "Admin Sekretariat",
+    orgName: "DPRD Kabupaten Brebes",
+    subtitle: "Divisi Humas",
+    roleLabel: "Divisi Humas",
     publicPortalUrl: String(import.meta.env?.VITE_PUBLIC_PORTAL_URL || "").trim()
   },
   FIREBASE: {

@@ -1,6 +1,16 @@
-const ALLOWED_PATH_RE = /^dewan\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+\.(jpg|jpeg|png|webp)$/;
-const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const ALLOWED_UPLOAD_PATH_RE = /^dewan\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+\.webp$/;
+const ALLOWED_DELETE_PATH_RE = /^dewan\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+\.(jpg|jpeg|png|webp)$/;
+const ALLOWED_TYPES = new Set(["image/webp"]);
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+function isWebpMagic(buf) {
+  const bytes = new Uint8Array(buf.slice(0, 12));
+  if (bytes.length < 12) return false;
+  return (
+    bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+    bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50
+  );
+}
 
 function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -48,14 +58,14 @@ export async function onRequestPost(context) {
   const { request, env } = context;
   const cfg = getStorageEnv(env);
   if (!cfg.supabaseUrl || !cfg.serviceKey || !cfg.firebaseApiKey) {
-    return jsonResponse({ error: "Konfigurasi proxy penyimpanan server belum lengkap." }, 503);
+    return jsonResponse({ error: "Konfigurasi penyimpanan server belum lengkap." }, 503);
   }
 
   const url = new URL(request.url);
   const { token, objectPath } = parseAuthorizedRequest(request, url);
   if (!token) return jsonResponse({ error: "Token autentikasi tidak ditemukan." }, 401);
-  if (!ALLOWED_PATH_RE.test(objectPath) || objectPath.length > 240) {
-    return jsonResponse({ error: "Path file foto tidak valid." }, 400);
+  if (!ALLOWED_UPLOAD_PATH_RE.test(objectPath) || objectPath.length > 240) {
+    return jsonResponse({ error: "Hanya file foto berformat WebP (.webp) yang diizinkan." }, 400);
   }
 
   const operator = await verifyFirebaseOperator(token, cfg.firebaseApiKey);
@@ -63,14 +73,17 @@ export async function onRequestPost(context) {
     return jsonResponse({ error: "Sesi operator tidak valid atau telah berakhir." }, 401);
   }
 
-  const contentType = String(request.headers.get("Content-Type") || "image/jpeg").split(";")[0].trim().toLowerCase();
+  const contentType = String(request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
   if (!ALLOWED_TYPES.has(contentType)) {
-    return jsonResponse({ error: "Format gambar harus JPG, PNG, atau WebP." }, 415);
+    return jsonResponse({ error: "Hanya foto berformat WebP (.webp) yang diizinkan." }, 415);
   }
 
   const bytes = await request.arrayBuffer();
   if (!bytes || bytes.byteLength === 0 || bytes.byteLength > MAX_UPLOAD_BYTES) {
     return jsonResponse({ error: "Ukuran file foto melebihi batas maksimal 5 MB." }, 413);
+  }
+  if (!isWebpMagic(bytes)) {
+    return jsonResponse({ error: "File bukan gambar WebP (.webp) yang valid." }, 415);
   }
 
   const encodedPath = objectPath.split("/").map(encodeURIComponent).join("/");
@@ -89,8 +102,7 @@ export async function onRequestPost(context) {
   });
 
   if (!upstream.ok) {
-    const errText = await upstream.text().catch(() => "");
-    return jsonResponse({ error: `Gagal mengunggah ke storage (${upstream.status}).`, detail: errText.slice(0, 200) }, 502);
+    return jsonResponse({ error: "Gagal mengunggah foto ke server." }, 502);
   }
 
   const fotoUrl = `${cfg.supabaseUrl}/storage/v1/object/public/${encodeURIComponent(cfg.bucket)}/${encodedPath}?v=${Date.now()}`;
@@ -101,13 +113,13 @@ export async function onRequestDelete(context) {
   const { request, env } = context;
   const cfg = getStorageEnv(env);
   if (!cfg.supabaseUrl || !cfg.serviceKey || !cfg.firebaseApiKey) {
-    return jsonResponse({ error: "Konfigurasi proxy penyimpanan server belum lengkap." }, 503);
+    return jsonResponse({ error: "Konfigurasi penyimpanan server belum lengkap." }, 503);
   }
 
   const url = new URL(request.url);
   const { token, objectPath } = parseAuthorizedRequest(request, url);
   if (!token) return jsonResponse({ error: "Token autentikasi tidak ditemukan." }, 401);
-  if (!ALLOWED_PATH_RE.test(objectPath) || objectPath.length > 240) {
+  if (!ALLOWED_DELETE_PATH_RE.test(objectPath) || objectPath.length > 240) {
     return jsonResponse({ error: "Path file foto tidak valid." }, 400);
   }
 

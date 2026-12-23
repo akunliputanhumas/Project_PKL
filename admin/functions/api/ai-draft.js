@@ -31,7 +31,7 @@ export async function onRequestPost(context) {
   const firebaseApiKey = String(env.FIREBASE_WEB_API_KEY || "").trim();
 
   if (!geminiKey || !firebaseApiKey) {
-    return jsonResponse({ error: "GEMINI_API_KEY belum dikonfigurasi pada server." }, 503);
+    return jsonResponse({ error: "Layanan AI belum dikonfigurasi." }, 503);
   }
 
   const authHeader = String(request.headers.get("Authorization") || "");

@@ -36,19 +36,18 @@ export function slugifyId(text, maxLen = 64) {
   return (clean || "data").slice(0, maxLen).replace(/-+$/g, "") || "data";
 }
 
-export function buildDewanPhotoPath({ komisi, fraksi, nama, ext = "jpg" }) {
+export function buildDewanPhotoPath({ komisi, fraksi, nama, ext = "webp" }) {
   const komSlug = slugifyId(komisi || "umum", 32);
   const frkSlug = slugifyId(fraksi || "umum", 40);
   const nameSlug = slugifyId(nama || "anggota", 56);
-  const cleanExt = String(ext || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+  const cleanExt = String(ext || "webp").toLowerCase().replace(/[^a-z0-9]/g, "") || "webp";
   return `dewan/${komSlug}/${frkSlug}/${nameSlug}.${cleanExt}`;
 }
 
 export function compressPhotoFile(file, { maxSide = 600, quality = 0.84 } = {}) {
   return new Promise((resolve, reject) => {
-    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-    if (!file || !file.type || !allowedTypes.includes(file.type)) {
-      reject(new Error("Berkas harus berupa gambar JPG, PNG, atau WebP."));
+    if (!file || file.type !== "image/webp" || (file.name && !/\.webp$/i.test(file.name))) {
+      reject(new Error("Hanya foto berformat WebP (.webp) yang diizinkan."));
       return;
     }
     if (typeof file.size !== "number" || file.size < 100) {
@@ -63,14 +62,14 @@ export function compressPhotoFile(file, { maxSide = 600, quality = 0.84 } = {}) 
     reader.onerror = () => reject(new Error("Gagal membaca berkas foto."));
     reader.onload = () => {
       const img = new Image();
-      img.onerror = () => reject(new Error("Format gambar rusak atau tidak dapat diproses browser."));
+      img.onerror = () => reject(new Error("Berkas gambar WebP rusak atau tidak dapat diproses."));
       img.onload = () => {
         if (!img.width || !img.height || img.width < 16 || img.height < 16) {
-          reject(new Error("Resolusi gambar terlalu kecil atau rusak (minimal 16×16 piksel)."));
+          reject(new Error("Resolusi gambar terlalu kecil (minimal 16×16 piksel)."));
           return;
         }
         if (img.width * img.height > 40000000) {
-          reject(new Error("Resolusi gambar terlalu besar (maksimal 40 megapiksel). Perkecil foto terlebih dahulu."));
+          reject(new Error("Resolusi gambar terlalu besar (maksimal 40 megapiksel)."));
           return;
         }
         const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
@@ -81,23 +80,22 @@ export function compressPhotoFile(file, { maxSide = 600, quality = 0.84 } = {}) 
         canvas.height = h;
         const ctx = canvas.getContext("2d");
         if (!ctx) {
-          reject(new Error("Browser tidak dapat memproses kanvas gambar."));
+          reject(new Error("Browser tidak dapat memproses gambar."));
           return;
         }
-        ctx.fillStyle = "#FFFFFF";
-        ctx.fillRect(0, 0, w, h);
+        ctx.clearRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
 
-        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        const dataUrl = canvas.toDataURL("image/webp", quality);
         canvas.toBlob(
           (blob) => {
-            if (!blob || blob.size === 0) {
-              reject(new Error("Gagal mengompresi gambar."));
+            if (!blob || blob.size === 0 || blob.type !== "image/webp") {
+              reject(new Error("Gagal mengompresi gambar ke format WebP."));
               return;
             }
-            resolve({ blob, dataUrl, width: w, height: h, ext: "jpg", contentType: "image/jpeg" });
+            resolve({ blob, dataUrl, width: w, height: h, ext: "webp", contentType: "image/webp" });
           },
-          "image/jpeg",
+          "image/webp",
           quality
         );
       };
@@ -187,7 +185,7 @@ class SupabaseStorageClient {
         method: "POST",
         headers: {
           Authorization: `Bearer ${authToken}`,
-          "Content-Type": blob.type || "image/jpeg"
+          "Content-Type": blob.type || "image/webp"
         },
         body: blob
       });
@@ -214,7 +212,7 @@ class SupabaseStorageClient {
       headers: {
         apikey: cfg.anonKey,
         Authorization: `Bearer ${cfg.anonKey}`,
-        "Content-Type": blob.type || "image/jpeg",
+        "Content-Type": blob.type || "image/webp",
         "x-upsert": "true",
         "cache-control": "3600"
       },
@@ -320,7 +318,7 @@ class FirebaseFirestoreClient {
   async _ensureDb(rawCfg) {
     const cfg = this.normalizeConfig(rawCfg);
     if (!this.isConfigured(cfg)) {
-      throw new Error("Konfigurasi Firebase belum lengkap.");
+      throw new Error("Konfigurasi layanan belum lengkap.");
     }
     const sig = `${cfg.projectId}::${cfg.apiKey}::${cfg.databaseId}`;
     if (!this._db || this._activeSignature !== sig) {
@@ -508,7 +506,7 @@ class FirebaseFirestoreClient {
         throw new Error("Terlalu banyak percobaan login gagal. Coba lagi beberapa menit lagi.");
       }
       if (code === "auth/configuration-not-found" || code === "auth/operation-not-allowed") {
-        throw new Error("Metode login Email/Password belum diaktifkan di Firebase Console.");
+        throw new Error("Metode masuk akun belum tersedia.");
       }
       if (code === "auth/network-request-failed") {
         throw new Error("Gagal terhubung ke server autentikasi. Periksa koneksi internet.");

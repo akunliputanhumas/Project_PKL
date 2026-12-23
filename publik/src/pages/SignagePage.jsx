@@ -7,11 +7,11 @@ import {
   formatTimeWib,
   formatWibClockNow,
   getTodayISO,
+  isPresentStatus,
   safeHttpsUrl
 } from "../utils.js";
-import { GalleryHorizontal, Grid2x2, MapPin, Moon, Sun } from "../components/Icons.jsx";
+import { MapPin, Moon, Sun } from "../components/Icons.jsx";
 import SpotlightCarousel from "../components/attendance/SpotlightCarousel.jsx";
-import AttendanceGrid from "../components/attendance/AttendanceGrid.jsx";
 
 export default function SignagePage({
   allNews,
@@ -24,14 +24,12 @@ export default function SignagePage({
   signageState,
   absensiSelectedMeetingId,
   buildMeetingAttendanceRows,
-  onToggleTheme,
   onChangeSignage,
   onExit
 }) {
   const [signageDark, setSignageDark] = useState(true);
   const isDark = signageDark;
   const activeTheme = isDark ? "dark" : "light";
-  const displayMode = signageState.displayMode === "grid" ? "grid" : "spotlight";
   const logoSrc = brandingLogoUrl || "./logo-dprd-brebes.svg";
 
   const handleToggleSignageTheme = () => {
@@ -80,7 +78,7 @@ export default function SignagePage({
   }, [selectedId, meetings]);
 
   const rows = useMemo(
-    () => (activeMeeting ? buildMeetingAttendanceRows(activeMeeting) : []),
+    () => (activeMeeting ? buildMeetingAttendanceRows(activeMeeting).filter((r) => isPresentStatus(r.status)) : []),
     [activeMeeting, buildMeetingAttendanceRows]
   );
 
@@ -119,73 +117,30 @@ export default function SignagePage({
     onChangeSignage({ selectedMeetingId: meetings[nextIdx].id, userPicked: true });
   };
 
-  const renderModeBar = () => (
-    <div
-      className={`inline-flex items-center rounded-lg border p-0.5 ${
-        isDark ? "border-[#243656] bg-[#0B1324]" : "border-[#D4DFEE] bg-[#EEF3F9]"
-      }`}
-      role="tablist"
-      aria-label="Mode tampilan layar ruang sidang"
-    >
-      {[
-        { key: "spotlight", label: "Sorotan", Icon: GalleryHorizontal },
-        { key: "grid", label: "Grid", Icon: Grid2x2 }
-      ].map(({ key, label, Icon }) => {
-        const active = displayMode === key;
-        return (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            data-signage-mode={key}
-            onClick={() => onChangeSignage({ displayMode: key })}
-            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-              active
-                ? isDark
-                  ? "bg-[#E5BE67] text-[#0B1120]"
-                  : "bg-[#0F2942] text-white"
-                : isDark
-                  ? "text-slate-300 hover:text-white"
-                  : "text-slate-600 hover:text-[#0F2942]"
-            }`}
-          >
-            <Icon className="w-3.5 h-3.5" />
-            <span>{label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-
-  const renderMemberZone = (targetRows, showStatus) => {
+  const renderMemberZone = (targetRows, isMeetingMode) => {
     if (!targetRows.length) {
       return (
         <div className={`rounded-2xl border p-8 text-center text-sm ${
           isDark ? "bg-[#111B2E] border-[#22324F] text-slate-300" : "bg-white border-[#DCE2EC] text-slate-600"
         }`}>
-          {showStatus
-            ? "Menunggu pencatatan kehadiran anggota dewan pada agenda ini."
+          {isMeetingMode
+            ? "Belum ada anggota DPRD tercatat hadir pada agenda rapat ini."
             : "Belum ada data anggota DPRD tercatat."}
         </div>
       );
     }
-    if (displayMode === "spotlight") {
-      return (
-        <SpotlightCarousel
-          rows={targetRows}
-          theme={activeTheme}
-          komisiFilter={signageState.cylinderKomisi}
-          autoPlay={signageState.autoPlay !== false}
-          clickable={false}
-          showStatus={showStatus}
-          isSignage
-          onSelectKomisi={(k) => onChangeSignage({ cylinderKomisi: k })}
-          onTogglePlay={() => onChangeSignage({ autoPlay: !signageState.autoPlay })}
-        />
-      );
-    }
-    return <AttendanceGrid rows={targetRows} theme={activeTheme} showStatus={showStatus} isSignage />;
+    return (
+      <SpotlightCarousel
+        rows={targetRows}
+        theme={activeTheme}
+        komisiFilter={signageState.cylinderKomisi}
+        autoPlay={signageState.autoPlay !== false}
+        clickable={false}
+        isSignage
+        onSelectKomisi={(k) => onChangeSignage({ cylinderKomisi: k })}
+        onTogglePlay={() => onChangeSignage({ autoPlay: !signageState.autoPlay })}
+      />
+    );
   };
 
   return (
@@ -211,7 +166,7 @@ export default function SignagePage({
             />
             <div className="min-w-0">
               <div className={`text-[9.5px] sm:text-[10px] font-bold uppercase tracking-[0.14em] truncate ${isDark ? "text-[#E5BE67]" : "text-[#B91C1C]"}`}>
-                Layar Informasi Resmi
+                Divisi Humas
               </div>
               <div className={`font-serif text-base sm:text-xl font-bold leading-tight truncate ${isDark ? "text-white" : "text-[#0F2942]"}`}>
                 DPRD Kabupaten Brebes
@@ -346,33 +301,30 @@ export default function SignagePage({
                   <span>{activeMeeting.lokasi || "Gedung DPRD Kabupaten Brebes"}</span>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {renderModeBar()}
-                {meetings.length > 1 && (
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => cycleMeeting(-1)}
-                      className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                        isDark ? "bg-[#152238] border border-[#263858] hover:bg-[#1E3150] text-white" : "border border-[#D4DFEE] bg-white hover:bg-slate-50 text-[#0F2942]"
-                      }`}
-                      aria-label="Agenda sebelumnya"
-                    >
-                      &larr;
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => cycleMeeting(1)}
-                      className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                        isDark ? "bg-[#152238] border border-[#263858] hover:bg-[#1E3150] text-white" : "border border-[#D4DFEE] bg-white hover:bg-slate-50 text-[#0F2942]"
-                      }`}
-                      aria-label="Agenda berikutnya"
-                    >
-                      &rarr;
-                    </button>
-                  </div>
-                )}
-              </div>
+              {meetings.length > 1 && (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => cycleMeeting(-1)}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                      isDark ? "bg-[#152238] border border-[#263858] hover:bg-[#1E3150] text-white" : "border border-[#D4DFEE] bg-white hover:bg-slate-50 text-[#0F2942]"
+                    }`}
+                    aria-label="Agenda sebelumnya"
+                  >
+                    &larr;
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => cycleMeeting(1)}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                      isDark ? "bg-[#152238] border border-[#263858] hover:bg-[#1E3150] text-white" : "border border-[#D4DFEE] bg-white hover:bg-slate-50 text-[#0F2942]"
+                    }`}
+                    aria-label="Agenda berikutnya"
+                  >
+                    &rarr;
+                  </button>
+                </div>
+              )}
             </div>
             {renderMemberZone(rows, true)}
           </section>
@@ -388,13 +340,7 @@ export default function SignagePage({
                 <h1 className={`mt-2 font-serif text-xl sm:text-2xl lg:text-3xl font-bold leading-tight ${isDark ? "text-white" : "text-[#0F1E33]"}`}>
                   Anggota DPRD Kabupaten Brebes
                 </h1>
-                <p className={`mt-1 text-xs ${isDark ? "text-slate-300" : "text-slate-600"}`}>
-                  {meetings.length > 0
-                    ? "Pilih agenda rapat di bagian atas untuk menampilkan status kehadiran rapat."
-                    : "Menampilkan seluruh anggota DPRD Kabupaten Brebes urut jabatan."}
-                </p>
               </div>
-              {renderModeBar()}
             </div>
             {renderMemberZone(allDewanRows, false)}
           </section>
@@ -424,7 +370,7 @@ export default function SignagePage({
               <div className={`rounded-2xl border p-10 text-center ${
                 isDark ? "bg-[#111B2E] border-[#22324F] text-slate-300" : "bg-white border-[#DCE2EC] text-slate-600"
               }`}>
-                Menunggu publikasi berita atau agenda rapat DPRD Kabupaten Brebes.
+                Belum ada publikasi berita DPRD Kabupaten Brebes.
               </div>
             )}
           </section>
@@ -487,13 +433,13 @@ export default function SignagePage({
             Terkini
           </span>
           <span className={`font-medium truncate ${isDark ? "text-slate-200" : "text-[#0F1E33]"}`}>
-            {tickerItem ? tickerItem.judul : "Sekretariat DPRD Kabupaten Brebes — Data tersinkron otomatis secara langsung"}
+            {tickerItem ? tickerItem.judul : "Divisi Humas Sekretariat DPRD Kabupaten Brebes"}
           </span>
         </div>
         <div className={`font-mono text-[11px] shrink-0 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
           {lastUpdated
-            ? `Sinkron ${lastUpdated.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })} WIB`
-            : "Menyambung..."}
+            ? `Diperbarui ${lastUpdated.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })} WIB`
+            : ""}
         </div>
       </footer>
     </div>

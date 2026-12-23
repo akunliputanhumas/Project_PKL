@@ -72,7 +72,9 @@ export default function DewanDetailPage({
     const rec = m?.peserta && typeof m.peserta === "object" ? m.peserta[row.dewanId] : null;
     if (!rec) return;
     const st = ATTENDANCE_BADGE[rec.status] ? rec.status : "Belum Hadir";
-    meetingRecords.push({ meeting: m, status: st });
+    if (st === "Hadir") {
+      meetingRecords.push({ meeting: m, status: st });
+    }
   });
 
   const handleDownload = async () => {
@@ -129,7 +131,7 @@ export default function DewanDetailPage({
                 <DewanAvatar fotoUrl="" nama={row.nama} className="w-40 h-52 rounded-xl" textClass="text-3xl font-bold" />
               )}
               <div className="min-w-0 flex-1 text-center sm:text-left space-y-2">
-                {activeMeeting && (
+                {activeMeeting && row.status === "Hadir" && (
                   <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                     <AttendanceBadge status={row.status} />
                   </div>

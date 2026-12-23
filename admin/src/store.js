@@ -36,9 +36,9 @@ const DPRDCloud = {
   };
 
   const DEFAULT_BRANDING = {
-    orgName: String(APP_CONFIG.APP?.orgName || "Humas DPRD").trim(),
-    subtitle: "Kabupaten Brebes",
-    roleLabel: String(APP_CONFIG.APP?.roleLabel || "Admin Sekretariat").trim(),
+    orgName: String(APP_CONFIG.APP?.orgName || "DPRD Kabupaten Brebes").trim(),
+    subtitle: "Divisi Humas",
+    roleLabel: String(APP_CONFIG.APP?.roleLabel || "Divisi Humas").trim(),
     logoDataUrl: "",
     logoUrl: "",
     logoPath: "",
@@ -426,7 +426,7 @@ const DPRDCloud = {
         supabaseState: sbConfigured ? "ready" : "local",
         operatorEmail: "",
         lastSyncedAt: null,
-        lastError: fbConfigured ? null : "Konfigurasi Firebase belum diisi di config.js."
+        lastError: fbConfigured ? null : "Konfigurasi layanan belum lengkap."
       };
 
       this._init();
@@ -605,7 +605,7 @@ const DPRDCloud = {
 
     async startFirebaseRealtime() {
       if (!this.isFirebaseLive() || !DPRDCloud?.firebase?.subscribeRealtime) {
-        return { ok: false, error: "Konfigurasi Firebase belum diisi." };
+        return { ok: false, error: "Konfigurasi layanan belum lengkap." };
       }
       this._setCloudStatus({ firebaseEnabled: true, firebaseState: "connecting", lastError: null });
 
@@ -714,8 +714,8 @@ const DPRDCloud = {
             const code = String(err?.code || "");
             const isPerm = code.includes("permission-denied") || /insufficient permissions/i.test(err?.message || "");
             const friendly = isPerm
-              ? "Sesi admin tidak memiliki izin akses Firestore."
-              : (err?.message || "Koneksi realtime Firestore terganggu.");
+              ? "Sesi admin tidak memiliki izin akses data."
+              : (err?.message || "Koneksi data terganggu.");
             this._fbRealtimeReady = false;
             this._setCloudStatus({
               firebaseEnabled: true,
@@ -761,7 +761,7 @@ const DPRDCloud = {
             this._setCloudStatus({
               firebaseState: "error",
               firebaseRealtime: false,
-              lastError: err?.message || "Gagal menghubungkan listener realtime Firestore."
+              lastError: err?.message || "Gagal menghubungkan sinkronisasi data."
             });
           });
         });
@@ -783,7 +783,7 @@ const DPRDCloud = {
 
     async signInFirebaseOperator(email, password) {
       if (!this.isFirebaseLive()) {
-        return { ok: false, error: "Konfigurasi Firebase belum diisi di src/config.js." };
+        return { ok: false, error: "Konfigurasi layanan belum lengkap." };
       }
       try {
         const res = await DPRDCloud.firebase.signInOperator(this.cloudConfig.firebase, email, password);
@@ -1056,7 +1056,7 @@ const DPRDCloud = {
 
     async syncFromFirebase() {
       if (!this.isFirebaseLive()) {
-        return { ok: false, error: "Konfigurasi Firebase belum diisi." };
+        return { ok: false, error: "Konfigurasi layanan belum lengkap." };
       }
       this._setCloudStatus({ firebaseState: "syncing", lastError: null });
       try {
@@ -1121,7 +1121,7 @@ const DPRDCloud = {
           absensiCount: remote.absensi.length
         };
       } catch (err) {
-        const msg = err.message || "Gagal menarik data dari Firebase Firestore.";
+        const msg = err.message || "Gagal memuat data dari server.";
         this._setCloudStatus({ firebaseState: "error", lastError: msg });
         return { ok: false, error: msg };
       }
@@ -2602,7 +2602,7 @@ const DPRDCloud = {
         return { ...res, data: saved };
       } catch (err) {
         this._notify();
-        return { ok: false, synced: false, error: err?.message || "Gagal menyinkronkan pengaturan WA ke Firestore.", data: saved };
+        return { ok: false, synced: false, error: err?.message || "Gagal menyinkronkan pengaturan.", data: saved };
       }
     }
 

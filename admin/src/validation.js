@@ -168,27 +168,25 @@ export function validateOptionalIndoPhone(raw, label = "Nomor WhatsApp") {
   return "";
 }
 
-const ALLOWED_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-const ALLOWED_PHOTO_EXTS = /\.(jpe?g|png|webp)$/i;
+const ALLOWED_PHOTO_TYPES = new Set(["image/webp"]);
+const ALLOWED_PHOTO_EXTS = /\.webp$/i;
 
 export function validatePhotoFile(file, { maxMb = 5 } = {}) {
   if (!file) return "";
   if (typeof file.size !== "number" || file.size <= 0) return "File foto kosong.";
   if (file.size < 100) return "File foto rusak.";
-  if (!ALLOWED_PHOTO_TYPES.has(file.type)) return "Format foto harus JPG, PNG, atau WebP.";
-  if (file.name && !ALLOWED_PHOTO_EXTS.test(file.name)) return "Ekstensi file harus .jpg, .png, atau .webp.";
+  if (!ALLOWED_PHOTO_TYPES.has(file.type)) return "Hanya foto berformat WebP (.webp) yang diizinkan.";
+  if (file.name && !ALLOWED_PHOTO_EXTS.test(file.name)) return "Ekstensi file wajib .webp.";
   if (file.size > maxMb * 1024 * 1024) return `Ukuran foto maksimal ${maxMb} MB.`;
   return "";
 }
 
-function matchesImageSignature(bytes) {
+function matchesWebpSignature(bytes) {
   if (!bytes || bytes.length < 12) return false;
-  const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-  const isPng = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
-  const isWebp =
+  return (
     bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
-    bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
-  return isJpeg || isPng || isWebp;
+    bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50
+  );
 }
 
 export async function validatePhotoFileDeep(file, { maxMb = 5 } = {}) {
@@ -196,7 +194,7 @@ export async function validatePhotoFileDeep(file, { maxMb = 5 } = {}) {
   if (basicErr) return basicErr;
   try {
     const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-    if (!matchesImageSignature(bytes)) return "File bukan gambar JPG, PNG, atau WebP yang valid.";
+    if (!matchesWebpSignature(bytes)) return "File bukan gambar WebP (.webp) yang valid.";
   } catch {
     return "File gambar tidak dapat dibaca.";
   }
@@ -204,22 +202,7 @@ export async function validatePhotoFileDeep(file, { maxMb = 5 } = {}) {
 }
 
 export async function validateLogoFile(file) {
-  if (!file) return "Pilih file logo terlebih dahulu.";
-  if (typeof file.size !== "number" || file.size <= 0) return "File logo kosong.";
-  if (file.size > 2 * 1024 * 1024) return "Ukuran logo maksimal 2 MB.";
-  if (file.type === "image/svg+xml" || (file.name && /\.svg$/i.test(file.name))) {
-    if (file.size > 90 * 1024) return "Ukuran file SVG maksimal 90 KB.";
-    try {
-      const txt = await file.text();
-      if (!/<svg[\s>]/i.test(txt)) return "File SVG tidak valid.";
-      if (/<script\b|javascript:|on[a-z]+\s*=|<iframe\b|<foreignObject\b|<embed\b|<object\b/i.test(txt)) {
-        return "File SVG memuat elemen yang tidak diizinkan.";
-      }
-      return "";
-    } catch {
-      return "File SVG tidak dapat dibaca.";
-    }
-  }
+  if (!file) return "Pilih file logo WebP terlebih dahulu.";
   return validatePhotoFileDeep(file, { maxMb: 2 });
 }
 

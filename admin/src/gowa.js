@@ -69,9 +69,8 @@ export async function refreshServerFonnteStatus(authToken = "") {
   return getServerFonnteMeta();
 }
 
-export function getWaProviderLabel(cfg = null) {
-  const c = cfg || getGowaConfig();
-  return c.provider === "gowa" ? "GOWA" : "Fonnte";
+export function getWaProviderLabel() {
+  return "WhatsApp";
 }
 
 export function getGowaConfig() {
@@ -202,7 +201,7 @@ function buildDirectHeaders(cfg, extra = {}) {
 
 async function callFonnteProxy(payload, authToken) {
   if (!authToken) {
-    throw new Error("Sesi autentikasi admin diperlukan untuk terhubung ke Fonnte.");
+    throw new Error("Sesi autentikasi diperlukan.");
   }
   const res = await fetchWithTimeout(
     "/api/fonnte",
@@ -215,11 +214,11 @@ async function callFonnteProxy(payload, authToken) {
       body: JSON.stringify(payload)
     },
     18000,
-    "Fonnte"
+    "layanan WhatsApp"
   );
   const data = await res.json().catch(() => null);
   if (!res.ok || data?.ok === false) {
-    throw new Error(data?.error || data?.reason || `Permintaan Fonnte gagal (HTTP ${res.status}).`);
+    throw new Error(data?.error || data?.reason || "Permintaan pengiriman gagal.");
   }
   return data;
 }
@@ -229,13 +228,13 @@ export async function testGowaConnection(cfgInput = null, authToken = "") {
   if (cfg.provider === "fonnte") {
     const token = String(cfg.fonnteToken || "").trim();
     if (token.length < 8 && !serverFonnteMeta.serverConfigured) {
-      throw new Error("Masukkan Token Perangkat Fonnte terlebih dahulu.");
+      throw new Error("Token perangkat belum diisi.");
     }
     const data = await callFonnteProxy({ action: "device", token }, authToken);
     const dev = data?.device || {};
     const deviceObj = {
       device: String(dev.device || "").trim(),
-      name: String(dev.name || dev.device || "Perangkat Fonnte").trim(),
+      name: String(dev.name || dev.device || "Perangkat WhatsApp").trim(),
       status: String(dev.status || (data?.connected ? "connect" : "disconnect")).trim(),
       quota: dev.quota,
       package: String(dev.package || "").trim(),
@@ -251,25 +250,25 @@ export async function testGowaConnection(cfgInput = null, authToken = "") {
   }
 
   if (cfg.mode === "proxy") {
-    if (!authToken) throw new Error("Sesi autentikasi admin diperlukan untuk proxy GOWA.");
+    if (!authToken) throw new Error("Sesi autentikasi diperlukan.");
     const res = await fetchWithTimeout(`${cfg.proxyUrl}?action=status`, {
       method: "GET",
       headers: { Authorization: `Bearer ${authToken}` }
-    }, 18000, "GOWA");
+    }, 18000, "layanan WhatsApp");
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(data?.error || `Proxy GOWA gagal (HTTP ${res.status}).`);
+    if (!res.ok) throw new Error(data?.error || "Koneksi gateway gagal.");
     return { ok: true, provider: "gowa", devices: Array.isArray(data?.devices) ? data.devices : [] };
   }
 
   if (!/^https?:\/\/[^\s]+$/i.test(cfg.baseUrl)) {
-    throw new Error("URL server GOWA harus diawali http:// atau https://.");
+    throw new Error("URL gateway tidak valid.");
   }
   const res = await fetchWithTimeout(`${cfg.baseUrl}/app/devices`, {
     method: "GET",
     headers: buildDirectHeaders(cfg)
-  }, 18000, "GOWA");
+  }, 18000, "layanan WhatsApp");
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data?.message || `Server GOWA menolak permintaan (HTTP ${res.status}).`);
+  if (!res.ok) throw new Error(data?.message || "Gateway menolak permintaan.");
   const devices = Array.isArray(data?.results) ? data.results : Array.isArray(data?.data) ? data.data : [];
   return { ok: true, provider: "gowa", devices };
 }
@@ -279,32 +278,32 @@ export async function fetchGowaGroups(cfgInput = null, authToken = "") {
   if (cfg.provider === "fonnte") {
     const token = String(cfg.fonnteToken || "").trim();
     if (token.length < 8 && !serverFonnteMeta.serverConfigured) {
-      throw new Error("Masukkan Token Perangkat Fonnte terlebih dahulu.");
+      throw new Error("Token perangkat belum diisi.");
     }
     const data = await callFonnteProxy({ action: "groups", token }, authToken);
     return Array.isArray(data?.groups) ? data.groups : [];
   }
 
   if (cfg.mode === "proxy") {
-    if (!authToken) throw new Error("Sesi autentikasi admin diperlukan untuk memuat grup WA.");
+    if (!authToken) throw new Error("Sesi autentikasi diperlukan.");
     const res = await fetchWithTimeout(`${cfg.proxyUrl}?action=groups`, {
       method: "GET",
       headers: { Authorization: `Bearer ${authToken}` }
-    }, 18000, "GOWA");
+    }, 18000, "layanan WhatsApp");
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(data?.error || `Gagal mengambil grup WA (HTTP ${res.status}).`);
+    if (!res.ok) throw new Error(data?.error || "Gagal mengambil daftar grup WA.");
     return Array.isArray(data?.groups) ? data.groups : [];
   }
 
   if (!/^https?:\/\/[^\s]+$/i.test(cfg.baseUrl)) {
-    throw new Error("URL server GOWA belum valid.");
+    throw new Error("URL gateway tidak valid.");
   }
   const res = await fetchWithTimeout(`${cfg.baseUrl}/user/my/groups`, {
     method: "GET",
     headers: buildDirectHeaders(cfg)
-  }, 18000, "GOWA");
+  }, 18000, "layanan WhatsApp");
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data?.message || `Gagal memuat daftar grup WA (HTTP ${res.status}).`);
+  if (!res.ok) throw new Error(data?.message || "Gagal memuat daftar grup WA.");
   const rawList = Array.isArray(data?.results?.data)
     ? data.results.data
     : Array.isArray(data?.results)
@@ -329,7 +328,7 @@ export async function sendGowaText({ target, message, authToken = "", cfgInput =
   if (cfg.provider === "fonnte") {
     const token = String(cfg.fonnteToken || "").trim();
     if (token.length < 8 && !serverFonnteMeta.serverConfigured) {
-      throw new Error("Token Perangkat Fonnte belum diatur di Pengaturan.");
+      throw new Error("Token perangkat belum diatur di Pengaturan.");
     }
     const fTarget = normalizeFonnteTarget(target);
     if (!fTarget) throw new Error("Nomor WhatsApp atau ID grup tujuan tidak valid.");
@@ -341,7 +340,7 @@ export async function sendGowaText({ target, message, authToken = "", cfgInput =
   if (!phone) throw new Error("Nomor WhatsApp atau JID grup tujuan tidak valid.");
 
   if (cfg.mode === "proxy") {
-    if (!authToken) throw new Error("Sesi autentikasi admin diperlukan.");
+    if (!authToken) throw new Error("Sesi autentikasi diperlukan.");
     const res = await fetchWithTimeout(cfg.proxyUrl, {
       method: "POST",
       headers: {
@@ -349,22 +348,22 @@ export async function sendGowaText({ target, message, authToken = "", cfgInput =
         Authorization: `Bearer ${authToken}`
       },
       body: JSON.stringify({ action: "send-text", phone, message: cleanMsg })
-    }, 18000, "GOWA");
+    }, 18000, "layanan WhatsApp");
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(data?.error || `Gagal mengirim pesan (HTTP ${res.status}).`);
+    if (!res.ok) throw new Error(data?.error || "Gagal mengirim pesan.");
     return { ok: true, provider: "gowa", results: data?.results || data };
   }
 
   if (!/^https?:\/\/[^\s]+$/i.test(cfg.baseUrl)) {
-    throw new Error("URL server GOWA belum valid.");
+    throw new Error("URL gateway tidak valid.");
   }
   const res = await fetchWithTimeout(`${cfg.baseUrl}/send/message`, {
     method: "POST",
     headers: buildDirectHeaders(cfg, { "Content-Type": "application/json" }),
     body: JSON.stringify({ phone, message: cleanMsg })
-  }, 18000, "GOWA");
+  }, 18000, "layanan WhatsApp");
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data?.message || `Gagal mengirim pesan GOWA (HTTP ${res.status}).`);
+  if (!res.ok) throw new Error(data?.message || "Gagal mengirim pesan.");
   return { ok: true, provider: "gowa", results: data?.results || data };
 }
 
@@ -379,7 +378,7 @@ export async function sendGowaImage({ target, imageUrl, caption, authToken = "",
   if (cfg.provider === "fonnte") {
     const token = String(cfg.fonnteToken || "").trim();
     if (token.length < 8 && !serverFonnteMeta.serverConfigured) {
-      throw new Error("Token Perangkat Fonnte belum diatur di Pengaturan.");
+      throw new Error("Token perangkat belum diatur di Pengaturan.");
     }
     const fTarget = normalizeFonnteTarget(target);
     if (!fTarget) throw new Error("Nomor WhatsApp atau ID grup tujuan tidak valid.");

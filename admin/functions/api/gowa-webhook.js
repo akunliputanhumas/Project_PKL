@@ -140,7 +140,7 @@ export async function onRequestPost(context) {
   const clientEmail = String(env.FIREBASE_CLIENT_EMAIL || "").trim();
   const privateKey = String(env.FIREBASE_PRIVATE_KEY || "").trim();
   if (!clientEmail || !privateKey) {
-    return jsonResponse({ ok: false, error: "Kredensial service account Firestore belum dikonfigurasi pada server." }, 503);
+    return jsonResponse({ ok: false, error: "Konfigurasi server belum lengkap." }, 503);
   }
 
   try {
@@ -158,7 +158,7 @@ export async function onRequestPost(context) {
     const peliputDocs = Array.isArray(peliputJson?.documents) ? peliputJson.documents : [];
     const matchedPeliput = peliputDocs.find((d) => normalizeDigits(readStr(d.fields, "noWa")) === senderDigits);
     if (!matchedPeliput) {
-      return jsonResponse({ ok: true, ignored: true, reason: "Nomor pengirim tidak terdaftar pada tim_peliput." }, 200);
+      return jsonResponse({ ok: true, ignored: true, reason: "Nomor pengirim tidak terdaftar." }, 200);
     }
 
     const peliputNama = readStr(matchedPeliput.fields, "nama");

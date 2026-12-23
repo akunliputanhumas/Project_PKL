@@ -77,7 +77,6 @@ export function createJadwalFormView(ctx) {
             </button>
             <div class="min-w-0">
               <h1 class="text-xl font-semibold tracking-tight text-slate-900 truncate">${isEdit ? "Edit Jadwal Liputan" : "Tambah Jadwal Liputan"}</h1>
-              <p class="mt-0.5 text-xs text-slate-500">Isi detail kegiatan, waktu, dan tim peliput. Sistem otomatis mendeteksi bentrok jadwal PIC.</p>
             </div>
           </div>
         </div>
@@ -196,51 +195,37 @@ export function createJadwalFormView(ctx) {
             </div>
 
             ${formValues.status !== "Publikasi" ? `
-              <div class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 flex items-start justify-between gap-3">
-                <label for="fld-tampil-publik" class="flex-1 cursor-pointer">
-                  <span class="block text-xs font-semibold text-slate-900">Tampilkan di Portal Publik (Halaman Agenda)</span>
-                  <span class="block mt-0.5 text-[11.5px] text-slate-500">
-                    Hilangkan centang jika jadwal liputan ini hanya untuk internal Humas dan tidak perlu tampil di Portal Publik.
-                  </span>
+              <div class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 flex items-center justify-between gap-3">
+                <label for="fld-tampil-publik" class="text-xs font-semibold text-slate-900 cursor-pointer">
+                  Tampilkan di Portal Publik
                 </label>
                 <input
                   id="fld-tampil-publik"
                   name="tampilPublik"
                   type="checkbox"
                   ${formValues.tampilPublik !== false ? "checked" : ""}
-                  class="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0F2942] focus:ring-[#0F2942] shrink-0 cursor-pointer"
+                  class="h-4 w-4 rounded border-slate-300 text-[#0F2942] focus:ring-[#0F2942] shrink-0 cursor-pointer"
                 />
               </div>
             ` : ""}
             ${!isEdit ? (() => {
               const waCfg = getGowaConfig();
               const waReady = isGowaReady(waCfg);
-              const providerName = getWaProviderLabel(waCfg);
               const initialPic = store.findPeliputByName(formValues.pic);
-              if (!waReady) {
-                return `
-                  <div class="rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-                    <span>Aktifkan <strong>Otomatisasi WhatsApp (Fonnte — Tanpa Server)</strong> agar jadwal terkirim otomatis ke WA peliput &amp; grup saat disimpan.</span>
-                    <button type="button" id="schedule-open-wa-cfg" class="font-semibold text-parliament-900 hover:underline shrink-0">Atur di Pengaturan &rarr;</button>
-                  </div>
-                `;
-              }
+              if (!waReady) return "";
               return `
                 <div class="rounded-md border border-emerald-200 bg-emerald-50/70 px-4 py-3 space-y-2">
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-xs font-bold text-emerald-950">Kirim Otomatis via WhatsApp (${esc(providerName)})</span>
-                    <span class="text-[11px] font-medium text-emerald-800">Aktif saat simpan jadwal</span>
-                  </div>
+                  <div class="text-xs font-bold text-emerald-950">Kirim Otomatis via WhatsApp</div>
                   <label class="flex items-start gap-2.5 text-xs text-emerald-950 cursor-pointer">
                     <input id="fld-wa-send-personal" name="waAutoPersonal" type="checkbox" ${waCfg.autoSendOnSchedule && waCfg.autoSendPersonal ? "checked" : ""} class="mt-0.5 rounded border-emerald-400 text-emerald-700 focus:ring-emerald-700" />
                     <span id="fld-wa-personal-label">
-                      Kirim chat pribadi ke peliput bertugas${initialPic?.noWa ? ` (<strong>${esc(initialPic.nama)}</strong> — ${esc(initialPic.noWa)})` : initialPic ? ` (<strong>${esc(initialPic.nama)}</strong> — nomor WA belum diisi di Tim Peliput)` : ""}
+                      Chat pribadi peliput${initialPic?.noWa ? ` (${esc(initialPic.nama)})` : ""}
                     </span>
                   </label>
                   ${waCfg.defaultGroupJid ? `
                     <label class="flex items-start gap-2.5 text-xs text-emerald-950 cursor-pointer">
                       <input id="fld-wa-send-group" name="waAutoGroup" type="checkbox" ${waCfg.autoSendOnSchedule && waCfg.autoSendGroup ? "checked" : ""} class="mt-0.5 rounded border-emerald-400 text-emerald-700 focus:ring-emerald-700" />
-                      <span>Kirim juga ke Grup WA Tim (<strong>${esc(waCfg.defaultGroupName || waCfg.defaultGroupJid)}</strong>)</span>
+                      <span>Grup WA (${esc(waCfg.defaultGroupName || waCfg.defaultGroupJid)})</span>
                     </label>
                   ` : ""}
                 </div>

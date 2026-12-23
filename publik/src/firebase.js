@@ -29,8 +29,8 @@ export function subscribePublicData({ onJadwal, onDewan, onKehadiran, onBranding
   let db;
   try {
     db = getDb();
-  } catch (err) {
-    onStatus?.("error", err?.message || "Konfigurasi Firebase tidak valid.");
+  } catch {
+    onStatus?.("error", "Layanan data sementara tidak tersedia.");
     return () => {};
   }
 

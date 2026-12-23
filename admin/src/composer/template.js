@@ -101,7 +101,7 @@ export function buildComposerHtml({
                   Foto Utama <span class="text-red-600">*</span>
                 </h2>
                 <div class="flex items-center gap-2">
-                  <input id="nc-thumb-file" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+                  <input id="nc-thumb-file" type="file" accept="image/webp,.webp" class="hidden" />
                   <button type="button" id="nc-thumb-upload-btn" class="btn-secondary text-xs py-1.5 px-3 min-h-[32px]">
                     ${lucideIcon("upload", "w-3.5 h-3.5")}
                     <span>${uploadedThumbUrl ? "Ganti Foto" : "Unggah Foto"}</span>
@@ -117,7 +117,7 @@ export function buildComposerHtml({
 
               <div id="nc-dropzone" class="${uploadedThumbUrl ? "hidden" : ""} rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 hover:border-[#0F2942] hover:bg-slate-100/70 transition-colors px-5 py-8 text-center cursor-pointer">
                 <div class="text-sm font-semibold text-slate-900">Pilih atau jatuhkan foto berita di sini</div>
-                <p class="mt-1 text-xs text-slate-500">JPG, PNG, atau WebP · Maks. 5 MB · Rasio 16:9 disarankan</p>
+                <p class="mt-1 text-xs text-slate-500">Format WebP (.webp) · Maks. 5 MB</p>
               </div>
 
               <div id="nc-thumb-preview-wrap" class="${uploadedThumbUrl ? "" : "hidden"}">
@@ -297,7 +297,7 @@ export function buildComposerHtml({
             ${lucideIcon("arrowLeft", "w-3.5 h-3.5")}
             <span>Kembali</span>
           </button>
-          <a id="nc-lb-download" href="#" download="foto-berita-dprd.jpg" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#E5BE67] hover:bg-[#F0CE82] text-[#0B1120] text-xs font-bold transition-colors">
+          <a id="nc-lb-download" href="#" download="foto-berita-dprd.webp" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#E5BE67] hover:bg-[#F0CE82] text-[#0B1120] text-xs font-bold transition-colors">
             <span>Unduh Foto</span>
           </a>
         </div>

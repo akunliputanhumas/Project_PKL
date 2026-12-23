@@ -120,11 +120,9 @@ export default function App() {
   const [absensiState, setAbsensiState] = useState({
     selectedMeetingId: "",
     search: "",
-    status: "Semua",
     komisi: "Semua",
     fraksi: "Semua",
     dapil: "Semua",
-    viewMode: "spotlight",
     autoPlay: true,
     cylinderKomisi: "Semua"
   });
@@ -133,7 +131,6 @@ export default function App() {
   const [signageState, setSignageState] = useState({
     selectedMeetingId: "",
     userPicked: false,
-    displayMode: "spotlight",
     autoPlay: true,
     cylinderKomisi: "Semua"
   });
@@ -354,7 +351,6 @@ export default function App() {
           absensiSelectedMeetingId={absensiState.selectedMeetingId}
           buildMeetingAttendanceRows={buildMeetingAttendanceRows}
           theme={theme}
-          onToggleTheme={toggleTheme}
           onChangeSignage={(patch) => setSignageState((p) => ({ ...p, ...patch }))}
           onExit={() => navigate("berita")}
         />

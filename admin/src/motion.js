@@ -50,67 +50,7 @@ export function hideTooltip() {
 }
 
 export function initAdminTooltips() {
-  if (tooltipsBound || typeof document === "undefined") return;
   tooltipsBound = true;
-  ensureTooltipEl();
-
-  const findTipTarget = (node) =>
-    node && typeof node.closest === "function" ? node.closest("[data-tip]") : null;
-
-  document.addEventListener("pointerover", (e) => {
-    if (e.pointerType === "touch") return;
-    if (activeTarget && !activeTarget.isConnected) hideTooltip();
-    const target = findTipTarget(e.target);
-    if (!target) {
-      if (activeTarget) hideTooltip();
-      return;
-    }
-    if (target === activeTarget) return;
-    activeTarget = target;
-    positionTooltip(target);
-  });
-
-  document.addEventListener("pointerout", (e) => {
-    if (!activeTarget) return;
-    const leaving = findTipTarget(e.target);
-    const entering = findTipTarget(e.relatedTarget);
-    if (leaving === activeTarget && entering !== activeTarget) {
-      hideTooltip();
-    }
-  });
-
-  document.addEventListener("focusin", (e) => {
-    const target = findTipTarget(e.target);
-    if (!target) return;
-    activeTarget = target;
-    positionTooltip(target);
-  });
-
-  document.addEventListener("focusout", () => {
-    hideTooltip();
-  });
-
-  document.addEventListener("click", (e) => {
-    const target = findTipTarget(e.target);
-    if (target && target.hasAttribute("data-tip-tap")) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (activeTarget === target) {
-        hideTooltip();
-      } else {
-        activeTarget = target;
-        positionTooltip(target);
-      }
-      return;
-    }
-    hideTooltip();
-  });
-
-  window.addEventListener("scroll", hideTooltip, true);
-  window.addEventListener("resize", hideTooltip);
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") hideTooltip();
-  });
 }
 
 export function animateAdminView(root) {

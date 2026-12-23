@@ -105,18 +105,17 @@ export function createArsipLaporanViews(ctx) {
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 class="text-xl font-semibold tracking-tight text-slate-900">Berita &amp; Publikasi</h1>
-            <p class="mt-0.5 text-xs text-slate-500">Kelola rubrik, sunting naskah, pratinjau, dan pantau artikel yang terbit di Portal Publik.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button type="button" id="arsip-toggle-cats" data-tip="Tambah, ubah, atau hapus daftar kategori rubrik berita yang tampil di Editor dan Portal Publik." class="btn-secondary ${state.arsip.showCategories ? "bg-parliament-50 border-parliament-900 text-parliament-900" : ""}">
+            <button type="button" id="arsip-toggle-cats" class="btn-secondary ${state.arsip.showCategories ? "bg-parliament-50 border-parliament-900 text-parliament-900" : ""}">
               ${icon("grid", "w-4 h-4")}
               <span>Kategori Berita (${newsCats.length})</span>
             </button>
-            <button type="button" id="arsip-new-news" data-tip="Buka editor untuk menulis dan memublikasikan berita kegiatan baru." class="btn-primary">
+            <button type="button" id="arsip-new-news" class="btn-primary">
               ${icon("plus", "w-4 h-4")}
               <span>Tulis Berita Baru</span>
             </button>
-            <button type="button" id="arsip-to-laporan" data-tip="Lihat analitik publikasi dan cetak laporan rekap PDF." class="btn-secondary">
+            <button type="button" id="arsip-to-laporan" class="btn-secondary">
               ${icon("fileText", "w-4 h-4")}
               <span>Laporan PDF</span>
             </button>
@@ -127,8 +126,7 @@ export function createArsipLaporanViews(ctx) {
           <section aria-label="Kelola Kategori Berita" class="bg-white border border-slate-300 rounded-lg shadow-panel overflow-hidden inline-bar-enter">
             <div class="px-4 py-3 border-b border-zinc-200 bg-zinc-50 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 class="text-sm font-semibold text-zinc-950">Kelola Kategori Berita</h2>
-                <p class="text-xs text-slate-500">Kategori ini tampil sebagai pilihan rubrik di Editor Berita dan navigasi kategori Portal Publik.</p>
+                <h2 class="text-sm font-semibold text-zinc-950">Kategori Berita</h2>
               </div>
               <button type="button" id="arsip-close-cats" class="btn-ghost text-xs py-1 px-2.5">Tutup</button>
             </div>
@@ -728,7 +726,6 @@ export function createArsipLaporanViews(ctx) {
         <div class="no-print flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div>
             <h1 class="text-xl font-semibold tracking-tight text-slate-900">Analitik &amp; Laporan</h1>
-            <p class="mt-0.5 text-xs text-slate-500">Kinerja redaksi humas, SLA publikasi, keterbacaan publik, rekap PDF, dan jejak audit operator.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
             <button type="button" id="btn-print-report" class="btn-secondary whitespace-nowrap">
@@ -744,34 +741,22 @@ export function createArsipLaporanViews(ctx) {
 
         <section data-motion-stagger class="no-print grid grid-cols-2 xl:grid-cols-4 gap-3.5" aria-label="Indikator Kinerja Utama Redaksi">
           <div class="card-elevate bg-white border border-slate-300 rounded-lg p-4 shadow-panel">
-            <div class="flex items-center justify-between gap-1.5">
-              <div class="text-xs font-medium text-slate-500">Berita Terbit</div>
-              ${renderInfoHint("Jumlah berita yang sudah berstatus Publikasi dan tayang di Portal Publik beserta persentasenya dari seluruh agenda.", "Penjelasan Berita Terbit")}
-            </div>
+            <div class="text-xs font-medium text-slate-500">Berita Terbit</div>
             <div data-motion-count="${analytics.publishedCount}" class="mt-1.5 text-2xl font-bold text-zinc-950 tabular-nums">${analytics.publishedCount}</div>
             <div class="mt-1 text-[11.5px] text-slate-600 tabular-nums">${analytics.publishRatePct}% dari ${analytics.totalItems} total agenda</div>
           </div>
           <div class="card-elevate bg-white border border-slate-300 rounded-lg p-4 shadow-panel">
-            <div class="flex items-center justify-between gap-1.5">
-              <div class="text-xs font-medium text-slate-500">Rata-rata SLA Terbit</div>
-              ${renderInfoHint("Service Level Agreement: rata-rata jeda waktu (dalam jam) sejak kegiatan dimulai hingga beritanya berhasil diterbitkan.", "Apa itu SLA Terbit")}
-            </div>
+            <div class="text-xs font-medium text-slate-500">Rata-rata SLA Terbit</div>
             <div class="mt-1.5 text-2xl font-bold text-zinc-950 tabular-nums">${analytics.avgSlaHours !== null ? `${analytics.avgSlaHours} jam` : "—"}</div>
             <div class="mt-1 text-[11.5px] text-slate-600">Dari jadwal kegiatan ke publikasi</div>
           </div>
           <div class="card-elevate bg-white border border-slate-300 rounded-lg p-4 shadow-panel">
-            <div class="flex items-center justify-between gap-1.5">
-              <div class="text-xs font-medium text-slate-500">Total Pembaca Publik</div>
-              ${renderInfoHint("Akumulasi jumlah baca unik per sesi pada semua artikel yang dibuka masyarakat melalui Portal Publik.", "Penjelasan Total Pembaca")}
-            </div>
+            <div class="text-xs font-medium text-slate-500">Total Pembaca Publik</div>
             <div data-motion-count="${analytics.totalViews}" data-motion-locale="true" class="mt-1.5 text-2xl font-bold text-zinc-950 tabular-nums">${analytics.totalViews.toLocaleString("id-ID")}</div>
             <div class="mt-1 text-[11.5px] text-slate-600">Kunjungan portal berita resmi</div>
           </div>
           <div class="card-elevate bg-white border border-slate-300 rounded-lg p-4 shadow-panel">
-            <div class="flex items-center justify-between gap-1.5">
-              <div class="text-xs font-medium text-slate-500">Konfirmasi Peliput Aktif</div>
-              ${renderInfoHint("Jumlah jadwal aktif yang sudah mendapat konfirmasi kesiapan dari petugas peliput (SIAP, OTW, atau SELESAI).", "Penjelasan Konfirmasi Peliput")}
-            </div>
+            <div class="text-xs font-medium text-slate-500">Konfirmasi Peliput Aktif</div>
             <div data-motion-count="${analytics.peliputConfirm.siap + analytics.peliputConfirm.otw + analytics.peliputConfirm.selesai}" class="mt-1.5 text-2xl font-bold text-emerald-800 tabular-nums">${analytics.peliputConfirm.siap + analytics.peliputConfirm.otw + analytics.peliputConfirm.selesai}</div>
             <div class="mt-1 text-[11.5px] text-slate-600 tabular-nums">SIAP ${analytics.peliputConfirm.siap} · OTW ${analytics.peliputConfirm.otw} · Kendala ${analytics.peliputConfirm.kendala}</div>
           </div>
@@ -780,10 +765,7 @@ export function createArsipLaporanViews(ctx) {
         <section class="no-print grid grid-cols-1 lg:grid-cols-12 gap-5" aria-label="Tren Bulanan dan Artikel Terbanyak Dibaca">
           <div class="lg:col-span-7 bg-white border border-slate-300 rounded-lg shadow-panel p-5">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-              <div class="flex items-center gap-1.5">
-                <h2 class="text-sm font-bold text-parliament-900">Tren Publikasi 6 Bulan Terakhir</h2>
-                ${renderInfoHint("Perbandingan jumlah seluruh agenda liputan (batang krem) dengan berita yang selesai terbit (batang biru tua) tiap bulan.", "Cara baca grafik tren")}
-              </div>
+              <h2 class="text-sm font-bold text-parliament-900">Tren Publikasi 6 Bulan Terakhir</h2>
               <div class="flex items-center gap-3 text-[11px] text-slate-600">
                 <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#D5CEC0]"></span>Total Agenda</span>
                 <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-zinc-900"></span>Terpublikasi</span>
@@ -793,10 +775,7 @@ export function createArsipLaporanViews(ctx) {
           </div>
           <div class="lg:col-span-5 bg-white border border-slate-300 rounded-lg shadow-panel p-5">
             <div class="pb-3 border-b border-slate-100 flex items-center justify-between">
-              <div class="flex items-center gap-1.5">
-                <h2 class="text-sm font-bold text-parliament-900">Berita Terpopuler</h2>
-                ${renderInfoHint("5 artikel dengan jumlah pembaca terbanyak di Portal Publik. Klik judul untuk melihat detail beritanya.", "Penjelasan Berita Terpopuler")}
-              </div>
+              <h2 class="text-sm font-bold text-parliament-900">Berita Terpopuler</h2>
               <span class="text-[11px] font-mono text-slate-500">Top 5</span>
             </div>
             ${analytics.topArticles.length === 0 ? `
@@ -843,9 +822,8 @@ export function createArsipLaporanViews(ctx) {
         <!-- Analytics Summary -->
         <section class="no-print grid grid-cols-1 lg:grid-cols-3 gap-5" aria-label="Ringkasan Visual Kategori">
           <div class="lg:col-span-2 bg-white border border-slate-300 rounded-lg shadow-panel p-5">
-            <div class="pb-4 border-b border-slate-100 flex items-center gap-1.5">
+            <div class="pb-4 border-b border-slate-100">
               <h2 class="text-base font-bold text-parliament-900">Capaian Publikasi per Kategori</h2>
-              ${renderInfoHint("Persentase agenda di tiap rubrik yang sudah selesai ditulis dan dipublikasikan pada periode terpilih.", "Penjelasan Capaian Kategori")}
             </div>
 
             <div class="mt-4 space-y-3.5 max-h-[300px] overflow-y-auto overscroll-contain pr-1">
@@ -995,11 +973,7 @@ export function createArsipLaporanViews(ctx) {
         <section class="no-print bg-white border border-slate-300 rounded-lg shadow-panel overflow-hidden" aria-label="Log Aktivitas Operator">
           <div class="px-5 py-3.5 border-b border-zinc-200 bg-zinc-50 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div class="flex items-center gap-1.5">
-                <h2 class="text-sm font-semibold text-zinc-950">Log Aktivitas Operator</h2>
-                ${renderInfoHint("Catatan otomatis seluruh aksi penting operator beserta waktu dan akun pelakunya untuk kebutuhan pertanggungjawaban administrasi.", "Apa itu Audit Trail")}
-              </div>
-              <p class="text-xs text-slate-500">Riwayat kronologis publikasi, kehadiran dewan, pengiriman WA, dan perubahan data sistem.</p>
+              <h2 class="text-sm font-semibold text-zinc-950">Log Aktivitas Operator</h2>
             </div>
             <select id="laporan-audit-filter" aria-label="Filter jenis aktivitas" class="field-input w-full sm:w-auto sm:min-w-[170px] py-1.5 min-h-[34px] text-xs bg-white">
               <option value="Semua" ${auditFilter === "Semua" ? "selected" : ""}>Semua Aktivitas (${auditLogs.length})</option>

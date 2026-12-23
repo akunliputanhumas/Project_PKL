@@ -91,11 +91,11 @@ export function createDetailView(ctx) {
                 ${icon("arrowRight", "w-3.5 h-3.5")}
               </button>
             ` : `
-              <button type="button" id="detail-copy-link-btn" data-tip="Salin tautan artikel di Portal Publik untuk dibagikan." class="btn-secondary text-xs py-2 px-3 min-h-[36px]">
+              <button type="button" id="detail-copy-link-btn" class="btn-secondary text-xs py-2 px-3 min-h-[36px]">
                 ${icon("link", "w-3.5 h-3.5")}
                 <span>Salin Link Publik</span>
               </button>
-              <button type="button" id="detail-unpublish-btn" data-tip="Tarik berita dari Portal Publik dan kembalikan ke tahap Terjadwal." class="btn-ghost text-xs py-2 px-2.5 text-amber-800 hover:bg-amber-50">
+              <button type="button" id="detail-unpublish-btn" class="btn-ghost text-xs py-2 px-2.5 text-amber-800 hover:bg-amber-50">
                 Tarik ke Terjadwal
               </button>
               <button type="button" id="detail-preview-btn" class="btn-primary text-xs py-2 px-3.5 min-h-[36px]">
@@ -194,7 +194,7 @@ export function createDetailView(ctx) {
                   </div>
                 ` : ""}
                 <div class="pt-3 border-t border-slate-200">
-                  <button type="button" id="detail-download-ics-btn" data-tip="Unduh berkas kalender (.ics) agar jadwal ini bisa ditambahkan ke Google Calendar atau Outlook." class="w-full btn-secondary text-xs py-2 justify-center">
+                  <button type="button" id="detail-download-ics-btn" class="w-full btn-secondary text-xs py-2 justify-center">
                     ${icon("calendar", "w-3.5 h-3.5")}
                     <span>Simpan ke Kalender (.ics)</span>
                   </button>
@@ -205,17 +205,11 @@ export function createDetailView(ctx) {
             ${item.status === "Terjadwal" ? `
               <div class="bg-white border border-slate-300 rounded-lg shadow-panel p-5 space-y-3">
                 <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
-                  <div class="flex items-center gap-1.5">
-                    <h2 class="text-sm font-bold text-slate-900">Konfirmasi Peliput</h2>
-                    ${renderInfoHint("Status kesiapan petugas liputan. Terisi otomatis saat peliput membalas pesan WA (SIAP/OTW/SELESAI/KENDALA), atau bisa diubah manual.", "Apa itu Konfirmasi Peliput")}
-                  </div>
+                  <h2 class="text-sm font-bold text-slate-900">Konfirmasi Peliput</h2>
                   ${item.peliputStatus
                     ? renderPeliputStatusBadge(item.peliputStatus)
-                    : `<span class="text-[11px] font-medium text-slate-500">Menunggu balasan</span>`}
+                    : `<span class="text-[11px] font-medium text-slate-500">Menunggu</span>`}
                 </div>
-                <p class="text-xs text-slate-600 leading-relaxed">
-                  Diperbarui otomatis saat peliput membalas <strong>SIAP</strong>, <strong>OTW</strong>, <strong>SELESAI</strong>, atau <strong>KENDALA</strong> via WhatsApp, atau ubah manual:
-                </p>
                 <div class="flex flex-wrap gap-1.5">
                   ${["", "SIAP", "OTW", "SELESAI", "KENDALA"].map((st) => {
                     const active = String(item.peliputStatus || "").toUpperCase() === st;

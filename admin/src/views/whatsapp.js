@@ -60,9 +60,9 @@ export function createWhatsAppView(ctx) {
               <h1 class="text-xl font-semibold tracking-tight text-slate-900 truncate">Info Penugasan WhatsApp</h1>
             </div>
           </div>
-          <span data-tip="${gowaReady ? `Pesan dikirim otomatis melalui ${providerName} ke chat pribadi peliput dan/atau grup WA.` : "Otomatisasi WA belum aktif. Anda bisa mengaktifkan Fonnte (tanpa server) di Pengaturan atau kirim manual lewat wa.me."}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold border ${gowaReady ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-slate-100 border-slate-300 text-slate-600"}">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold border ${gowaReady ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-slate-100 border-slate-300 text-slate-600"}">
             <span class="w-1.5 h-1.5 rounded-full ${gowaReady ? "bg-emerald-600" : "bg-slate-400"}"></span>
-            ${gowaReady ? `${esc(providerName)} Otomatis Aktif` : "Mode Manual (wa.me)"}
+            ${gowaReady ? "Otomatis Aktif" : "Mode Manual"}
           </span>
         </div>
 
@@ -104,7 +104,6 @@ export function createWhatsAppView(ctx) {
           <div class="px-5 sm:px-6 py-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2.5">
             <div class="flex items-center gap-2">
               <button type="button" id="wa-page-cancel" class="btn-secondary text-xs">Kembali</button>
-              ${!gowaReady ? `<button type="button" id="wa-open-gowa-cfg" class="btn-ghost text-xs text-parliament-900">Atur Fonnte / WA Otomatis &rarr;</button>` : ""}
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" id="wa-copy-btn" class="btn-secondary text-xs">
@@ -113,12 +112,12 @@ export function createWhatsAppView(ctx) {
               </button>
               <a id="wa-open-link" href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary text-xs text-emerald-800 border-emerald-300 hover:bg-emerald-50">
                 ${icon("externalLink", "w-3.5 h-3.5")}
-                <span>Buka WA Manual</span>
+                <span>Buka WA</span>
               </a>
               ${gowaReady ? `
                 <button type="button" id="wa-gowa-send-btn" class="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[38px] rounded-md text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 transition-colors shadow-control">
                   ${icon("send", "w-4 h-4")}
-                  <span>Kirim (${esc(providerName)})</span>
+                  <span>Kirim WA</span>
                 </button>
               ` : ""}
               ${canSendBoth ? `

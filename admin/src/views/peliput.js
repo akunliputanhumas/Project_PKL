@@ -62,7 +62,6 @@ export function createPeliputViews(ctx) {
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <h1 class="text-xl font-semibold tracking-tight text-slate-900">Tim Peliput</h1>
-            <p class="mt-0.5 text-xs text-slate-500">Daftar petugas dokumentasi &amp; penulis lapangan untuk penugasan jadwal liputan dan info WhatsApp.</p>
           </div>
           <button type="button" id="peliput-back-jadwal" class="btn-secondary shrink-0">
             ${icon("calendar", "w-4 h-4")}

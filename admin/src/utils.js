@@ -254,10 +254,8 @@ export function renderPeliputStatusBadge(status) {
   return `<span class="inline-flex items-center px-2 py-0.5 rounded text-[10.5px] font-semibold border ${cls} whitespace-nowrap">Peliput: ${esc(key)}</span>`;
 }
 
-export function renderInfoHint(tipText, label = "Penjelasan fitur") {
-  const clean = String(tipText || "").trim();
-  if (!clean) return "";
-  return `<button type="button" data-tip="${esc(clean)}" data-tip-tap aria-label="${esc(label)}" class="info-hint-btn">?</button>`;
+export function renderInfoHint() {
+  return "";
 }
 
 export function ensureValidCategoryFilter(currentValue, categories) {

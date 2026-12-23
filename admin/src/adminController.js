@@ -34,40 +34,6 @@ const FORM_VIEWS = new Set(["editor", "jadwal-form", "rapat-form", "wa", "pengat
 
 const DEFAULT_CREST_SVG = `<img src="./logo-dprd-brebes.svg" alt="Lambang DPRD Kabupaten Brebes" class="w-full h-full object-contain p-0.5" />`;
 
-function resizeLogoImage(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Gagal membaca berkas logo."));
-    reader.onload = () => {
-      const rawUrl = String(reader.result || "");
-      if (file.type === "image/svg+xml") {
-        if (rawUrl.length > 120000) {
-          reject(new Error("Ukuran file SVG terlalu besar (maksimal ~90 KB)."));
-          return;
-        }
-        resolve(rawUrl);
-        return;
-      }
-      const img = new Image();
-      img.onerror = () => reject(new Error("Berkas gambar tidak valid."));
-      img.onload = () => {
-        const maxDim = 160;
-        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
-        const w = Math.max(1, Math.round(img.width * scale));
-        const h = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL("image/png"));
-      };
-      img.src = rawUrl;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
 export function mountAdminWorkspace(callbacks) {
   const {
     onActiveNavChange,
@@ -485,13 +451,8 @@ export function mountAdminWorkspace(callbacks) {
     if (logoErr) { e.target.value = ""; onNotice(logoErr, { tone: "warning", autoHideMs: 5000 }); return; }
     isUploadingLogo = true;
     try {
-      if (file.type === "image/svg+xml" || /\.svg$/i.test(file.name || "")) {
-        const dataUrl = await resizeLogoImage(file);
-        store.updateBranding({ logoDataUrl: dataUrl, logoUrl: "", logoPath: "" });
-      } else {
-        const uploaded = await store.uploadBrandingLogo(file);
-        store.updateBranding(uploaded);
-      }
+      const uploaded = await store.uploadBrandingLogo(file);
+      store.updateBranding(uploaded);
       onClearNotice();
       if (state.view === "pengaturan") pagesViews.renderOrgSettingsPageView();
     } catch (err) {

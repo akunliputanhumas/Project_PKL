@@ -126,7 +126,7 @@ function buildLiveDatabaseSnapshot(store, composerCtx) {
     "Anda adalah Chatbot Redaksi AI resmi Bagian Humas Sekretariat DPRD Kabupaten Brebes.",
     "Aturan utama:",
     "1. Jawab dalam Bahasa Indonesia yang jelas, natural, profesional, dan langsung siap dipakai kerja redaksi.",
-    "2. Seluruh data di bawah adalah DATA LIVE REAL-TIME langsung dari database Firestore sistem admin saat pesan ini dikirim.",
+    "2. Seluruh data di bawah adalah DATA LIVE REAL-TIME langsung dari sistem operasional saat pesan ini dikirim.",
     "3. WAJIB gunakan data live di bawah untuk fakta nama anggota DPRD, jabatan, komisi, fraksi, dapil, jadwal liputan, berita, tim peliput, rapat, dan kehadiran. JANGAN pernah mengarang nama, angka, atau jadwal yang tidak ada di data live.",
     "4. Jika data yang ditanyakan memang kosong atau belum tercatat di database live, sampaikan dengan jujur.",
     "5. Bila diminta menulis/menyunting berita, gunakan gaya jurnalistik resmi DPRD (piramida terbalik, dateline BREBES — ...) yang selaras dengan fakta database dan draf editor.",
@@ -295,7 +295,7 @@ function runBuiltInAssistant(message, store, composerCtx) {
   }
 
   return {
-    text: "Mode Lokal sedang aktif (terbatas pada perintah tetap). Untuk percakapan AI penuh yang sinkron dengan seluruh database, pilih Google Gemini API pada ikon Pengaturan di pojok kanan atas.",
+    text: "Layanan asisten belum terhubung. Lengkapi pengaturan API Key pada ikon pengaturan.",
     actions: []
   };
 }

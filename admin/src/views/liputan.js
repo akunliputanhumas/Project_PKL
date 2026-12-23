@@ -136,25 +136,25 @@ export function createLiputanViews(ctx) {
 
         <section aria-label="Statistik Operasional" class="border border-slate-200 rounded-lg overflow-hidden bg-white">
           <div class="grid grid-cols-2 xl:grid-cols-4" data-motion-stagger>
-            <button type="button" data-kpi-nav="jadwal" data-kpi-status="Terjadwal" data-tip="Klik untuk melihat seluruh agenda liputan yang masih menunggu publikasi berita." class="px-5 py-4 text-left hover:bg-slate-50 transition-colors border-b border-r xl:border-b-0 border-slate-200">
+            <button type="button" data-kpi-nav="jadwal" data-kpi-status="Terjadwal" class="px-5 py-4 text-left hover:bg-slate-50 transition-colors border-b border-r xl:border-b-0 border-slate-200">
               <div class="text-xs font-medium text-slate-500">Terjadwal</div>
               <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums" data-motion-count="${stats.terjadwal}">${stats.terjadwal}</div>
-              <p class="mt-1.5 text-xs text-slate-500">Menunggu publikasi berita</p>
+              <p class="mt-1.5 text-xs text-slate-500">Menunggu publikasi</p>
             </button>
 
-            <button type="button" data-kpi-nav="arsip" data-tip="Klik untuk mengelola berita yang sudah tayang di Portal Publik." class="px-5 py-4 text-left hover:bg-slate-50 transition-colors border-b xl:border-b-0 xl:border-r border-slate-200">
+            <button type="button" data-kpi-nav="arsip" class="px-5 py-4 text-left hover:bg-slate-50 transition-colors border-b xl:border-b-0 xl:border-r border-slate-200">
               <div class="text-xs font-medium text-slate-500">Berita Terbit</div>
               <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums" data-motion-count="${stats.publikasi}">${stats.publikasi}</div>
-              <p class="mt-1.5 text-xs text-slate-500">Tayang di portal publik</p>
+              <p class="mt-1.5 text-xs text-slate-500">Tayang di portal</p>
             </button>
 
-            <button type="button" data-kpi-nav="produksi" data-tip="Klik untuk membuka papan Kanban Produksi Konten (Terjadwal → Publikasi)." class="px-5 py-4 text-left hover:bg-slate-50 transition-colors border-r border-slate-200">
+            <button type="button" data-kpi-nav="produksi" class="px-5 py-4 text-left hover:bg-slate-50 transition-colors border-r border-slate-200">
               <div class="text-xs font-medium text-slate-500">Total Agenda</div>
               <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums" data-motion-count="${stats.total}">${stats.total}</div>
               <p class="mt-1.5 text-xs text-slate-500 tabular-nums">${stats.total > 0 ? Math.round((stats.publikasi / stats.total) * 100) : 0}% terpublikasi</p>
             </button>
 
-            <button type="button" data-kpi-nav="dewan" data-tip="Klik untuk mengelola agenda rapat dewan dan daftar hadir anggota DPRD." class="px-5 py-4 text-left hover:bg-slate-50 transition-colors">
+            <button type="button" data-kpi-nav="dewan" class="px-5 py-4 text-left hover:bg-slate-50 transition-colors">
               <div class="text-xs font-medium text-slate-500">Agenda Rapat Dewan</div>
               <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums" data-motion-count="${store.getRapat().length}">${store.getRapat().length}</div>
               <p class="mt-1.5 text-xs text-slate-500 tabular-nums">${store.getDewan().length} anggota terdaftar</p>
@@ -190,7 +190,7 @@ export function createLiputanViews(ctx) {
                   ${icon("chevronRight", "w-4 h-4")}
                 </button>
               </div>
-              <button type="button" id="dash-wa-digest-btn" data-tip="Susun rangkuman jadwal liputan hari ini untuk disalin atau dikirim ke Grup WA Tim Humas." class="btn-secondary text-xs py-1.5 px-2.5 min-h-[32px] text-emerald-800 border-emerald-300 hover:bg-emerald-50">
+              <button type="button" id="dash-wa-digest-btn" class="btn-secondary text-xs py-1.5 px-2.5 min-h-[32px] text-emerald-800 border-emerald-300 hover:bg-emerald-50">
                 ${icon("message", "w-3.5 h-3.5")}
                 <span>Rekap WA Hari Ini</span>
               </button>
@@ -576,7 +576,6 @@ export function createLiputanViews(ctx) {
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 class="text-xl font-semibold tracking-tight text-slate-900">Jadwal Liputan</h1>
-            <p class="mt-0.5 text-xs text-slate-500">Daftar penugasan liputan Humas, pengiriman Info WA, dan akses cepat ke penyusunan berita.</p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <button type="button" id="jadwal-to-peliput" class="btn-secondary">
@@ -820,7 +819,6 @@ export function createLiputanViews(ctx) {
                         <button
                           type="button"
                           data-toggle-publik="${esc(item.id)}"
-                          data-tip="${item.tampilPublik !== false ? "Tampil di Portal Publik — klik untuk sembunyikan" : "Disembunyikan dari Portal Publik — klik untuk tampilkan"}"
                           class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold border transition-colors ${
                             item.tampilPublik !== false
                               ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
@@ -981,7 +979,6 @@ export function createLiputanViews(ctx) {
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 class="text-xl font-semibold tracking-tight text-slate-900">Produksi Konten</h1>
-            <p class="mt-0.5 text-xs text-slate-500">Seret kartu antar kolom atau klik tombol aksi untuk memproses liputan menjadi berita terbit.</p>
           </div>
           <button type="button" id="kanban-add-btn" class="btn-primary shrink-0">
             ${icon("plus", "w-4 h-4")}
@@ -1084,7 +1081,6 @@ export function createLiputanViews(ctx) {
                 <div class="flex items-center gap-2 min-w-0">
                   <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${sStyle.dot}" aria-hidden="true"></span>
                   <h2 class="text-sm font-semibold text-slate-900 truncate">${esc(stage)}</h2>
-                  ${renderInfoHint(sStyle.hint)}
                 </div>
                 <span class="tabular-nums text-xs font-semibold text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-full shrink-0">
                   ${stageItems.length}

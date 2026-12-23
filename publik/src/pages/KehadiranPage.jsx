@@ -6,14 +6,15 @@ import {
   formatDateLong,
   formatDateShort,
   formatTimeWib,
-  getPublicPresenceLabel,
+  getTodayISO,
+  isPresentStatus,
   mergeReferenceOptions,
   parseKomisiParts,
   safeHttpUrl
 } from "../utils.js";
-import { Clock, GalleryHorizontal, Grid2x2, MapPin, Search, X } from "../components/Icons.jsx";
+import { downloadPublicAttendancePdf } from "../pdf.js";
+import { Clock, FileText, MapPin, Search, X } from "../components/Icons.jsx";
 import SpotlightCarousel from "../components/attendance/SpotlightCarousel.jsx";
-import AttendanceGrid from "../components/attendance/AttendanceGrid.jsx";
 import SearchSuggestPortal, { rankSuggestions } from "../components/SearchSuggestPortal.jsx";
 
 export default function KehadiranPage({
@@ -29,9 +30,9 @@ export default function KehadiranPage({
   const inputRef = useRef(null);
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
+  const [pdfLabel, setPdfLabel] = useState("Unduh PDF");
   const suppressFocusRef = useRef(false);
 
-  const viewMode = absensiState.viewMode === "grid" ? "grid" : "spotlight";
   const hasMeeting = meetings.length > 0;
   const activeMeeting = useMemo(() => {
     if (!hasMeeting) return null;
@@ -39,7 +40,9 @@ export default function KehadiranPage({
   }, [hasMeeting, meetings, absensiState.selectedMeetingId]);
 
   const allRows = useMemo(() => {
-    if (activeMeeting) return buildMeetingAttendanceRows(activeMeeting);
+    if (activeMeeting) {
+      return buildMeetingAttendanceRows(activeMeeting).filter((r) => isPresentStatus(r.status));
+    }
     return [...dewan]
       .filter((d) => d && d.aktif !== false)
       .sort(compareDewanByJabatan)
@@ -71,12 +74,10 @@ export default function KehadiranPage({
   const selKomisi = komisiList.includes(absensiState.komisi) ? absensiState.komisi : "Semua";
   const selFraksi = fraksiList.includes(absensiState.fraksi) ? absensiState.fraksi : "Semua";
   const selDapil = dapilList.includes(absensiState.dapil) ? absensiState.dapil : "Semua";
-  const selStatus = hasMeeting && ["Semua", "Hadir", "Tidak Hadir"].includes(absensiState.status) ? absensiState.status : "Semua";
   const q = absensiState.search.trim();
 
   const filteredRows = useMemo(() => {
     const byDropdown = allRows.filter((r) => {
-      if (hasMeeting && selStatus !== "Semua" && getPublicPresenceLabel(r.status) !== selStatus) return false;
       if (selKomisi !== "Semua" && r.komisi !== selKomisi) return false;
       if (selFraksi !== "Semua" && r.fraksi !== selFraksi) return false;
       if (selDapil !== "Semua" && r.dapil !== selDapil) return false;
@@ -87,7 +88,7 @@ export default function KehadiranPage({
       primary: r.nama,
       secondary: `${r.jabatan} ${r.komisi} ${r.fraksi} ${r.dapil}`
     }));
-  }, [allRows, hasMeeting, selStatus, selKomisi, selFraksi, selDapil, q]);
+  }, [allRows, selKomisi, selFraksi, selDapil, q]);
 
   const suggestItems = useMemo(() => {
     if (!suggestOpen) return [];
@@ -97,7 +98,7 @@ export default function KehadiranPage({
       value: r.nama,
       title: r.nama,
       subtitle: `${r.jabatan} · ${r.fraksi}${r.komisi ? ` · ${r.komisi}` : ""}`,
-      badge: r.status ? getPublicPresenceLabel(r.status) : parseKomisiParts(r.komisi).title
+      badge: parseKomisiParts(r.komisi).title
     }));
     const seen = new Set();
     allRows.forEach((r) => {
@@ -108,7 +109,7 @@ export default function KehadiranPage({
       ].forEach(({ val, badge }) => {
         if (val && val !== "-" && !seen.has(`${badge}:${val}`)) {
           seen.add(`${badge}:${val}`);
-          candidates.push({ kind: "filter", id: `${badge}:${val}`, value: val, title: val, subtitle: `Cari anggota dari ${val}`, badge });
+          candidates.push({ kind: "filter", id: `${badge}:${val}`, value: val, title: val, subtitle: `${badge}: ${val}`, badge });
         }
       });
     });
@@ -125,13 +126,29 @@ export default function KehadiranPage({
         </section>
         <div className="panel-card p-10 text-center">
           <div className="text-[15px] font-semibold text-slate-900">Belum ada agenda rapat dewan</div>
-          <p className="mt-1 text-[13px] text-slate-500">
-            Daftar kehadiran rapat akan muncul otomatis setelah dicatat oleh Sekretariat DPRD Kabupaten Brebes.
-          </p>
         </div>
       </>
     );
   }
+
+  const handleDownloadPdf = () => {
+    if (!activeMeeting) return;
+    const slug = String(activeMeeting.judulRapat || "rapat")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 32);
+    downloadPublicAttendancePdf(`Daftar-Hadir-${slug || "rapat"}-${activeMeeting.tanggal || getTodayISO()}.pdf`, {
+      meetingTitle: activeMeeting.judulRapat,
+      meetingType: activeMeeting.jenisRapat || "Rapat DPRD",
+      meetingDateLabel: `${formatDateLong(activeMeeting.tanggal)} (${formatTimeWib(activeMeeting.waktu)})`,
+      meetingLocation: activeMeeting.lokasi || "Gedung DPRD Kabupaten Brebes",
+      exportDateLabel: formatDateLong(getTodayISO()),
+      rows: allRows
+    });
+    setPdfLabel("Terunduh");
+    setTimeout(() => setPdfLabel("Unduh PDF"), 1600);
+  };
 
   const handleSelectSuggestion = (chosen) => {
     setSuggestOpen(false);
@@ -167,12 +184,6 @@ export default function KehadiranPage({
     }
   };
 
-  const statusTabs = [
-    { key: "Semua", label: "Semua" },
-    { key: "Hadir", label: "Hadir" },
-    { key: "Tidak Hadir", label: "Tidak Hadir" }
-  ];
-
   return (
     <>
       <section data-gsap-hero className="mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-[#DCE2EC]">
@@ -180,30 +191,36 @@ export default function KehadiranPage({
           <h1 className="font-serif text-[26px] sm:text-[30px] font-bold text-[#0F1E33] tracking-tight leading-tight">
             Daftar Hadir Anggota DPRD Kabupaten Brebes
           </h1>
-          {!hasMeeting && (
-            <p className="mt-1 text-xs text-slate-500">
-              Menampilkan seluruh anggota DPRD Kabupaten Brebes periode berjalan.
-            </p>
-          )}
         </div>
 
         {hasMeeting && activeMeeting && (
-          <div className="w-full lg:w-[420px]">
-            <label htmlFor="meeting-selector" className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
-              Pilih Agenda Rapat
-            </label>
-            <select
-              id="meeting-selector"
-              value={activeMeeting.id}
-              onChange={(e) => onChangeAbsensi({ selectedMeetingId: e.target.value })}
-              className="field-input font-medium"
+          <div className="w-full lg:w-[460px] flex flex-col sm:flex-row sm:items-end gap-2">
+            <div className="flex-1 min-w-0">
+              <label htmlFor="meeting-selector" className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                Agenda Rapat
+              </label>
+              <select
+                id="meeting-selector"
+                value={activeMeeting.id}
+                onChange={(e) => onChangeAbsensi({ selectedMeetingId: e.target.value })}
+                className="field-input font-medium"
+              >
+                {meetings.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {formatDateShort(m.tanggal)} — {m.judulRapat} ({m.jenisRapat})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="button"
+              id="publik-attendance-pdf-btn"
+              onClick={handleDownloadPdf}
+              className="btn-secondary shrink-0 h-[36px] text-xs whitespace-nowrap"
             >
-              {meetings.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {formatDateShort(m.tanggal)} — {m.judulRapat} ({m.jenisRapat})
-                </option>
-              ))}
-            </select>
+              <FileText className="w-3.5 h-3.5" />
+              <span>{pdfLabel}</span>
+            </button>
           </div>
         )}
       </section>
@@ -323,65 +340,6 @@ export default function KehadiranPage({
             </select>
           </div>
         </div>
-
-        <div className="mt-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5">
-          {hasMeeting ? (
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-              {statusTabs.map((st) => (
-                <button
-                  key={st.key}
-                  type="button"
-                  data-absensi-status={st.key}
-                  onClick={() => onChangeAbsensi({ status: st.key })}
-                  className={`pill-filter ${st.key === selStatus ? "is-active" : ""}`}
-                >
-                  {st.label}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div />
-          )}
-
-          <div className="flex items-center justify-end gap-1.5">
-            <div
-              className="inline-flex items-center rounded-lg border border-[#D4DFEE] dark:border-[#243656] bg-[#EEF3F9] dark:bg-[#0D1629] p-0.5"
-              role="tablist"
-              aria-label="Mode tampilan daftar hadir"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={viewMode === "spotlight"}
-                data-absensi-mode="spotlight"
-                onClick={() => onChangeAbsensi({ viewMode: "spotlight" })}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-                  viewMode === "spotlight"
-                    ? "bg-[#0F2942] text-white dark:bg-[#E5BE67] dark:text-[#0B1120] shadow-sm"
-                    : "text-slate-600 dark:text-slate-300 hover:text-[#0F2942] dark:hover:text-white"
-                }`}
-              >
-                <GalleryHorizontal className="w-3.5 h-3.5" />
-                <span>Sorotan</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={viewMode === "grid"}
-                data-absensi-mode="grid"
-                onClick={() => onChangeAbsensi({ viewMode: "grid" })}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-                  viewMode === "grid"
-                    ? "bg-[#0F2942] text-white dark:bg-[#E5BE67] dark:text-[#0B1120] shadow-sm"
-                    : "text-slate-600 dark:text-slate-300 hover:text-[#0F2942] dark:hover:text-white"
-                }`}
-              >
-                <Grid2x2 className="w-3.5 h-3.5" />
-                <span>Grid</span>
-              </button>
-            </div>
-          </div>
-        </div>
       </section>
 
       <SearchSuggestPortal
@@ -400,33 +358,28 @@ export default function KehadiranPage({
 
       <div id="absensi-results-zone">
         {filteredRows.length > 0 ? (
-          viewMode === "spotlight" ? (
-            <SpotlightCarousel
-              rows={filteredRows}
-              theme={theme}
-              komisiFilter={absensiState.cylinderKomisi}
-              autoPlay={absensiState.autoPlay !== false}
-              clickable
-              showStatus={hasMeeting}
-              onSelectKomisi={(k) => onChangeAbsensi({ cylinderKomisi: k })}
-              onTogglePlay={() => onChangeAbsensi({ autoPlay: !absensiState.autoPlay })}
-              onCardOpen={onOpenDewan}
-            />
-          ) : (
-            <AttendanceGrid rows={filteredRows} theme={theme} showStatus={hasMeeting} onCardOpen={onOpenDewan} />
-          )
+          <SpotlightCarousel
+            rows={filteredRows}
+            theme={theme}
+            komisiFilter={absensiState.cylinderKomisi}
+            autoPlay={absensiState.autoPlay !== false}
+            clickable
+            onSelectKomisi={(k) => onChangeAbsensi({ cylinderKomisi: k })}
+            onTogglePlay={() => onChangeAbsensi({ autoPlay: !absensiState.autoPlay })}
+            onCardOpen={onOpenDewan}
+          />
         ) : allRows.length === 0 ? (
           <div className="panel-card p-10 text-center">
-            <div className="text-[15px] font-semibold text-slate-900">Belum ada peserta terdaftar pada rapat ini</div>
-            <p className="mt-1 text-[13px] text-slate-500">Daftar peserta kehadiran sedang disiapkan oleh Sekretariat DPRD Kabupaten Brebes.</p>
+            <div className="text-[15px] font-semibold text-slate-900">
+              Belum ada anggota DPRD tercatat hadir pada agenda rapat ini
+            </div>
           </div>
         ) : (
           <div className="panel-card p-10 text-center">
             <div className="text-[15px] font-semibold text-slate-900">Tidak ada anggota dewan yang sesuai</div>
-            <p className="mt-1 text-[13px] text-slate-500">Ubah pencarian atau atur ulang filter status, komisi, dan fraksi.</p>
             <button
               type="button"
-              onClick={() => onChangeAbsensi({ search: "", status: "Semua", komisi: "Semua", fraksi: "Semua", dapil: "Semua" })}
+              onClick={() => onChangeAbsensi({ search: "", komisi: "Semua", fraksi: "Semua", dapil: "Semua" })}
               className="btn-secondary mt-4"
             >
               Atur Ulang Filter

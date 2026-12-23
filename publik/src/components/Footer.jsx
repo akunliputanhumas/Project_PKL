@@ -19,10 +19,10 @@ export default function Footer({ lastUpdated, brandingLogoUrl = "", showAgendaNa
           />
           <div className="min-w-0">
             <div className="font-serif text-[18px] font-bold text-white leading-tight truncate">
-              Warta Parlemen — DPRD Kabupaten Brebes
+              DPRD Kabupaten Brebes
             </div>
             <div id="public-brand-subtitle" className="text-xs text-slate-300/80 mt-0.5 truncate">
-              Portal Publikasi Berita Resmi Sekretariat DPRD Kabupaten Brebes
+              Divisi Humas Sekretariat DPRD Kabupaten Brebes
             </div>
           </div>
         </div>
@@ -47,7 +47,7 @@ export default function Footer({ lastUpdated, brandingLogoUrl = "", showAgendaNa
 
       <div className="border-t border-white/10 bg-[#060E1C]/70">
         <div className="max-w-[1220px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-400">
-          <div>&copy; 2026 Sekretariat DPRD Kabupaten Brebes</div>
+          <div>&copy; 2026 Divisi Humas Sekretariat DPRD Kabupaten Brebes</div>
           <div id="footer-updated-at" className="text-slate-400 tabular-nums">{updatedText}</div>
         </div>
       </div>

@@ -12,7 +12,7 @@ import { lockScroll, unlockScroll } from "../scrollLock.js";
 
 const INITIAL_MSG = {
   role: "assistant",
-  text: "Halo. Saya tersambung langsung dengan data live database DPRD Kabupaten Brebes (50 anggota dewan, jadwal liputan, berita, tim peliput, rapat, dan naskah editor aktif). Apa yang ingin Anda bantu susun atau cek?",
+  text: "Halo. Ada yang bisa dibantu untuk penyusunan naskah berita atau pengecekan agenda?",
   actions: []
 };
 
@@ -227,7 +227,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
 
         {settingsOpen && (
           <div className="px-4 py-3 bg-zinc-50 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 space-y-2.5 text-xs shrink-0">
-            <div className="font-semibold text-zinc-900 dark:text-zinc-100">Mesin AI Chatbot (Sinkron Live Database)</div>
+            <div className="font-semibold text-zinc-900 dark:text-zinc-100">Pengaturan Asisten</div>
             <select
               value={provider}
               onChange={(e) => {
@@ -240,35 +240,18 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
               }}
               className="field-input h-8 min-h-0 text-xs"
             >
-              <option value="gemini">Google Gemini AI (Disarankan · Paham Data Live)</option>
-              <option value="openai">OpenAI / Compatible API</option>
-              <option value="builtin">Mode Lokal (Tanpa AI · Offline)</option>
+              <option value="gemini">Gemini AI</option>
+              <option value="openai">OpenAI / Compatible</option>
+              <option value="builtin">Mode Offline</option>
             </select>
 
             {provider !== "builtin" && (
               <div className="space-y-2">
-                {provider === "gemini" && (
-                  <div className={`rounded-md border px-2.5 py-2 text-[11px] leading-relaxed ${serverConfigured ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-zinc-200 bg-white text-zinc-600"}`}>
-                    {serverConfigured ? (
-                      <>
-                        <span className="font-semibold">API Key Server Aktif:</span> Gemini sudah siap dipakai langsung tanpa menempel kunci lagi. Kolom di bawah opsional jika ingin mengganti kunci sementara.
-                      </>
-                    ) : (
-                      <>
-                        <span className="font-medium text-zinc-900">Gratis (Free Tier):</span> buat API Key di{" "}
-                        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="text-brand-900 font-semibold underline">
-                          Google AI Studio
-                        </a>
-                        , lalu tempel di bawah (atau pasang secret <code className="font-mono">GEMINI_API_KEY</code> di Cloudflare Workers).
-                      </>
-                    )}
-                  </div>
-                )}
                 <input
                   type="password"
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
-                  placeholder={serverConfigured && provider === "gemini" ? "Opsional: biarkan kosong untuk pakai API Key Server" : "Tempel API Key (tersimpan lokal di browser ini)"}
+                  placeholder="API Key (opsional)"
                   className="field-input h-8 min-h-0 text-xs"
                 />
                 {provider === "gemini" ? (
@@ -283,14 +266,14 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
                       type="text"
                       value={customModel}
                       onChange={(e) => setCustomModel(e.target.value)}
-                      placeholder="Model (mis: gpt-4o-mini)"
+                      placeholder="Model"
                       className="field-input h-8 min-h-0 text-xs"
                     />
                     <input
                       type="url"
                       value={endpoint}
                       onChange={(e) => setEndpoint(e.target.value)}
-                      placeholder="Endpoint khusus (opsional, untuk OpenAI-compatible)"
+                      placeholder="Endpoint (opsional)"
                       className="field-input h-8 min-h-0 text-xs"
                     />
                   </>

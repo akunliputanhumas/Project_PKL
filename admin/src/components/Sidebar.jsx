@@ -66,7 +66,7 @@ export default function Sidebar({
             </div>
             <div className="min-w-0 leading-tight">
               <span className="block text-[13.5px] font-bold tracking-tight text-[#0F2942] dark:text-slate-50 truncate">
-                Panel Humas
+                Divisi Humas
               </span>
               <span className="block text-[10.5px] font-medium text-slate-500 dark:text-[#E5BE67] truncate">
                 DPRD Kab. Brebes

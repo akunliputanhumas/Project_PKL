@@ -105,7 +105,7 @@ export default function AuthLoginScreen({ authState, branding, theme = "light", 
             <h1 id="auth-lock-heading" className="text-base font-bold text-[#0F2942] dark:text-slate-50 truncate">
               {branding?.orgName || "DPRD Kabupaten Brebes"}
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Panel Admin Sekretariat</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Divisi Humas</p>
           </div>
         </div>
 

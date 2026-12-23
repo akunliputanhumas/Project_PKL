@@ -48,10 +48,10 @@ function normalizeFonnteTarget(raw) {
 function formatFonnteError(raw, fallback) {
   const msg = String(raw || "").trim();
   if (/disconnected\s+device/i.test(msg)) {
-    return "Perangkat WhatsApp di Fonnte sedang terputus (disconnected). Buka md.fonnte.com → menu Device → klik Connect lalu scan ulang QR WhatsApp di HP.";
+    return "Perangkat WhatsApp sedang terputus. Hubungkan kembali perangkat lalu coba lagi.";
   }
   if (/invalid\s+token/i.test(msg)) {
-    return "Token Perangkat Fonnte tidak valid. Salin ulang Device Token dari menu Device di md.fonnte.com.";
+    return "Token perangkat WhatsApp tidak valid.";
   }
   return msg || fallback;
 }
@@ -90,7 +90,7 @@ export async function onRequestPost(context) {
   const fonnteToken = String(body.token || env.FONNTE_TOKEN || "").trim();
   if (fonnteToken.length < 8 || fonnteToken.length > 200) {
     return jsonResponse(
-      { error: "Token Perangkat Fonnte belum diatur. Tempel token di Pengaturan atau pasang secret FONNTE_TOKEN di Cloudflare Workers." },
+      { error: "Token perangkat WhatsApp belum diatur." },
       400
     );
   }

@@ -64,7 +64,7 @@ export async function onRequestGet(context) {
   const { request, env } = context;
   const cfg = getGowaEnv(env);
   if (!cfg.baseUrl || !cfg.firebaseApiKey) {
-    return jsonResponse({ error: "Konfigurasi server GOWA belum lengkap (GOWA_BASE_URL / FIREBASE_WEB_API_KEY)." }, 503);
+    return jsonResponse({ error: "Konfigurasi layanan WhatsApp belum lengkap." }, 503);
   }
 
   const token = extractBearer(request);
@@ -122,7 +122,7 @@ export async function onRequestPost(context) {
   const { request, env } = context;
   const cfg = getGowaEnv(env);
   if (!cfg.baseUrl || !cfg.firebaseApiKey) {
-    return jsonResponse({ error: "Konfigurasi server GOWA belum lengkap (GOWA_BASE_URL / FIREBASE_WEB_API_KEY)." }, 503);
+    return jsonResponse({ error: "Konfigurasi layanan WhatsApp belum lengkap." }, 503);
   }
 
   const token = extractBearer(request);
