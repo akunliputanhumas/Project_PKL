@@ -1,7 +1,10 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 export default function Footer({ lastUpdated, brandingLogoUrl = "", showAgendaNav = true, onNavigate }) {
   const [logoError, setLogoError] = useState(false);
+  useEffect(() => {
+    setLogoError(false);
+  }, [brandingLogoUrl]);
   const logoSrc = brandingLogoUrl && !logoError ? brandingLogoUrl : "./logo-dprd-brebes.svg";
   const updatedText = lastUpdated
     ? `Diperbarui ${String(lastUpdated.getHours()).padStart(2, "0")}:${String(lastUpdated.getMinutes()).padStart(2, "0")} WIB`

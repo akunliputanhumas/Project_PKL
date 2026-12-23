@@ -522,19 +522,6 @@ class FirebaseFirestoreClient {
       this._realtimeUnsubs.push(unsubWa);
     }
 
-    if (typeof handlers.onChatbotConfig === "function") {
-      const unsubCb = onSnapshot(
-        doc(db, "pengaturan_operasional", "chatbot"),
-        (snap) => {
-          if (snap.exists()) {
-            handlers.onChatbotConfig(snap.data() || {});
-          }
-        },
-        () => {}
-      );
-      this._realtimeUnsubs.push(unsubCb);
-    }
-
     return () => this.stopRealtime();
   }
 
@@ -827,34 +814,6 @@ class FirebaseFirestoreClient {
     };
     try {
       await setDoc(doc(db, "pengaturan_operasional", "whatsapp"), docPayload, { merge: false });
-      return { ok: true, synced: true };
-    } catch (err) {
-      const code = String(err?.code || "");
-      if (code.includes("permission-denied") || /insufficient permissions/i.test(err?.message || "")) {
-        return { ok: true, synced: false, permissionDenied: true };
-      }
-      throw err;
-    }
-  }
-
-  async saveChatbotConfig(rawCfg, cfg) {
-    const { db } = await this._ensureDb(rawCfg);
-    const provider = ["gemini", "openai", "builtin"].includes(cfg?.provider) ? cfg.provider : "gemini";
-    const cleanKey = String(cfg?.apiKey || "").trim().replace(/\s+/g, "").slice(0, 300);
-    const cleanModel = String(cfg?.model || "").trim().replace(/\s+/g, "").slice(0, 120);
-    const rawEndpoint = String(cfg?.endpoint || "").trim().replace(/\/+$/g, "").slice(0, 300);
-    const safeEndpoint = /^https?:\/\/[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(:[0-9]{1,5})?([/?#][^\s]*)?$/i.test(rawEndpoint)
-      ? rawEndpoint
-      : "";
-    const docPayload = {
-      provider,
-      apiKey: cleanKey,
-      model: cleanModel,
-      endpoint: safeEndpoint,
-      updatedAt: new Date().toISOString()
-    };
-    try {
-      await setDoc(doc(db, "pengaturan_operasional", "chatbot"), docPayload, { merge: false });
       return { ok: true, synced: true };
     } catch (err) {
       const code = String(err?.code || "");

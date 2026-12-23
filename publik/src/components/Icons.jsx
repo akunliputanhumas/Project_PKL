@@ -24,6 +24,7 @@ import {
   Play,
   Search,
   Share2,
+  SlidersHorizontal,
   Sun,
   UserCheck,
   X
@@ -54,6 +55,7 @@ export {
   Play,
   Search,
   Share2,
+  SlidersHorizontal,
   Sun,
   UserCheck,
   X

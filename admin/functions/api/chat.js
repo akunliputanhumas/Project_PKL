@@ -53,11 +53,9 @@ export async function onRequestGet(context) {
     return jsonResponse({ error: "Sesi operator tidak valid atau telah berakhir." }, 401);
   }
   const hasServerKey = String(env.GEMINI_API_KEY || "").trim().length >= 10;
-  return jsonResponse({
-    ok: true,
-    serverConfigured: hasServerKey,
-    defaultModel: normalizeGeminiModel(env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL)
-  }, 200);
+  const model = normalizeGeminiModel(env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL);
+  console.info("[api/chat] status check", { configured: hasServerKey, model });
+  return jsonResponse({ ok: true }, 200);
 }
 
 async function callGeminiWithFallback({ apiKey, model, systemPrompt, history, message }) {
@@ -101,7 +99,8 @@ async function callGeminiWithFallback({ apiKey, model, systemPrompt, history, me
         .join("")
         .trim();
       if (!text) {
-        return { ok: false, status: 502, error: "Respons dari Gemini API kosong." };
+        console.error("[api/chat] empty response from model", { model: modelName });
+        return { ok: false, status: 502, error: "Layanan asisten tidak memberikan jawaban. Silakan coba lagi." };
       }
       return { ok: true, text, modelUsed: modelName };
     }
@@ -109,33 +108,27 @@ async function callGeminiWithFallback({ apiKey, model, systemPrompt, history, me
     lastStatus = res.status;
     const errJson = await res.json().catch(() => null);
     lastReason = String(errJson?.error?.message || "").trim();
+    console.warn("[api/chat] model attempt failed", { model: modelName, status: lastStatus, reason: lastReason.slice(0, 180) });
 
-    if (res.status === 404 || res.status === 503) {
+    if (res.status === 404 || res.status === 429 || res.status === 503) {
       continue;
     }
     break;
   }
 
+  console.error("[api/chat] all models failed", { status: lastStatus, reason: lastReason.slice(0, 220) });
+
   if (lastStatus === 429) {
     return {
       ok: false,
       status: 429,
-      error: "Batas permintaan gratis Gemini API tercapai sementara (429). Tunggu beberapa detik lalu coba lagi."
-    };
-  }
-  if (lastStatus === 400 || lastStatus === 401 || lastStatus === 403) {
-    return {
-      ok: false,
-      status: lastStatus,
-      error: `API Key Gemini ditolak (${lastStatus}). ${lastReason ? lastReason.slice(0, 180) : "Periksa API Key Anda di Pengaturan Chatbot."}`
+      error: "Asisten sedang sibuk karena batas pemakaian sementara. Tunggu beberapa detik lalu coba lagi."
     };
   }
   return {
     ok: false,
     status: lastStatus >= 400 ? lastStatus : 502,
-    error: lastReason
-      ? `Gemini API gagal (${lastStatus}): ${lastReason.slice(0, 200)}`
-      : `Gemini API tidak merespons (HTTP ${lastStatus}).`
+    error: "Layanan asisten sedang mengalami gangguan sementara. Silakan coba beberapa saat lagi."
   };
 }
 
@@ -149,10 +142,9 @@ export async function onRequestPost(context) {
 
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {
-    return jsonResponse({ error: "Payload permintaan chatbot tidak valid." }, 400);
+    return jsonResponse({ error: "Permintaan tidak valid." }, 400);
   }
 
-  const provider = String(body.provider || "gemini").trim().toLowerCase();
   const message = String(body.message || "").trim();
   if (!message) {
     return jsonResponse({ error: "Pesan tidak boleh kosong." }, 400);
@@ -160,58 +152,19 @@ export async function onRequestPost(context) {
   const systemPrompt = String(body.systemPrompt || "").trim();
   const history = Array.isArray(body.history) ? body.history : [];
 
-  if (provider === "openai") {
-    const apiKey = String(body.apiKey || "").trim();
-    if (apiKey.length < 8) {
-      return jsonResponse({ error: "Masukkan API Key OpenAI terlebih dahulu." }, 400);
-    }
-    const base = String(body.endpoint || "https://api.openai.com/v1").trim().replace(/\/+$/, "");
-    if (!/^https:\/\/[^\s]+$/i.test(base)) {
-      return jsonResponse({ error: "Endpoint OpenAI harus diawali https://." }, 400);
-    }
-    const recent = history.slice(-10);
-    const res = await fetch(`${base}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`
-      },
-      body: JSON.stringify({
-        model: String(body.model || "gpt-4o-mini").trim(),
-        messages: [
-          { role: "system", content: systemPrompt.slice(0, 48000) },
-          ...recent.map((m) => ({
-            role: m.role === "user" ? "user" : "assistant",
-            content: String(m.text || "").slice(0, 4000)
-          })),
-          { role: "user", content: message.slice(0, 4000) }
-        ]
-      })
-    });
-    if (!res.ok) {
-      const errJson = await res.json().catch(() => null);
-      const errMsg = errJson?.error?.message || `API OpenAI gagal (${res.status}).`;
-      return jsonResponse({ error: errMsg }, res.status >= 400 && res.status < 500 ? res.status : 502);
-    }
-    const json = await res.json().catch(() => null);
-    const text = String(json?.choices?.[0]?.message?.content || "").trim();
-    if (!text) return jsonResponse({ error: "Respons API OpenAI kosong." }, 502);
-    return jsonResponse({ ok: true, text, modelUsed: String(body.model || "gpt-4o-mini"), source: "openai" }, 200);
-  }
-
-  const clientKey = String(body.apiKey || "").trim();
   const serverKey = String(env.GEMINI_API_KEY || "").trim();
-  const activeKey = clientKey || serverKey;
-  if (activeKey.length < 10) {
+  const model = normalizeGeminiModel(env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL);
+  if (serverKey.length < 10) {
+    console.error("[api/chat] backend key not configured", { configured: false, model });
     return jsonResponse(
-      { error: "API Key layanan AI belum diatur." },
-      400
+      { error: "Layanan asisten sedang tidak tersedia sementara. Silakan coba beberapa saat lagi." },
+      503
     );
   }
 
   const result = await callGeminiWithFallback({
-    apiKey: activeKey,
-    model: body.model || env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL,
+    apiKey: serverKey,
+    model,
     systemPrompt,
     history,
     message
@@ -221,10 +174,9 @@ export async function onRequestPost(context) {
     return jsonResponse({ error: result.error }, result.status);
   }
 
+  console.info("[api/chat] reply ok", { model: result.modelUsed, configured: true });
   return jsonResponse({
     ok: true,
-    text: result.text,
-    modelUsed: result.modelUsed,
-    source: clientKey ? "gemini-client" : "gemini-server"
+    text: result.text
   }, 200);
 }

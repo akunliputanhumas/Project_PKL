@@ -135,7 +135,27 @@ export default function App() {
     cylinderKomisi: "Semua"
   });
 
+  const [readProgress, setReadProgress] = useState(0);
   const mainRef = useRef(null);
+
+  useEffect(() => {
+    if (route.view !== "artikel") {
+      setReadProgress(0);
+      return undefined;
+    }
+    const updateProgress = () => {
+      const doc = document.documentElement;
+      const max = Math.max(1, doc.scrollHeight - doc.clientHeight);
+      setReadProgress(Math.min(100, Math.max(0, Math.round((window.scrollY / max) * 100))));
+    };
+    updateProgress();
+    window.addEventListener("scroll", updateProgress, { passive: true });
+    window.addEventListener("resize", updateProgress, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", updateProgress);
+      window.removeEventListener("resize", updateProgress);
+    };
+  }, [route.view, route.articleId]);
 
   useEffect(() => {
     initInspectProtection();
@@ -381,6 +401,7 @@ export default function App() {
         brandingLogoUrl={brandingLogoUrl}
         showAgendaNav={showAgendaPublik}
         theme={theme}
+        readProgress={route.view === "artikel" ? readProgress : null}
         onToggleTheme={toggleTheme}
         onNavigate={navigate}
         onOpenArticle={openArticlePage}
@@ -487,7 +508,12 @@ export default function App() {
         )}
       </main>
 
-      <Footer lastUpdated={lastUpdated} showAgendaNav={showAgendaPublik} onNavigate={navigate} />
+      <Footer
+        lastUpdated={lastUpdated}
+        brandingLogoUrl={brandingLogoUrl}
+        showAgendaNav={showAgendaPublik}
+        onNavigate={navigate}
+      />
     </div>
   );
 }

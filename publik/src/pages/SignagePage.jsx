@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   buildArticleExcerpt,
   compareDewanByJabatan,
@@ -37,9 +37,28 @@ export default function SignagePage({
   };
 
   const [clockText, setClockText] = useState(() => formatWibClockNow());
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const headerWrapRef = useRef(null);
   const [isFullscreen, setIsFullscreen] = useState(
     () => typeof document !== "undefined" && Boolean(document.fullscreenElement)
   );
+
+  useEffect(() => {
+    const el = headerWrapRef.current;
+    if (!el) return undefined;
+    const syncH = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      if (h > 0) setHeaderHeight(h);
+    };
+    syncH();
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(syncH);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener("resize", syncH, { passive: true });
+    return () => window.removeEventListener("resize", syncH);
+  }, []);
 
   useEffect(() => {
     document.title = "Layar TV Informasi — DPRD Kabupaten Brebes";
@@ -149,14 +168,16 @@ export default function SignagePage({
         isDark ? "bg-[#0B1120] text-slate-50" : "bg-[#F3F5F9] text-[#0F1E33]"
       }`}
     >
-      <div className="h-[3px] bg-gradient-to-r from-[#0F2942] via-[#C49A45] to-[#B91C1C]" aria-hidden="true" />
-      <header
-        className={`${
-          isDark
-            ? "bg-[#0F172A]/95 border-[#22324F] text-slate-50"
-            : "bg-white border-[#DCE2EC] text-[#0F1E33] shadow-sm"
-        } border-b px-3 sm:px-6 lg:px-8 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3`}
-      >
+      <div ref={headerWrapRef} className="fixed top-0 inset-x-0 z-40">
+        <div className="h-[3px] bg-gradient-to-r from-[#0F2942] via-[#C49A45] to-[#B91C1C]" aria-hidden="true" />
+        <header
+          id="signage-fixed-header"
+          className={`${
+            isDark
+              ? "bg-[#0F172A]/95 border-[#22324F] text-slate-50 shadow-[0_2px_18px_-4px_rgba(2,6,23,0.75)]"
+              : "bg-white/95 border-[#DCE2EC] text-[#0F1E33] shadow-sm"
+          } backdrop-blur-md border-b px-3 sm:px-6 lg:px-8 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3`}
+        >
         <div className="flex items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <img
@@ -277,6 +298,12 @@ export default function SignagePage({
           </div>
         </div>
       </header>
+      </div>
+      <div
+        aria-hidden="true"
+        className="w-full shrink-0 h-[112px] lg:h-[68px]"
+        style={headerHeight > 0 ? { height: `${headerHeight}px` } : undefined}
+      />
 
       <div className="flex-1 p-3 sm:p-5 space-y-4">
         {activeMeeting ? (

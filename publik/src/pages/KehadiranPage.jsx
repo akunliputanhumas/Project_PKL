@@ -13,7 +13,7 @@ import {
   safeHttpUrl
 } from "../utils.js";
 import { downloadPublicAttendancePdf } from "../pdf.js";
-import { Clock, FileText, MapPin, Search, X } from "../components/Icons.jsx";
+import { Clock, FileText, MapPin, Search, SlidersHorizontal, X } from "../components/Icons.jsx";
 import SpotlightCarousel from "../components/attendance/SpotlightCarousel.jsx";
 import SearchSuggestPortal, { rankSuggestions } from "../components/SearchSuggestPortal.jsx";
 
@@ -31,6 +31,7 @@ export default function KehadiranPage({
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
   const [pdfLabel, setPdfLabel] = useState("Unduh PDF");
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const suppressFocusRef = useRef(false);
 
   const hasMeeting = meetings.length > 0;
@@ -74,6 +75,7 @@ export default function KehadiranPage({
   const selKomisi = komisiList.includes(absensiState.komisi) ? absensiState.komisi : "Semua";
   const selFraksi = fraksiList.includes(absensiState.fraksi) ? absensiState.fraksi : "Semua";
   const selDapil = dapilList.includes(absensiState.dapil) ? absensiState.dapil : "Semua";
+  const activeDropdownCount = [selKomisi, selFraksi, selDapil].filter((v) => v !== "Semua").length;
   const q = absensiState.search.trim();
 
   const filteredRows = useMemo(() => {
@@ -186,17 +188,17 @@ export default function KehadiranPage({
 
   return (
     <>
-      <section data-gsap-hero className="mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-[#DCE2EC]">
+      <section data-gsap-hero className="mb-4 sm:mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-3 sm:gap-4 pb-3 sm:pb-4 border-b border-[#DCE2EC]">
         <div>
-          <h1 className="font-serif text-[26px] sm:text-[30px] font-bold text-[#0F1E33] tracking-tight leading-tight">
+          <h1 className="font-serif text-[22px] sm:text-[30px] font-bold text-[#0F1E33] tracking-tight leading-tight">
             Daftar Hadir Anggota DPRD Kabupaten Brebes
           </h1>
         </div>
 
         {hasMeeting && activeMeeting && (
-          <div className="w-full lg:w-[460px] flex flex-col sm:flex-row sm:items-end gap-2">
+          <div className="w-full lg:w-[460px] flex flex-row items-end gap-2">
             <div className="flex-1 min-w-0">
-              <label htmlFor="meeting-selector" className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+              <label htmlFor="meeting-selector" className="block text-[10.5px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
                 Agenda Rapat
               </label>
               <select
@@ -216,28 +218,30 @@ export default function KehadiranPage({
               type="button"
               id="publik-attendance-pdf-btn"
               onClick={handleDownloadPdf}
-              className="btn-secondary shrink-0 h-[36px] text-xs whitespace-nowrap"
+              className="btn-secondary shrink-0 h-[36px] px-2.5 sm:px-3 text-xs whitespace-nowrap"
+              title="Unduh Daftar Hadir PDF"
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>{pdfLabel}</span>
+              <span className="hidden sm:inline">{pdfLabel}</span>
+              <span className="sm:hidden">{pdfLabel === "Unduh PDF" ? "PDF" : pdfLabel}</span>
             </button>
           </div>
         )}
       </section>
 
       {activeMeeting && (
-        <section data-gsap-hero className="panel-card p-5 mb-5 border-l-4 border-l-[#0F2942] dark:border-l-[#E5BE67]">
+        <section data-gsap-hero className="panel-card p-3.5 sm:p-5 mb-4 sm:mb-5 border-l-4 border-l-[#0F2942] dark:border-l-[#E5BE67]">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 mb-1.5">
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-bold bg-[#0F2942] text-white dark:bg-[#E5BE67] dark:text-[#0B1120]">
+            <div className="flex flex-wrap items-center gap-2 mb-1">
+              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10.5px] font-bold bg-[#0F2942] text-white dark:bg-[#E5BE67] dark:text-[#0B1120]">
                 {activeMeeting.jenisRapat}
               </span>
               <span className="font-mono text-xs text-slate-500 tabular-nums">{formatDateLong(activeMeeting.tanggal)}</span>
             </div>
-            <h2 className="font-serif text-[20px] sm:text-[22px] font-bold text-[#0F1E33] leading-snug">
+            <h2 className="font-serif text-[17px] sm:text-[22px] font-bold text-[#0F1E33] leading-snug">
               {activeMeeting.judulRapat}
             </h2>
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
               <span className="inline-flex items-center gap-1.5 tabular-nums">
                 <Clock className="w-3.5 h-3.5 text-[#B91C1C]" />
                 {formatTimeWib(activeMeeting.waktu)}
@@ -251,56 +255,72 @@ export default function KehadiranPage({
         </section>
       )}
 
-      <section className="panel-card p-3.5 sm:p-4 mb-5">
+      <section className="panel-card p-3 sm:p-4 mb-4 sm:mb-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 sm:gap-3">
-          <div className={`lg:col-span-3 relative ${suggestOpen ? "z-[46]" : ""}`}>
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-              <Search className="w-4 h-4" />
-            </span>
-            <input
-              ref={inputRef}
-              id="absensi-search"
-              type="search"
-              maxLength={120}
-              value={absensiState.search}
-              aria-expanded={suggestOpen}
-              onFocus={() => {
-                if (suppressFocusRef.current) {
-                  suppressFocusRef.current = false;
-                  return;
-                }
-                setSuggestOpen(true);
-              }}
-              onClick={() => setSuggestOpen(true)}
-              onChange={(e) => {
-                onChangeAbsensi({ search: e.target.value.slice(0, 120) });
-                setSuggestOpen(true);
-                setActiveIdx(-1);
-              }}
-              onKeyDown={handleKeyDown}
-              placeholder="Cari nama atau jabatan..."
-              className="field-input pl-9 pr-9"
-            />
-            {absensiState.search.trim() && (
-              <button
-                type="button"
-                id="absensi-search-clear"
-                aria-label="Hapus pencarian anggota dewan"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  onChangeAbsensi({ search: "" });
-                  setSuggestOpen(false);
-                  suppressFocusRef.current = true;
-                  inputRef.current?.focus({ preventScroll: true });
-                  suppressFocusRef.current = false;
+          <div className={`sm:col-span-2 lg:col-span-3 flex items-center gap-2 ${suggestOpen ? "relative z-[46]" : ""}`}>
+            <div className="relative flex-1 min-w-0">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                <Search className="w-4 h-4" />
+              </span>
+              <input
+                ref={inputRef}
+                id="absensi-search"
+                type="search"
+                maxLength={120}
+                value={absensiState.search}
+                aria-expanded={suggestOpen}
+                onFocus={() => {
+                  if (suppressFocusRef.current) {
+                    suppressFocusRef.current = false;
+                    return;
+                  }
+                  setSuggestOpen(true);
                 }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
+                onClick={() => setSuggestOpen(true)}
+                onChange={(e) => {
+                  onChangeAbsensi({ search: e.target.value.slice(0, 120) });
+                  setSuggestOpen(true);
+                  setActiveIdx(-1);
+                }}
+                onKeyDown={handleKeyDown}
+                placeholder="Cari nama atau jabatan..."
+                className="field-input pl-9 pr-9"
+              />
+              {absensiState.search.trim() && (
+                <button
+                  type="button"
+                  id="absensi-search-clear"
+                  aria-label="Hapus pencarian anggota dewan"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    onChangeAbsensi({ search: "" });
+                    setSuggestOpen(false);
+                    suppressFocusRef.current = true;
+                    inputRef.current?.focus({ preventScroll: true });
+                    suppressFocusRef.current = false;
+                  }}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              id="absensi-mobile-filter-btn"
+              aria-expanded={mobileFilterOpen}
+              onClick={() => setMobileFilterOpen((v) => !v)}
+              className={`sm:hidden inline-flex items-center gap-1.5 h-[36px] px-2.5 rounded-md border text-xs font-semibold shrink-0 transition-colors ${
+                mobileFilterOpen || activeDropdownCount > 0
+                  ? "bg-[#0F2942] border-[#0F2942] text-white dark:bg-[#E5BE67] dark:border-[#E5BE67] dark:text-[#0B1120]"
+                  : "bg-white border-[#DCE2EC] text-[#0F2942] dark:bg-[#162238] dark:border-[#263858] dark:text-slate-100"
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Filter{activeDropdownCount > 0 ? ` (${activeDropdownCount})` : ""}</span>
+            </button>
           </div>
-          <div className="lg:col-span-3">
+          <div className={`${mobileFilterOpen ? "block" : "hidden"} sm:block lg:col-span-3`}>
             <select
               id="absensi-komisi"
               aria-label="Filter Komisi"
@@ -313,7 +333,7 @@ export default function KehadiranPage({
               ))}
             </select>
           </div>
-          <div className="lg:col-span-3">
+          <div className={`${mobileFilterOpen ? "block" : "hidden"} sm:block lg:col-span-3`}>
             <select
               id="absensi-fraksi"
               aria-label="Filter Fraksi"
@@ -326,7 +346,7 @@ export default function KehadiranPage({
               ))}
             </select>
           </div>
-          <div className="lg:col-span-3">
+          <div className={`${mobileFilterOpen ? "block" : "hidden"} sm:block lg:col-span-3`}>
             <select
               id="absensi-dapil"
               aria-label="Filter Dapil"

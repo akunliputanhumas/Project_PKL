@@ -1,4 +1,4 @@
-import { getChatbotConfig, setServerGeminiMeta, DEFAULT_GEMINI_MODEL } from "./config.js";
+import { clearLegacyChatbotStorage } from "./config.js";
 import { htmlToPlainText, countWords } from "../editor/sanitize.js";
 
 const ID_DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
@@ -16,26 +16,6 @@ function fmtDate(iso) {
 
 function esc(s) {
   return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-export async function checkServerGeminiStatus(store) {
-  try {
-    const authToken = await store?.getOperatorAuthToken?.();
-    if (!authToken) return { serverConfigured: false, defaultModel: DEFAULT_GEMINI_MODEL };
-    const res = await fetch("/api/chat", {
-      method: "GET",
-      headers: { Authorization: `Bearer ${authToken}` }
-    });
-    if (!res.ok) return { serverConfigured: false, defaultModel: DEFAULT_GEMINI_MODEL };
-    const data = await res.json().catch(() => null);
-    return setServerGeminiMeta({
-      checked: true,
-      serverConfigured: Boolean(data?.serverConfigured),
-      defaultModel: String(data?.defaultModel || DEFAULT_GEMINI_MODEL)
-    });
-  } catch {
-    return { serverConfigured: false, defaultModel: DEFAULT_GEMINI_MODEL };
-  }
 }
 
 function buildLiveDatabaseSnapshot(store, composerCtx) {
@@ -124,16 +104,16 @@ function buildLiveDatabaseSnapshot(store, composerCtx) {
   }
 
   return [
-    "Anda adalah Chatbot Redaksi AI resmi Bagian Humas Sekretariat DPRD Kabupaten Brebes.",
+    "Anda adalah Chatbot Redaksi resmi Divisi Humas Sekretariat DPRD Kabupaten Brebes.",
     "Aturan utama:",
     "1. Jawab dalam Bahasa Indonesia yang jelas, natural, profesional, dan langsung siap dipakai kerja redaksi.",
     "2. Seluruh data di bawah adalah DATA LIVE REAL-TIME langsung dari sistem operasional saat pesan ini dikirim.",
     "3. WAJIB gunakan data live di bawah untuk fakta nama anggota DPRD, jabatan, komisi, fraksi, dapil, jadwal liputan, berita, tim peliput, rapat, dan kehadiran. JANGAN pernah mengarang nama, angka, atau jadwal yang tidak ada di data live.",
-    "4. Jika data yang ditanyakan memang kosong atau belum tercatat di database live, sampaikan dengan jujur.",
+    "4. Jika data yang ditanyakan memang kosong atau belum tercatat, sampaikan dengan jujur.",
     "5. Bila diminta menulis/menyunting berita, gunakan gaya jurnalistik resmi DPRD (piramida terbalik, dateline BREBES — ...) yang selaras dengan fakta database dan draf editor.",
     "",
     `Waktu sistem sekarang: ${fmtDate(todayIso)} (${todayIso})`,
-    `Statistik Live Database: ${dewan.length} Anggota DPRD aktif | ${scheduled.length} Jadwal Liputan Terjadwal | ${published.length} Berita Terpublikasi | ${rapat.length} Agenda Rapat | ${peliput.length} Tim Peliput`,
+    `Statistik Live: ${dewan.length} Anggota DPRD aktif | ${scheduled.length} Jadwal Liputan Terjadwal | ${published.length} Berita Terpublikasi | ${rapat.length} Agenda Rapat | ${peliput.length} Tim Peliput`,
     "",
     "=== PIMPINAN DPRD KABUPATEN BREBES ===",
     pimpinan.length ? pimpinan.join("\n") : "(belum ada data pimpinan)",
@@ -157,10 +137,10 @@ function buildLiveDatabaseSnapshot(store, composerCtx) {
   ].join("\n");
 }
 
-async function callChatProxy({ cfg, message, history, systemPrompt, store }) {
+async function callChatProxy({ message, history, systemPrompt, store }) {
   const authToken = await store?.getOperatorAuthToken?.();
   if (!authToken) {
-    throw new Error("Sesi autentikasi admin diperlukan untuk menggunakan Chatbot AI.");
+    throw new Error("Sesi autentikasi diperlukan. Silakan login ulang.");
   }
   const res = await fetch("/api/chat", {
     method: "POST",
@@ -169,10 +149,6 @@ async function callChatProxy({ cfg, message, history, systemPrompt, store }) {
       Authorization: `Bearer ${authToken}`
     },
     body: JSON.stringify({
-      provider: cfg.provider,
-      apiKey: cfg.apiKey,
-      model: cfg.model,
-      endpoint: cfg.endpoint,
       message,
       history: (history || []).slice(-10),
       systemPrompt
@@ -180,146 +156,24 @@ async function callChatProxy({ cfg, message, history, systemPrompt, store }) {
   });
   const data = await res.json().catch(() => null);
   if (!res.ok || !data?.ok) {
-    throw new Error(data?.error || `Layanan Chatbot AI gagal (HTTP ${res.status}).`);
+    throw new Error(data?.error || "Layanan asisten sedang mengalami gangguan sementara.");
   }
   return data;
 }
 
-function findMatchingDewan(query, dewanList) {
-  const q = String(query || "").toLowerCase();
-  const active = dewanList.filter((d) => d && d.aktif !== false);
-
-  const komisiMatch = q.match(/komisi\s*(iv|iii|ii|i|1|2|3|4)\b/i);
-  if (komisiMatch) {
-    const map = { "1": "komisi i", "2": "komisi ii", "3": "komisi iii", "4": "komisi iv" };
-    const key = map[komisiMatch[1].toLowerCase()] || `komisi ${komisiMatch[1].toLowerCase()}`;
-    const inKomisi = active.filter((d) => String(d.komisi || "").toLowerCase().startsWith(key));
-    if (/ketua/.test(q)) {
-      return inKomisi.filter((d) => /ketua/i.test(d.jabatan || ""));
-    }
-    return inKomisi;
-  }
-
-  if (/pimpinan\s+dprd|ketua\s+dprd|wakil\s+ketua\s+dprd/.test(q)) {
-    const leaders = active.filter((d) => /ketua dprd/i.test(d.jabatan || ""));
-    if (/wakil/.test(q)) return leaders.filter((d) => /wakil/i.test(d.jabatan || ""));
-    if (/ketua\s+dprd/.test(q) && !/pimpinan/.test(q)) return leaders.filter((d) => /^ketua dprd/i.test(d.jabatan || ""));
-    return leaders;
-  }
-
-  const fraksiMatch = q.match(/fraksi\s+([a-z\s-]+)/i);
-  if (fraksiMatch) {
-    const fk = fraksiMatch[1].replace(/\?.*$/, "").trim();
-    if (fk.length >= 2) {
-      return active.filter((d) => String(d.fraksi || "").toLowerCase().includes(fk));
-    }
-  }
-
-  const stop = new Set(["siapa", "anggota", "dewan", "dprd", "brebes", "cari", "nama", "fraksi", "komisi", "dari", "yang", "apa", "di", "itu", "tolong", "tampilkan", "daftar"]);
-  const tokens = q.replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((t) => t.length >= 3 && !stop.has(t));
-  if (tokens.length > 0) {
-    return active.filter((d) => {
-      const hay = `${d.nama} ${d.jabatan} ${d.komisi} ${d.fraksi}`.toLowerCase();
-      return tokens.every((t) => hay.includes(t));
-    });
-  }
-  return [];
-}
-
-function runBuiltInAssistant(message, store, composerCtx) {
-  const raw = String(message || "").trim();
-  const q = raw.toLowerCase();
-  const dewanList = store?.getDewan?.() || [];
-  const items = store?.getItems?.() || [];
-  const draft = composerCtx?.isOpen ? composerCtx.getDraft() : null;
+export async function askRedaksiChatbot({ message, history = [], store, composerContext = null }) {
+  clearLegacyChatbotStorage();
+  const systemPrompt = buildLiveDatabaseSnapshot(store, composerContext);
+  const res = await callChatProxy({ message, history, systemPrompt, store });
+  const reply = res.text;
   const actions = [];
-
-  if (/(cek|review|evaluasi|periksa|kelengkapan|kurang).*(naskah|berita|draf|tulisan|artikel)|kelengkapan/.test(q)) {
-    if (!draft) {
-      return {
-        text: "Buka halaman Tulis atau Sunting Berita terlebih dahulu agar saya bisa memeriksa isi naskah Anda.",
-        actions: []
-      };
-    }
-    const plain = htmlToPlainText(draft.isiBeritaHtml || "");
-    const words = countWords(draft.isiBeritaHtml || "");
-    const issues = [];
-    const passed = [];
-    if ((draft.judul || "").trim().length < 8) issues.push("Judul berita belum diisi atau masih terlalu singkat.");
-    else passed.push(`Judul sudah terisi (${draft.judul.trim().length} karakter).`);
-
-    if (!draft.thumbnailUrl) issues.push("Foto utama belum diunggah (wajib untuk publikasi).");
-    else passed.push("Foto utama sudah terpasang.");
-
-    if (words < 40) issues.push(`Isi naskah baru ${words} kata. Idealnya minimal 80–150 kata untuk berita kegiatan.`);
-    else passed.push(`Panjang naskah ${words} kata (±${Math.max(1, Math.ceil(words / 180))} menit baca).`);
-
-    if (!/^brebes\s*[—–-]/i.test(plain)) issues.push("Belum memakai dateline kota di awal paragraf (contoh: BREBES — ...).");
-    if (!/<blockquote/i.test(draft.isiBeritaHtml || "") && !/[“"]/.test(plain)) {
-      issues.push("Belum ada kutipan langsung narasumber/pimpinan rapat.");
-    }
-    if (!draft.penulis || !draft.editor) issues.push("Nama Penulis atau Editor di panel kanan belum lengkap.");
-
-    const lines = [
-      issues.length === 0
-        ? "Naskah Anda sudah lengkap dan siap dipratinjau untuk publikasi."
-        : `Hasil pemeriksaan naskah (${words} kata):`,
-      ...issues.map((x) => `• Perlu dilengkapi: ${x}`),
-      ...passed.slice(0, 3).map((x) => `✓ ${x}`)
-    ];
-    return { text: lines.join("\n"), actions: [] };
+  if (composerContext?.isOpen && reply.length >= 25) {
+    const html = reply
+      .split(/\n{2,}/)
+      .map((p) => `<p>${esc(p.trim()).replace(/\n/g, "<br>")}</p>`)
+      .join("");
+    actions.push({ type: "insert-html", label: "Sisipkan ke Naskah", value: html });
   }
-
-  if (/(jadwal|agenda|liputan).*(hari ini|besok|minggu|terdekat|aktif|mendatang)|daftar\s+jadwal/.test(q)) {
-    const today = new Date().toISOString().slice(0, 10);
-    const upcoming = items
-      .filter((it) => it.status !== "Publikasi" && (it.tanggal || "") >= today)
-      .sort((a, b) => `${a.tanggal} ${a.waktu}`.localeCompare(`${b.tanggal} ${b.waktu}`))
-      .slice(0, 6);
-    if (!upcoming.length) {
-      return { text: "Belum ada jadwal liputan terjadwal mulai hari ini ke depan.", actions: [] };
-    }
-    const listText = upcoming
-      .map((it, idx) => `${idx + 1}. ${it.judul} (${it.tanggal}, ${it.waktu || "-"} WIB · ${it.lokasi || "-"} · PIC: ${it.pic || "-"})`)
-      .join("\n");
-    return { text: `Jadwal liputan mendatang (${upcoming.length} agenda):\n${listText}`, actions: [] };
-  }
-
-  if (/(siapa|ketua|wakil|komisi|fraksi|anggota|dewan|cari)/.test(q)) {
-    const matched = findMatchingDewan(raw, dewanList);
-    if (matched.length > 0) {
-      const shown = matched.slice(0, 8);
-      const lines = shown.map((d) => `• ${d.nama} — ${d.jabatan || "Anggota"} (${d.komisi || "-"}, ${d.fraksi || "-"})`);
-      const more = matched.length > shown.length ? `\n...dan ${matched.length - shown.length} anggota lainnya.` : "";
-      return { text: `Ditemukan ${matched.length} anggota DPRD Kabupaten Brebes:\n${lines.join("\n")}${more}`, actions };
-    }
-  }
-
-  return {
-    text: "Layanan asisten belum terhubung. Lengkapi pengaturan API Key pada ikon pengaturan.",
-    actions: []
-  };
-}
-
-export async function askRedaksiChatbot({ message, history = [], store, composerContext = null, cfgOverride = null }) {
-  const cfg = cfgOverride || getChatbotConfig();
-
-  if (cfg.provider !== "builtin") {
-    const systemPrompt = buildLiveDatabaseSnapshot(store, composerContext);
-    const res = await callChatProxy({ cfg, message, history, systemPrompt, store });
-    const reply = res.text;
-    const actions = [];
-    if (composerContext?.isOpen && reply.length >= 25) {
-      const html = reply
-        .split(/\n{2,}/)
-        .map((p) => `<p>${esc(p.trim()).replace(/\n/g, "<br>")}</p>`)
-        .join("");
-      actions.push({ type: "insert-html", label: "Sisipkan ke Naskah", value: html });
-    }
-    actions.push({ type: "copy", label: "Salin", value: reply });
-    return { text: reply, actions, source: res.source || cfg.provider, modelUsed: res.modelUsed };
-  }
-
-  const local = runBuiltInAssistant(message, store, composerContext);
-  return { ...local, source: "builtin" };
+  actions.push({ type: "copy", label: "Salin", value: reply });
+  return { text: reply, actions };
 }

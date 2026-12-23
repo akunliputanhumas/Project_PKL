@@ -46,7 +46,7 @@
   article,
   h1,
   h2 {
-    scroll-margin-top: 84px;
+    scroll-margin-top: calc(var(--public-header-h, 112px) + 12px);
   }
 
   input[type="search"]::-webkit-search-cancel-button {

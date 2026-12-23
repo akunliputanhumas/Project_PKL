@@ -1,9 +1,8 @@
 import React, { useMemo, useRef, useState } from "react";
-import { AGENDA_SCHEDULE_BADGE } from "../constants.js";
 import { filterAndRankByQuery } from "../fuzzy.js";
 import { formatDateShort, formatTimeWib, getPublicAgendaStatus } from "../utils.js";
 import { Search, X } from "../components/Icons.jsx";
-import { CategoryPill } from "../components/Badges.jsx";
+import { AgendaStatusPill, CategoryPill } from "../components/Badges.jsx";
 import SearchSuggestPortal, { rankSuggestions } from "../components/SearchSuggestPortal.jsx";
 
 export default function AgendaPage({ upcoming, agendaState, onChangeAgenda, onOpenAgenda }) {
@@ -174,7 +173,6 @@ export default function AgendaPage({ upcoming, agendaState, onChangeAgenda, onOp
                 <tbody className="divide-y divide-slate-200 text-[13px]">
                   {filtered.map((item) => {
                     const agendaStatus = getPublicAgendaStatus(item);
-                    const sb = AGENDA_SCHEDULE_BADGE[agendaStatus] || AGENDA_SCHEDULE_BADGE.Mendatang;
                     return (
                       <tr
                         key={item.id}
@@ -198,12 +196,7 @@ export default function AgendaPage({ upcoming, agendaState, onChangeAgenda, onOp
                         </td>
                         <td className="py-3.5 px-4 align-top text-slate-700">{item.lokasi || "Gedung DPRD Kabupaten Brebes"}</td>
                         <td className="py-3.5 px-4 align-top">
-                          <span
-                            className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold border"
-                            style={{ background: sb.bg, color: sb.text, borderColor: sb.border }}
-                          >
-                            {sb.label}
-                          </span>
+                          <AgendaStatusPill status={agendaStatus} />
                         </td>
                       </tr>
                     );
@@ -214,7 +207,6 @@ export default function AgendaPage({ upcoming, agendaState, onChangeAgenda, onOp
             <div className="md:hidden divide-y divide-slate-200">
               {filtered.map((item) => {
                 const agendaStatus = getPublicAgendaStatus(item);
-                const sb = AGENDA_SCHEDULE_BADGE[agendaStatus] || AGENDA_SCHEDULE_BADGE.Mendatang;
                 return (
                   <article
                     key={item.id}
@@ -230,12 +222,7 @@ export default function AgendaPage({ upcoming, agendaState, onChangeAgenda, onOp
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <CategoryPill category={item.kategori} />
-                      <span
-                        className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border"
-                        style={{ background: sb.bg, color: sb.text, borderColor: sb.border }}
-                      >
-                        {sb.label}
-                      </span>
+                      <AgendaStatusPill status={agendaStatus} />
                     </div>
                     <h3 className="text-sm font-semibold text-slate-900 leading-snug">{item.judul}</h3>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 tabular-nums">

@@ -59,8 +59,9 @@ export function scrollToTopSmooth(instant = true) {
 
 export function scrollToElementSmooth(el) {
   if (!el) return;
+  const headerH = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--public-header-h"), 10) || 112;
   if (lenisInstance) {
-    lenisInstance.scrollTo(el, { offset: -84, duration: 0.85 });
+    lenisInstance.scrollTo(el, { offset: -(headerH + 14), duration: 0.85 });
     return;
   }
   el.scrollIntoView({ behavior: "smooth", block: "center" });

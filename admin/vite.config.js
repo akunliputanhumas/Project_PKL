@@ -1,10 +1,18 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { onRequestGet as onFonnteGet, onRequestPost as onFonntePost } from "./functions/api/fonnte.js";
 import { onRequestGet as onChatGet, onRequestPost as onChatPost } from "./functions/api/chat.js";
 
+const ADMIN_DIR = path.dirname(fileURLToPath(import.meta.url));
+const SKIP_HEADERS = new Set(["host", "connection", "keep-alive", "transfer-encoding", "upgrade", "content-length"]);
+
 function localApiProxyPlugin(localEnv) {
   const runtimeEnv = { ...process.env, ...localEnv };
+  const chatConfigured = String(runtimeEnv.GEMINI_API_KEY || "").trim().length >= 10;
+  const chatModel = String(runtimeEnv.GEMINI_MODEL || "gemini-3.5-flash-lite").trim();
+  const waConfigured = String(runtimeEnv.FONNTE_TOKEN || "").trim().length >= 8;
 
   const forwardToWorker = (handler, urlPath) => async (req, res, next) => {
     try {
@@ -15,6 +23,7 @@ function localApiProxyPlugin(localEnv) {
       }
       const headers = new Headers();
       for (const [k, v] of Object.entries(req.headers || {})) {
+        if (SKIP_HEADERS.has(k.toLowerCase())) continue;
         if (typeof v === "string") headers.set(k, v);
         else if (Array.isArray(v)) headers.set(k, v.join(", "));
       }
@@ -33,6 +42,7 @@ function localApiProxyPlugin(localEnv) {
   };
 
   const attach = (middlewares) => {
+    console.info(`[admin-backend] /api/chat configured=${chatConfigured} (model=${chatModel}) | /api/fonnte configured=${waConfigured}`);
     middlewares.use("/api/fonnte", (req, res, next) => {
       if (req.method === "GET") return forwardToWorker(onFonnteGet, "/api/fonnte")(req, res, next);
       if (req.method === "POST") return forwardToWorker(onFonntePost, "/api/fonnte")(req, res, next);
@@ -58,7 +68,7 @@ function localApiProxyPlugin(localEnv) {
 }
 
 export default defineConfig(({ mode }) => {
-  const localEnv = loadEnv(mode || "production", process.cwd(), "");
+  const localEnv = loadEnv(mode || "production", ADMIN_DIR, "");
   return {
     plugins: [react(), localApiProxyPlugin(localEnv)],
     base: "./",

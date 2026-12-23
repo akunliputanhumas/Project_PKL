@@ -32,7 +32,6 @@ export default function ArticleDetailPage({
   onOpenDewan,
   onNavigate
 }) {
-  const [readPct, setReadPct] = useState(0);
   const [shareStatus, setShareStatus] = useState("");
   const [dlLabel, setDlLabel] = useState("Unduh foto");
   const [downloading, setDownloading] = useState(false);
@@ -43,16 +42,6 @@ export default function ArticleDetailPage({
   useEffect(() => {
     if (item) trackPublicArticleView(item.id);
   }, [item]);
-
-  useEffect(() => {
-    const onScroll = () => {
-      const doc = document.documentElement;
-      const max = Math.max(1, doc.scrollHeight - doc.clientHeight);
-      setReadPct(Math.min(100, Math.max(0, Math.round((window.scrollY / max) * 100))));
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   if (!item) {
     const stillLoading = !loadedJadwal && syncStatus === "syncing";
@@ -108,8 +97,6 @@ export default function ArticleDetailPage({
 
   return (
     <>
-      <div id="read-progress-bar" className="fixed top-0 left-0 z-50 h-[3px] bg-red-700 transition-[width] duration-75" style={{ width: `${readPct}%` }} />
-
       <div className="news-sheet p-4 sm:p-7 lg:p-9">
         <div className="mb-5 pb-3 border-b border-zinc-200 flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E]">
           <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5">
@@ -161,15 +148,15 @@ export default function ArticleDetailPage({
                       href={waHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-[11.5px] font-semibold transition-colors"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] border border-emerald-200 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-emerald-900 dark:text-emerald-200 text-[11.5px] font-semibold transition-colors"
                     >
-                      <WhatsAppIcon className="w-3 h-3 text-emerald-700" />
+                      <WhatsAppIcon className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />
                       <span>WhatsApp</span>
                     </a>
                     <button
                       type="button"
                       onClick={() => scrollToElementSmooth(document.getElementById("article-share-section"))}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] border border-slate-200 bg-slate-50 hover:border-zinc-900 text-slate-700 text-[11.5px] font-semibold transition-colors"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] border border-slate-200 dark:border-[#263858] bg-slate-50 dark:bg-[#162238] hover:border-zinc-900 dark:hover:border-[#E5BE67] text-slate-700 dark:text-slate-200 text-[11.5px] font-semibold transition-colors"
                     >
                       <Share2 className="w-3 h-3" />
                       <span>Bagikan</span>
@@ -241,15 +228,15 @@ export default function ArticleDetailPage({
                       href={waHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] rounded-[2px] border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-semibold transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] rounded-[2px] border border-emerald-200 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-emerald-900 dark:text-emerald-200 text-xs font-semibold transition-colors"
                     >
-                      <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-700" />
+                      <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                       <span>WhatsApp</span>
                     </a>
                     <button
                       type="button"
                       onClick={handleCopyLink}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] rounded-[2px] border border-zinc-300 bg-white hover:border-zinc-900 text-[#14161A] text-xs font-semibold transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] rounded-[2px] border border-zinc-300 dark:border-[#263858] bg-white dark:bg-[#162238] hover:border-zinc-900 dark:hover:border-[#E5BE67] text-[#14161A] dark:text-slate-100 text-xs font-semibold transition-colors"
                     >
                       <Copy className="w-3.5 h-3.5" />
                       <span>Salin Tautan</span>
@@ -257,7 +244,7 @@ export default function ArticleDetailPage({
                   </div>
                 </div>
                 {shareStatus && (
-                  <div className="rounded-[2px] bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-medium text-emerald-900">
+                  <div className="rounded-[2px] bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-500/35 px-3 py-2 text-xs font-medium text-emerald-900 dark:text-emerald-200">
                     {shareStatus}
                   </div>
                 )}

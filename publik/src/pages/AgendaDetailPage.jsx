@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { AGENDA_SCHEDULE_BADGE } from "../constants.js";
 import { downloadPublicCalendarIcs, formatDateLong, formatTimeWib, getPublicAgendaStatus } from "../utils.js";
 import { ArrowLeft, Calendar } from "../components/Icons.jsx";
-import { CategoryPill } from "../components/Badges.jsx";
+import { AgendaStatusPill, CategoryPill } from "../components/Badges.jsx";
 import SidebarWidgets from "../components/SidebarWidgets.jsx";
 
 export default function AgendaDetailPage({
@@ -49,7 +48,6 @@ export default function AgendaDetailPage({
   }
 
   const agendaStatus = getPublicAgendaStatus(item);
-  const sb = AGENDA_SCHEDULE_BADGE[agendaStatus] || AGENDA_SCHEDULE_BADGE.Mendatang;
 
   const handleDownloadIcs = () => {
     if (downloadPublicCalendarIcs(item)) {
@@ -87,12 +85,7 @@ export default function AgendaDetailPage({
           <article className="panel-card p-6 sm:p-8 space-y-6">
             <div className="flex flex-wrap items-center gap-2">
               <CategoryPill category={item.kategori} />
-              <span
-                className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold border"
-                style={{ background: sb.bg, color: sb.text, borderColor: sb.border }}
-              >
-                {sb.label}
-              </span>
+              <AgendaStatusPill status={agendaStatus} />
             </div>
 
             <h1 className="font-serif text-2xl sm:text-[30px] font-bold text-slate-900 leading-tight">{item.judul}</h1>
