@@ -2,22 +2,21 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight, Pause, Play } from "../Icons.jsx";
 import DewanAvatar from "../DewanAvatar.jsx";
 import { AttendanceBadge } from "../Badges.jsx";
-import { isPresentStatus } from "../../utils.js";
-import { groupRowsByKomisi, parseKomisiParts } from "./KomisiBoxes.jsx";
+import { groupRowsByKomisi, isPresentStatus, parseKomisiParts } from "../../utils.js";
 
 const AUTO_INTERVAL_MS = 2800;
 
 function getStageMetrics(stageWidth, isSignage) {
   if (stageWidth < 460) {
-    return { stride: Math.max(150, Math.round(stageWidth * 0.48)), showOuter: false, isNarrow: true };
+    return { stride: Math.max(152, Math.round(stageWidth * 0.48)), showOuter: false, isNarrow: true };
   }
   if (stageWidth < 760) {
     return { stride: Math.round(stageWidth * 0.36), showOuter: false, isNarrow: false };
   }
   if (isSignage) {
-    return { stride: Math.min(310, Math.round(stageWidth * 0.25)), showOuter: stageWidth >= 1024, isNarrow: false };
+    return { stride: Math.min(312, Math.round(stageWidth * 0.25)), showOuter: stageWidth >= 1024, isNarrow: false };
   }
-  return { stride: Math.min(276, Math.round(stageWidth * 0.27)), showOuter: stageWidth >= 980, isNarrow: false };
+  return { stride: Math.min(278, Math.round(stageWidth * 0.27)), showOuter: stageWidth >= 980, isNarrow: false };
 }
 
 function buildRelativeSlots(count) {
@@ -179,18 +178,18 @@ export default function SpotlightCarousel({
   };
 
   const panelCls = isDark
-    ? "rounded-xl bg-gradient-to-b from-zinc-900 via-zinc-950 to-zinc-900 border border-zinc-800 p-3.5 sm:p-5 space-y-3.5"
-    : "rounded-xl bg-gradient-to-b from-zinc-50 via-zinc-100/70 to-zinc-50 border border-zinc-200 p-3.5 sm:p-5 space-y-3.5";
+    ? "rounded-2xl bg-gradient-to-b from-[#131F36] via-[#0D1629] to-[#101A2E] border border-[#243656] shadow-2xl p-3.5 sm:p-5 space-y-3.5"
+    : "rounded-2xl bg-gradient-to-b from-[#F9FBFE] via-[#EEF3FA]/80 to-[#F7F9FC] border border-[#D4DFEE] shadow-panel p-3.5 sm:p-5 space-y-3.5";
 
   const pillCls = (active) => {
     if (isDark) {
       return active
-        ? "bg-white text-zinc-950 border-white font-semibold"
-        : "bg-zinc-900 text-zinc-300 border-zinc-700 hover:border-zinc-500";
+        ? "bg-[#E5BE67] text-[#0B1120] border-[#E5BE67] font-semibold shadow-sm"
+        : "bg-[#152238] text-slate-300 border-[#263858] hover:border-[#415D8C] hover:text-white";
     }
     return active
-      ? "bg-zinc-900 text-white border-zinc-900 font-semibold"
-      : "bg-white text-zinc-700 border-zinc-200 hover:border-zinc-400";
+      ? "bg-[#0F2942] text-white border-[#0F2942] font-semibold shadow-sm"
+      : "bg-white text-slate-700 border-[#D4DFEE] hover:border-[#0F2942]/45 hover:text-[#0F2942]";
   };
 
   const isRunning = autoPlay && !paused && !isDragging && count > 1;
@@ -210,7 +209,7 @@ export default function SpotlightCarousel({
                 key={k}
                 type="button"
                 onClick={() => onSelectKomisi?.(k)}
-                className={`px-2.5 py-1.5 rounded-md text-xs border transition-colors whitespace-nowrap shrink-0 ${pillCls(
+                className={`px-3 py-1.5 rounded-lg text-xs border transition-colors whitespace-nowrap shrink-0 ${pillCls(
                   k === activeKomisi
                 )}`}
               >
@@ -221,15 +220,17 @@ export default function SpotlightCarousel({
         </div>
 
         <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0">
-          <span className={`text-[11px] font-mono tabular-nums px-1.5 ${isDark ? "text-zinc-400" : "text-zinc-500"}`}>
+          <span className={`text-[11px] font-mono tabular-nums px-1.5 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
             {count > 0 ? `${String(safeActive + 1).padStart(2, "0")} / ${String(count).padStart(2, "0")}` : "00 / 00"}
           </span>
           <div className="inline-flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => stepBy(-1)}
-              className={`inline-flex items-center justify-center w-8 h-8 rounded-md border transition-colors ${
-                isDark ? "border-zinc-700 bg-zinc-900 text-white hover:bg-zinc-800" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"
+              className={`inline-flex items-center justify-center w-8 h-8 rounded-lg border transition-colors ${
+                isDark
+                  ? "border-[#263858] bg-[#152238] text-slate-100 hover:bg-[#1E3150]"
+                  : "border-[#D4DFEE] bg-white text-[#0F2942] hover:border-[#0F2942]/50"
               }`}
               aria-label="Anggota sebelumnya"
             >
@@ -238,8 +239,10 @@ export default function SpotlightCarousel({
             <button
               type="button"
               onClick={() => onTogglePlay?.()}
-              className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium border transition-colors ${
-                isDark ? "border-zinc-700 bg-zinc-800 text-white hover:bg-zinc-700" : "border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800"
+              className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold border transition-colors ${
+                isDark
+                  ? "border-[#E5BE67]/50 bg-[#E5BE67] text-[#0B1120] hover:bg-[#F0CE82]"
+                  : "border-[#0F2942] bg-[#0F2942] text-white hover:bg-[#16385A]"
               }`}
             >
               {autoPlay ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
@@ -248,8 +251,10 @@ export default function SpotlightCarousel({
             <button
               type="button"
               onClick={() => stepBy(1)}
-              className={`inline-flex items-center justify-center w-8 h-8 rounded-md border transition-colors ${
-                isDark ? "border-zinc-700 bg-zinc-900 text-white hover:bg-zinc-800" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"
+              className={`inline-flex items-center justify-center w-8 h-8 rounded-lg border transition-colors ${
+                isDark
+                  ? "border-[#263858] bg-[#152238] text-slate-100 hover:bg-[#1E3150]"
+                  : "border-[#D4DFEE] bg-white text-[#0F2942] hover:border-[#0F2942]/50"
               }`}
               aria-label="Anggota berikutnya"
             >
@@ -272,8 +277,6 @@ export default function SpotlightCarousel({
           if (!row) return null;
           const present = isPresentStatus(row.status);
           const normDrag = metrics.stride > 0 ? dragPx / metrics.stride : 0;
-          // Left card has rel = +1 (x = -stride), Center rel = 0 (x = 0), Right rel = -1 (x = +stride).
-          // As activeIndex increments, each member smoothly flows Left (-stride) -> Center (0) -> Right (+stride).
           const visualPos = -rel + normDrag;
           const absPos = Math.abs(visualPos);
           const isCenter = rel === 0 && Math.abs(normDrag) < 0.35;
@@ -292,14 +295,14 @@ export default function SpotlightCarousel({
           const cardSurface = isDark
             ? isCenter
               ? present && showStatus
-                ? "border-emerald-500/80 bg-zinc-900 shadow-2xl ring-1 ring-emerald-500/30"
-                : "border-zinc-500 bg-zinc-900 shadow-2xl ring-1 ring-white/10"
-              : "border-zinc-800 bg-zinc-900/95 shadow-lg"
+                ? "border-emerald-400/80 bg-[#132038] shadow-2xl ring-1 ring-emerald-400/30"
+                : "border-[#E5BE67]/80 bg-[#132038] shadow-2xl ring-1 ring-[#E5BE67]/25"
+              : "border-[#243656] bg-[#111B2E]/95 shadow-lg"
             : isCenter
               ? present && showStatus
-                ? "border-emerald-600/75 bg-white shadow-2xl ring-1 ring-emerald-500/20"
-                : "border-zinc-900 bg-white shadow-2xl ring-1 ring-zinc-900/10"
-              : "border-zinc-200 bg-white/95 shadow-md";
+                ? "border-emerald-600/80 bg-white shadow-2xl ring-2 ring-emerald-500/15"
+                : "border-[#0F2942] bg-white shadow-2xl ring-2 ring-[#0F2942]/15"
+              : "border-[#D4DFEE] bg-white/95 shadow-md";
 
           return (
             <article
@@ -321,7 +324,7 @@ export default function SpotlightCarousel({
                 clickable || rel !== 0 ? "cursor-pointer" : ""
               }`}
             >
-              <div className={`relative flex-1 min-h-0 ${isDark ? "bg-zinc-800" : "bg-zinc-100"} overflow-hidden`}>
+              <div className={`relative flex-1 min-h-0 ${isDark ? "bg-[#0B1324]" : "bg-[#E9EEF6]"} overflow-hidden`}>
                 <DewanAvatar
                   fotoUrl={row.fotoUrl}
                   nama={row.nama}
@@ -336,14 +339,14 @@ export default function SpotlightCarousel({
                   </div>
                 )}
               </div>
-              <div className={`p-3 sm:p-3.5 ${isDark ? "bg-zinc-900 border-t border-zinc-800" : "bg-white border-t border-zinc-200"}`}>
-                <div className={`text-[13px] sm:text-sm font-semibold leading-snug line-clamp-2 ${isDark ? "text-white" : "text-zinc-950"}`}>
+              <div className={`p-3 sm:p-3.5 text-center ${isDark ? "bg-[#132038] border-t border-[#243656]" : "bg-white border-t border-[#E4EAF3]"}`}>
+                <div className={`text-[13px] sm:text-sm font-bold leading-snug line-clamp-2 ${isDark ? "text-slate-50" : "text-[#0F1E33]"}`}>
                   {row.nama}
                 </div>
-                <div className={`mt-0.5 text-[11px] font-medium truncate ${isDark ? "text-amber-300" : "text-red-700"}`}>
+                <div className={`mt-0.5 text-[11px] font-semibold truncate ${isDark ? "text-[#E5BE67]" : "text-[#B91C1C]"}`}>
                   {row.jabatan || "Anggota"}
                 </div>
-                <div className={`text-[10.5px] truncate ${isDark ? "text-zinc-400" : "text-zinc-500"}`}>
+                <div className={`text-[10.5px] truncate ${isDark ? "text-slate-400" : "text-slate-500"}`}>
                   {[parseKomisiParts(row.komisi).title, row.fraksi].filter(Boolean).join(" · ")}
                 </div>
               </div>
@@ -354,15 +357,17 @@ export default function SpotlightCarousel({
 
       {activeRow && (
         <div
-          className={`relative overflow-hidden rounded-lg border ${
-            isDark ? "border-zinc-800 bg-zinc-950 text-white" : "border-zinc-200 bg-white text-zinc-950"
+          className={`relative overflow-hidden rounded-xl border ${
+            isDark
+              ? "border-[#243656] bg-[#0B1324]/90 text-slate-50"
+              : "border-[#D4DFEE] bg-white text-[#0F1E33]"
           } px-3.5 py-2.5`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="min-w-0">
-              <span className="font-semibold">{activeRow.nama}</span>
-              <span className="text-zinc-400 mx-1.5">&middot;</span>
-              <span className={isDark ? "text-zinc-400" : "text-zinc-600"}>
+              <span className="font-bold">{activeRow.nama}</span>
+              <span className="text-slate-400 mx-1.5">&middot;</span>
+              <span className={isDark ? "text-slate-300" : "text-slate-600"}>
                 {[activeRow.jabatan, parseKomisiParts(activeRow.komisi).title, activeRow.fraksi]
                   .filter(Boolean)
                   .join(" · ")}
@@ -375,10 +380,10 @@ export default function SpotlightCarousel({
             )}
           </div>
           {isRunning && (
-            <div className="absolute inset-x-0 bottom-0 h-[2px] bg-transparent">
+            <div className="absolute inset-x-0 bottom-0 h-[2.5px] bg-transparent">
               <div
                 key={`${activeKomisi}-${safeActive}`}
-                className={`h-full spotlight-progress-bar ${isDark ? "bg-zinc-200/75" : "bg-zinc-900/70"}`}
+                className={`h-full spotlight-progress-bar ${isDark ? "bg-[#E5BE67]" : "bg-[#0F2942]"}`}
                 style={{ "--spot-ms": `${AUTO_INTERVAL_MS}ms` }}
               />
             </div>

@@ -59,9 +59,9 @@ export function createSettingsView(ctx) {
         <form id="org-branding-form" novalidate class="bg-white border border-slate-300 rounded-lg shadow-panel p-5 sm:p-6 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200">
             <div class="flex items-center gap-3">
-              <div class="w-11 h-11 rounded-md bg-parliament-900 text-white flex items-center justify-center overflow-hidden border border-slate-200 shrink-0">
+              <div class="w-11 h-11 rounded-lg bg-[#F4F7FC] flex items-center justify-center overflow-hidden border border-[#D4DFEE] shrink-0 p-1">
                 ${branding.logoDataUrl
-                  ? `<img src="${esc(branding.logoDataUrl)}" alt="Logo ${esc(branding.orgName)}" class="w-full h-full object-contain p-1 bg-white" />`
+                  ? `<img src="${esc(branding.logoDataUrl)}" alt="Logo ${esc(branding.orgName)}" class="w-full h-full object-contain" />`
                   : DEFAULT_CREST_SVG}
               </div>
               <div class="flex items-center gap-1.5">
@@ -90,11 +90,26 @@ export function createSettingsView(ctx) {
             <div data-field-group class="sm:col-span-2">
               <label for="org-portal-url-input" class="field-label">URL Portal Publik</label>
               <input id="org-portal-url-input" name="publicPortalUrl" type="url" class="field-input" value="${esc(branding.publicPortalUrl || "")}" placeholder="https://berita.dprd-brebes.pages.dev" />
-              <p class="mt-1 text-[11.5px] ${branding.publicPortalUrl ? "text-emerald-800" : "text-amber-800"}">
+              <p class="mt-1 text-[11.5px] ${branding.publicPortalUrl ? "text-emerald-700" : "text-amber-700"}">
                 ${branding.publicPortalUrl
                   ? `Tautan publik aktif mengarah ke <strong>${esc(branding.publicPortalUrl)}</strong>.`
                   : "Belum diisi domain produksi — tombol Salin Link sementara memakai alamat pratinjau lokal."}
               </p>
+            </div>
+            <div class="sm:col-span-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 flex items-start justify-between gap-3">
+              <label for="org-show-agenda-publik" class="flex-1 cursor-pointer">
+                <span class="block text-xs font-semibold text-slate-900">Tampilkan Agenda Mendatang di Portal Publik</span>
+                <span class="block mt-0.5 text-[11.5px] text-slate-500">
+                  Jika dimatikan, menu <strong>Agenda</strong>, daftar Agenda Mendatang di beranda, dan widget Agenda di Layar TV akan disembunyikan dari publik. Anda juga dapat mengatur visibilitas per jadwal di menu <strong>Jadwal Liputan</strong>.
+                </span>
+              </label>
+              <input
+                id="org-show-agenda-publik"
+                name="tampilAgendaPublik"
+                type="checkbox"
+                ${branding.tampilAgendaPublik !== false ? "checked" : ""}
+                class="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0F2942] focus:ring-[#0F2942] shrink-0 cursor-pointer"
+              />
             </div>
           </div>
 
@@ -311,6 +326,7 @@ export function createSettingsView(ctx) {
       const orgName = sanitizePlainInput(fd.get("orgName"));
       const roleLabel = sanitizePlainInput(fd.get("roleLabel"));
       const publicPortalUrl = sanitizePlainInput(fd.get("publicPortalUrl"));
+      const tampilAgendaPublik = Boolean(orgForm.querySelector("#org-show-agenda-publik")?.checked);
       const ok = applyValidationErrors(orgForm, {
         "#org-name-input": validateMeaningfulText(orgName, "Nama instansi", { min: 2, max: 120 }),
         "#org-role-input": validateMeaningfulText(roleLabel, "Divisi / keterangan", { min: 2, max: 120 }),
@@ -318,9 +334,14 @@ export function createSettingsView(ctx) {
       });
       if (!ok) return;
       state.dirtyForm = false;
-      store.updateBranding({ orgName, roleLabel, publicPortalUrl });
+      store.updateBranding({ orgName, roleLabel, publicPortalUrl, tampilAgendaPublik });
       flashButtonLabel(orgForm.querySelector('button[type="submit"]'), "Tersimpan");
-      setInlineNotice("Pengaturan identitas instansi & URL Portal Publik berhasil disimpan.", { tone: "success", autoHideMs: 3200 });
+      setInlineNotice(
+        tampilAgendaPublik
+          ? "Pengaturan instansi tersimpan — Agenda Mendatang ditampilkan di Portal Publik."
+          : "Pengaturan instansi tersimpan — Agenda Mendatang disembunyikan dari Portal Publik.",
+        { tone: "success", autoHideMs: 3400 }
+      );
     });
 
     dom.main.querySelector("#page-export-json")?.addEventListener("click", (e) => {

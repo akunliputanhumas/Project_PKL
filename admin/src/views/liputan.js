@@ -813,7 +813,26 @@ export function createLiputanViews(ctx) {
                   </td>
                   <td class="py-3.5 px-4 align-top whitespace-nowrap">${renderCategoryBadge(item.kategori)}</td>
                   <td class="py-3.5 px-4 align-top text-xs font-medium text-slate-800">${esc(item.pic)}</td>
-                  <td class="py-3.5 px-4 align-top whitespace-nowrap">${renderStageBadge(item.status)}</td>
+                  <td class="py-3.5 px-4 align-top whitespace-nowrap">
+                    <div class="flex flex-col items-start gap-1.5">
+                      ${renderStageBadge(item.status)}
+                      ${item.status === "Terjadwal" ? `
+                        <button
+                          type="button"
+                          data-toggle-publik="${esc(item.id)}"
+                          data-tip="${item.tampilPublik !== false ? "Tampil di Portal Publik — klik untuk sembunyikan" : "Disembunyikan dari Portal Publik — klik untuk tampilkan"}"
+                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold border transition-colors ${
+                            item.tampilPublik !== false
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                              : "border-slate-300 bg-slate-100 text-slate-600 hover:bg-slate-200"
+                          }"
+                        >
+                          <span class="w-1.5 h-1.5 rounded-full ${item.tampilPublik !== false ? "bg-emerald-600" : "bg-slate-400"}"></span>
+                          <span>${item.tampilPublik !== false ? "Publik" : "Internal"}</span>
+                        </button>
+                      ` : ""}
+                    </div>
+                  </td>
                   <td class="py-3.5 px-4 align-top text-right whitespace-nowrap">
                     ${renderActionCluster(item, false)}
                   </td>
@@ -829,7 +848,23 @@ export function createLiputanViews(ctx) {
             <div class="p-4 space-y-2.5 ${state.jadwal.confirmDeleteId === item.id ? "bg-red-50/50" : ""}">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 ${renderCategoryBadge(item.kategori)}
-                ${renderStageBadge(item.status)}
+                <div class="flex items-center gap-1.5">
+                  ${item.status === "Terjadwal" ? `
+                    <button
+                      type="button"
+                      data-toggle-publik="${esc(item.id)}"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold border ${
+                        item.tampilPublik !== false
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                          : "border-slate-300 bg-slate-100 text-slate-600"
+                      }"
+                    >
+                      <span class="w-1.5 h-1.5 rounded-full ${item.tampilPublik !== false ? "bg-emerald-600" : "bg-slate-400"}"></span>
+                      <span>${item.tampilPublik !== false ? "Publik" : "Internal"}</span>
+                    </button>
+                  ` : ""}
+                  ${renderStageBadge(item.status)}
+                </div>
               </div>
               <button type="button" data-open-detail="${esc(item.id)}" class="block text-left text-sm font-bold text-parliament-900 leading-snug">
                 ${esc(item.judul)}
@@ -850,6 +885,22 @@ export function createLiputanViews(ctx) {
         ${renderPaginationFooter({ ...pg, pageSize: state.jadwal.pageSize, prefix: "jadwal" })}
       </div>
     `;
+
+    container.querySelectorAll("[data-toggle-publik]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-toggle-publik");
+        const target = id ? store.getById(id) : null;
+        if (!target) return;
+        const nextVal = target.tampilPublik === false;
+        store.updateItem(id, { tampilPublik: nextVal });
+        setInlineNotice(
+          nextVal
+            ? `Agenda "${target.judul}" kini ditampilkan di Portal Publik.`
+            : `Agenda "${target.judul}" disembunyikan dari Portal Publik (khusus internal).`,
+          { tone: "info", autoHideMs: 2800 }
+        );
+      });
+    });
 
     // Inline delete confirmation bindings (zero modal popup)
     container.querySelectorAll("[data-ask-delete-item]").forEach((btn) => {

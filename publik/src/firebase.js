@@ -75,6 +75,7 @@ export function subscribePublicData({ onJadwal, onDewan, onKehadiran, onBranding
           isiBeritaHtml: isPub ? String(data.isiBeritaHtml || "").trim() : "",
           thumbnailUrl: isPub ? String(data.thumbnailUrl || "").trim() : "",
           thumbnailCaption: isPub ? String(data.thumbnailCaption || "").trim() : "",
+          tampilPublik: data.tampilPublik !== false,
           status,
           publishedAt: isPub ? (data.publishedAt || null) : null,
           viewCount: isPub ? (Number(data.viewCount) || 0) : 0,
@@ -158,7 +159,8 @@ export function subscribePublicData({ onJadwal, onDewan, onKehadiran, onBranding
         onBranding({
           orgName: String(data.orgName || "").trim(),
           subtitle: String(data.subtitle || "").trim(),
-          logoUrl: String(data.logoUrl || "").trim()
+          logoUrl: String(data.logoUrl || "").trim(),
+          tampilAgendaPublik: data.tampilAgendaPublik !== false
         });
       },
       () => {}

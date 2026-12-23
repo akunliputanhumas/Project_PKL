@@ -16,6 +16,7 @@ import {
 } from "../utils.js";
 import { ArrowLeft, Copy, Download, MapPin, Share2, WhatsAppIcon } from "../components/Icons.jsx";
 import SidebarWidgets from "../components/SidebarWidgets.jsx";
+import PhotoLightbox from "../components/PhotoLightbox.jsx";
 
 export default function ArticleDetailPage({
   articleId,
@@ -25,6 +26,7 @@ export default function ArticleDetailPage({
   dewan,
   loadedJadwal,
   syncStatus,
+  showAgendaNav = true,
   onOpenArticle,
   onOpenAgenda,
   onOpenDewan,
@@ -34,6 +36,7 @@ export default function ArticleDetailPage({
   const [shareStatus, setShareStatus] = useState("");
   const [dlLabel, setDlLabel] = useState("Unduh foto");
   const [downloading, setDownloading] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   const item = jadwal.find((j) => j.id === articleId && String(j.status || "") === "Publikasi");
 
@@ -182,13 +185,18 @@ export default function ArticleDetailPage({
               </header>
 
               {thumbUrl ? (
-                <figure className="mt-6 mb-8 overflow-hidden border border-slate-200 bg-slate-50 rounded-[2px]">
-                  <a href={thumbUrl} target="_blank" rel="noopener noreferrer" className="block" title="Buka gambar asli di tab baru">
+                <figure className="mt-6 mb-8 overflow-hidden border border-[#DCE2EC] bg-[#F4F7FC] rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => setLightboxOpen(true)}
+                    className="block w-full cursor-zoom-in focus:outline-none"
+                    title="Klik untuk melihat foto ukuran penuh"
+                  >
                     <img src={thumbUrl} alt={item.judul} className="w-full h-auto max-h-[540px] object-contain mx-auto" />
-                  </a>
-                  <figcaption className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-baseline justify-between gap-2 text-xs text-slate-600">
+                  </button>
+                  <figcaption className="px-4 py-2.5 bg-[#F8FAFD] border-t border-[#DCE2EC] flex flex-wrap items-baseline justify-between gap-2 text-xs text-slate-600">
                     <span>
-                      <strong className="font-semibold text-slate-900">Foto:</strong>{" "}
+                      <strong className="font-semibold text-[#0F1E33]">Foto:</strong>{" "}
                       {item.thumbnailCaption || "Dokumentasi Humas Sekretariat DPRD Kabupaten Brebes"}
                     </span>
                     <div className="flex items-center gap-3.5 shrink-0">
@@ -196,14 +204,18 @@ export default function ArticleDetailPage({
                         type="button"
                         disabled={downloading}
                         onClick={handleDownloadPhoto}
-                        className="inline-flex items-center gap-1 text-zinc-950 font-semibold hover:underline transition-colors"
+                        className="inline-flex items-center gap-1 text-[#0F2942] font-semibold hover:underline transition-colors"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>{dlLabel}</span>
                       </button>
-                      <a href={thumbUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-900 hover:underline transition-colors">
+                      <button
+                        type="button"
+                        onClick={() => setLightboxOpen(true)}
+                        className="inline-flex items-center gap-1 text-slate-600 hover:text-[#0F2942] font-medium hover:underline transition-colors"
+                      >
                         <span>Lihat penuh</span>
-                      </a>
+                      </button>
                     </div>
                   </figcaption>
                 </figure>
@@ -307,6 +319,7 @@ export default function ArticleDetailPage({
             upcoming={upcoming}
             dewan={dewan}
             excludeArticleId={item.id}
+            showAgendaNav={showAgendaNav}
             onOpenArticle={onOpenArticle}
             onOpenAgenda={onOpenAgenda}
             onOpenDewan={onOpenDewan}
@@ -314,6 +327,15 @@ export default function ArticleDetailPage({
           />
         </div>
       </div>
+
+      <PhotoLightbox
+        isOpen={lightboxOpen}
+        src={thumbUrl}
+        alt={item.judul}
+        caption={item.thumbnailCaption || "Dokumentasi Humas Sekretariat DPRD Kabupaten Brebes"}
+        downloadName={`berita-${item.id || "dprd-brebes"}`}
+        onClose={() => setLightboxOpen(false)}
+      />
     </>
   );
 }

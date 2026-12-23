@@ -19,20 +19,20 @@ export function buildComposerHtml({
 }) {
   return `
     <div class="space-y-4">
-      <div class="sticky top-14 z-10 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 bg-[#FAFAFA]/95 backdrop-blur border-b border-zinc-200 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+      <div id="nc-composer-bar" class="sticky top-14 z-10 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 bg-[#F3F6FB]/95 backdrop-blur border-b border-[#DCE3EE] flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
           <button type="button" id="nc-back-list" class="btn-secondary text-xs py-1.5 px-3 min-h-[34px] shrink-0">
             ${lucideIcon("arrowLeft", "w-3.5 h-3.5")}
             <span>Kembali</span>
           </button>
           <div class="flex items-center gap-2 min-w-0">
-            <h1 class="text-base sm:text-lg font-semibold tracking-tight text-zinc-950 truncate">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">
               ${isEdit ? "Sunting Berita" : "Tulis Berita"}
             </h1>
-            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border shrink-0 ${
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border shrink-0 ${
               item?.status === "Publikasi"
-                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                : "bg-zinc-100 text-zinc-700 border-zinc-200"
+                ? "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-500/35"
+                : "bg-slate-100 text-slate-700 border-slate-200 dark:bg-[#182742] dark:text-slate-200 dark:border-[#263858]"
             }">
               ${esc(item?.status === "Publikasi" ? "Terpublikasi" : "Terjadwal")}
             </span>
@@ -40,15 +40,15 @@ export function buildComposerHtml({
         </div>
 
         <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto shrink-0">
-          <span id="nc-readiness-pill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border border-amber-200 bg-amber-50 text-amber-800 tabular-nums">
-            0/4 Kelengkapan
+          <span id="nc-readiness-pill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border border-amber-300 bg-amber-50 text-amber-900 tabular-nums">
+            Kelengkapan 0/4
           </span>
 
-          <div class="inline-flex rounded-md border border-zinc-200 bg-zinc-100 p-0.5" role="tablist" aria-label="Mode Editor Berita">
-            <button type="button" id="nc-tab-edit" role="tab" aria-selected="true" class="px-3 py-1 rounded text-xs font-medium bg-white text-zinc-950 shadow-control">
+          <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5" role="tablist" aria-label="Mode Editor Berita">
+            <button type="button" id="nc-tab-edit" role="tab" aria-selected="true" class="px-3 py-1 rounded-md text-xs font-semibold bg-[#0F2942] text-white shadow-control">
               Naskah
             </button>
-            <button type="button" id="nc-tab-preview" role="tab" aria-selected="false" class="px-3 py-1 rounded text-xs font-medium text-zinc-600 hover:text-zinc-950">
+            <button type="button" id="nc-tab-preview" role="tab" aria-selected="false" class="px-3 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900">
               Pratinjau
             </button>
           </div>
@@ -62,23 +62,23 @@ export function buildComposerHtml({
         </div>
       </div>
 
-      <div id="nc-inline-status" class="hidden rounded-md border px-3.5 py-2.5 text-xs font-medium inline-bar-enter" role="status"></div>
+      <div id="nc-inline-status" class="hidden rounded-lg border px-4 py-3 text-xs font-medium inline-bar-enter" role="alert"></div>
 
       <form id="news-composer-form" novalidate class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         <div class="xl:col-span-8 space-y-5 min-w-0">
-          <section class="bg-white border border-zinc-200 rounded-lg shadow-panel p-5 sm:p-6 space-y-4">
+          <section class="bg-white border border-slate-200 rounded-xl shadow-panel p-5 sm:p-6 space-y-4">
             <div data-field-group>
               <div class="flex items-center justify-between gap-2 mb-1.5">
-                <label for="nc-judul" class="text-xs font-medium text-zinc-700">Judul Berita <span class="text-red-600">*</span></label>
-                <span id="nc-judul-count" class="font-mono text-[11px] text-zinc-400 tabular-nums">0/300</span>
+                <label for="nc-judul" class="field-label mb-0">Judul Berita <span class="text-red-600">*</span></label>
+                <span id="nc-judul-count" class="font-mono text-[11px] text-slate-500 tabular-nums">0/300</span>
               </div>
               <textarea
                 id="nc-judul"
                 name="judul"
                 rows="2"
                 maxlength="300"
-                placeholder="Tulis judul berita..."
-                class="w-full rounded-md border border-zinc-200 bg-zinc-50/50 px-3.5 py-2.5 font-serif text-[22px] sm:text-[26px] font-bold leading-[1.22] tracking-[-0.015em] text-zinc-950 placeholder:text-zinc-400 placeholder:font-normal focus:bg-white focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 resize-none break-words"
+                placeholder="Tulis judul berita yang jelas dan informatif..."
+                class="field-input px-3.5 py-2.5 font-serif text-[22px] sm:text-[26px] font-bold leading-[1.22] tracking-[-0.015em] placeholder:font-normal resize-none break-words"
               >${esc(draftState.judul)}</textarea>
             </div>
 
@@ -91,13 +91,13 @@ export function buildComposerHtml({
                 maxlength="300"
                 value="${esc(draftState.subJudul)}"
                 placeholder="Subjudul atau pengantar singkat (opsional)..."
-                class="w-full rounded-md border border-transparent hover:border-zinc-200 focus:border-zinc-900 bg-transparent focus:bg-white px-3.5 py-2 font-serif italic text-[15px] text-zinc-600 placeholder:text-zinc-400 focus:outline-none transition-colors"
+                class="field-input font-serif italic text-[15px] py-2"
               />
             </div>
 
-            <div class="pt-4 border-t border-zinc-200 space-y-3">
+            <div class="pt-4 border-t border-slate-200 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 class="text-xs font-semibold text-zinc-900">
+                <h2 class="text-xs font-bold text-slate-900">
                   Foto Utama <span class="text-red-600">*</span>
                 </h2>
                 <div class="flex items-center gap-2">
@@ -106,21 +106,29 @@ export function buildComposerHtml({
                     ${lucideIcon("upload", "w-3.5 h-3.5")}
                     <span>${uploadedThumbUrl ? "Ganti Foto" : "Unggah Foto"}</span>
                   </button>
+                  <button type="button" id="nc-thumb-zoom-btn" class="${uploadedThumbUrl ? "" : "hidden"} btn-secondary text-xs py-1.5 px-2.5 min-h-[32px]">
+                    Lihat Penuh
+                  </button>
                   <button type="button" id="nc-thumb-clear-btn" class="${uploadedThumbUrl ? "" : "hidden"} btn-ghost text-xs py-1.5 px-2.5 min-h-[32px] text-red-600 hover:bg-red-50">
                     Hapus
                   </button>
                 </div>
               </div>
 
-              <div id="nc-dropzone" class="${uploadedThumbUrl ? "hidden" : ""} rounded-lg border border-dashed border-zinc-300 bg-zinc-50 hover:border-zinc-900 hover:bg-zinc-100/70 transition-colors px-5 py-7 text-center cursor-pointer">
-                <div class="text-sm font-medium text-zinc-900">Pilih atau jatuhkan foto berita di sini</div>
-                <p class="mt-1 text-xs text-zinc-500">JPG, PNG, atau WebP · Maks. 5 MB · Rasio 16:9 disarankan</p>
+              <div id="nc-dropzone" class="${uploadedThumbUrl ? "hidden" : ""} rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 hover:border-[#0F2942] hover:bg-slate-100/70 transition-colors px-5 py-8 text-center cursor-pointer">
+                <div class="text-sm font-semibold text-slate-900">Pilih atau jatuhkan foto berita di sini</div>
+                <p class="mt-1 text-xs text-slate-500">JPG, PNG, atau WebP · Maks. 5 MB · Rasio 16:9 disarankan</p>
               </div>
 
               <div id="nc-thumb-preview-wrap" class="${uploadedThumbUrl ? "" : "hidden"}">
-                <a id="nc-thumb-preview-link" href="${esc(uploadedThumbUrl || "#")}" target="_blank" rel="noopener noreferrer" class="rounded-md border border-zinc-200 bg-zinc-950 p-1.5 flex items-center justify-center overflow-hidden" title="Buka foto asli">
-                  <img id="nc-thumb-preview-img" src="${esc(uploadedThumbUrl)}" alt="Foto utama berita" class="w-full max-h-[360px] object-contain rounded" />
-                </a>
+                <button
+                  type="button"
+                  id="nc-thumb-preview-btn"
+                  class="w-full rounded-xl border border-slate-200 bg-[#0B1120] p-1.5 flex items-center justify-center overflow-hidden cursor-zoom-in group"
+                  title="Klik untuk melihat foto ukuran penuh"
+                >
+                  <img id="nc-thumb-preview-img" src="${esc(uploadedThumbUrl)}" alt="Foto utama berita" class="w-full max-h-[360px] object-contain rounded-lg transition-transform duration-200 group-hover:scale-[1.01]" />
+                </button>
               </div>
               <p id="nc-thumb-error" class="field-error hidden" role="alert"></p>
 
@@ -139,19 +147,22 @@ export function buildComposerHtml({
             </div>
           </section>
 
-          <section class="bg-white border border-zinc-200 rounded-lg shadow-panel p-4 sm:p-5 space-y-3 min-w-0">
+          <section class="bg-white border border-slate-200 rounded-xl shadow-panel p-4 sm:p-5 space-y-3 min-w-0">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <label class="text-xs font-semibold text-zinc-900">Isi Naskah Berita <span class="text-red-600">*</span></label>
+              <div class="flex items-center gap-2">
+                <label class="text-xs font-bold text-slate-900">Isi Naskah Berita <span class="text-red-600">*</span></label>
+                <span id="nc-autosave-pill" class="text-[11px] font-medium text-slate-500 tabular-nums">Simpan otomatis aktif</span>
+              </div>
               <button type="button" id="nc-open-chatbot" class="btn-secondary h-8 min-h-0 px-2.5 text-xs">
                 ${lucideIcon("messageSquare", "w-3.5 h-3.5")}
                 <span>Chatbot Redaksi</span>
               </button>
             </div>
-            <div id="nc-editor-mount"></div>
+            <div id="nc-editor-mount" class="rounded-lg transition-shadow"></div>
             <p id="nc-body-error" class="field-error hidden mt-1.5" role="alert"></p>
           </section>
 
-          <div class="bg-white border border-zinc-200 rounded-lg px-5 py-3.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="bg-white border border-slate-200 rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-2.5">
             <button type="button" id="nc-cancel-btn" class="btn-secondary text-xs">Batal</button>
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" id="nc-save-draft-btn" class="btn-secondary text-xs">Simpan Draf</button>
@@ -161,41 +172,41 @@ export function buildComposerHtml({
         </div>
 
         <aside class="xl:col-span-4 space-y-4 xl:sticky xl:top-[126px] min-w-0">
-          <section class="bg-white border border-zinc-200 rounded-lg shadow-panel overflow-hidden">
-            <div class="bg-zinc-50 px-4 py-2.5 border-b border-zinc-200 flex items-center justify-between gap-2">
-              <h2 class="text-xs font-semibold text-zinc-900">Kelengkapan Publikasi</h2>
-              <span id="nc-check-ratio" class="text-xs font-mono font-medium text-zinc-600 tabular-nums">0/4</span>
+          <section class="bg-white border border-slate-200 rounded-xl shadow-panel overflow-hidden">
+            <div class="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2">
+              <h2 class="text-xs font-bold text-slate-900">Kelengkapan Publikasi</h2>
+              <span id="nc-check-ratio" class="text-xs font-mono font-bold text-slate-600 tabular-nums">0/4</span>
             </div>
-            <ul class="divide-y divide-zinc-100 text-xs">
+            <ul class="divide-y divide-slate-100 text-xs">
               <li>
-                <button type="button" data-check-jump="judul" class="w-full px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-zinc-50 text-left transition-colors">
-                  <span id="nc-chk-judul-text" class="text-zinc-700">Judul berita</span>
-                  <span id="nc-chk-judul-dot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+                <button type="button" data-check-jump="judul" class="w-full px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50 text-left transition-colors">
+                  <span id="nc-chk-judul-text" class="text-slate-700">Judul berita (min. 8 karakter)</span>
+                  <span id="nc-chk-judul-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
                 </button>
               </li>
               <li>
-                <button type="button" data-check-jump="foto" class="w-full px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-zinc-50 text-left transition-colors">
-                  <span id="nc-chk-foto-text" class="text-zinc-700">Foto utama</span>
-                  <span id="nc-chk-foto-dot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+                <button type="button" data-check-jump="foto" class="w-full px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50 text-left transition-colors">
+                  <span id="nc-chk-foto-text" class="text-slate-700">Foto utama berita</span>
+                  <span id="nc-chk-foto-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
                 </button>
               </li>
               <li>
-                <button type="button" data-check-jump="redaksi" class="w-full px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-zinc-50 text-left transition-colors">
-                  <span id="nc-chk-redaksi-text" class="text-zinc-700">Penulis, Editor &amp; Publisher</span>
-                  <span id="nc-chk-redaksi-dot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+                <button type="button" data-check-jump="redaksi" class="w-full px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50 text-left transition-colors">
+                  <span id="nc-chk-redaksi-text" class="text-slate-700">Penulis, Editor &amp; Publisher</span>
+                  <span id="nc-chk-redaksi-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
                 </button>
               </li>
               <li>
-                <button type="button" data-check-jump="isi" class="w-full px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-zinc-50 text-left transition-colors">
-                  <span id="nc-chk-isi-text" class="text-zinc-700">Isi naskah</span>
-                  <span id="nc-chk-isi-dot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+                <button type="button" data-check-jump="isi" class="w-full px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50 text-left transition-colors">
+                  <span id="nc-chk-isi-text" class="text-slate-700">Isi naskah (min. 20 karakter)</span>
+                  <span id="nc-chk-isi-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
                 </button>
               </li>
             </ul>
           </section>
 
-          <section class="bg-white border border-zinc-200 rounded-lg shadow-panel p-4 space-y-3">
-            <h2 class="text-xs font-semibold text-zinc-900 pb-2 border-b border-zinc-200">Rubrik &amp; Kegiatan</h2>
+          <section class="bg-white border border-slate-200 rounded-xl shadow-panel p-4 space-y-3">
+            <h2 class="text-xs font-bold text-slate-900 pb-2 border-b border-slate-200">Rubrik &amp; Kegiatan</h2>
             <div data-field-group>
               <label for="nc-kategori" class="field-label">Rubrik <span class="text-red-600">*</span></label>
               <select id="nc-kategori" name="kategori" class="field-input">
@@ -222,8 +233,8 @@ export function buildComposerHtml({
             </div>
           </section>
 
-          <section class="bg-white border border-zinc-200 rounded-lg shadow-panel p-4 space-y-3">
-            <h2 class="text-xs font-semibold text-zinc-900 pb-2 border-b border-zinc-200">Tim Redaksi</h2>
+          <section class="bg-white border border-slate-200 rounded-xl shadow-panel p-4 space-y-3">
+            <h2 class="text-xs font-bold text-slate-900 pb-2 border-b border-slate-200">Tim Redaksi</h2>
             <div data-field-group>
               <label for="nc-penulis" class="field-label">Penulis <span class="text-red-600">*</span></label>
               <input id="nc-penulis" name="penulis" type="text" maxlength="150" list="nc-peliput-list" value="${esc(draftState.penulis)}" placeholder="Nama penulis" class="field-input" />
@@ -241,10 +252,10 @@ export function buildComposerHtml({
             </datalist>
           </section>
 
-          <section class="bg-white border border-zinc-200 rounded-lg shadow-panel p-4 space-y-2">
+          <section class="bg-white border border-slate-200 rounded-xl shadow-panel p-4 space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <label for="nc-ringkasan" class="text-xs font-semibold text-zinc-900">Ringkasan</label>
-              <span id="nc-ringkasan-count" class="font-mono text-[11px] text-zinc-400 tabular-nums">0/1200</span>
+              <label for="nc-ringkasan" class="text-xs font-bold text-slate-900">Ringkasan</label>
+              <span id="nc-ringkasan-count" class="font-mono text-[11px] text-slate-500 tabular-nums">0/1200</span>
             </div>
             <div data-field-group>
               <textarea id="nc-ringkasan" name="ringkasan" rows="3" maxlength="1200" placeholder="Kosongkan untuk mengisi otomatis dari paragraf awal..." class="field-input text-xs leading-relaxed">${esc(draftState.ringkasan)}</textarea>
@@ -254,30 +265,46 @@ export function buildComposerHtml({
       </form>
 
       <div id="news-preview-pane" class="hidden space-y-4">
-        <div class="rounded-lg border border-zinc-200 bg-white px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="rounded-xl border border-slate-200 bg-white px-5 py-3 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span class="font-semibold text-sm text-zinc-950">Pratinjau Artikel</span>
-            <span class="ml-2 text-xs text-zinc-500 hidden sm:inline">Tampilan akhir sebelum tayang di Portal Publik</span>
+            <span class="font-bold text-sm text-slate-900">Pratinjau Artikel</span>
+            <span class="ml-2 text-xs text-slate-500 hidden sm:inline">Tampilan akhir sebelum tayang di Portal Publik</span>
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <button type="button" id="nc-back-to-edit-top" class="btn-secondary text-xs">&larr; Kembali Sunting</button>
-            <button type="button" id="nc-confirm-publish-top" class="inline-flex items-center justify-center px-3.5 py-2 rounded-md text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 transition-colors">
+            <button type="button" id="nc-confirm-publish-top" class="inline-flex items-center justify-center px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 transition-colors">
               Publikasikan
             </button>
           </div>
         </div>
 
-        <div id="nc-preview-article" class="rounded-lg border border-zinc-200 bg-white overflow-hidden shadow-panel"></div>
+        <div id="nc-preview-article" class="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-panel"></div>
 
-        <div class="bg-white border border-zinc-200 rounded-lg px-5 py-4 flex flex-wrap items-center justify-between gap-2.5">
+        <div class="bg-white border border-slate-200 rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-2.5">
           <button type="button" id="nc-back-to-edit-btn" class="btn-secondary">&larr; Kembali Sunting</button>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" id="nc-preview-draft-btn" class="btn-secondary">Simpan Draf</button>
-            <button type="button" id="nc-confirm-publish-btn" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[36px] rounded-md text-[13px] font-medium text-white bg-emerald-700 hover:bg-emerald-800 transition-colors">
+            <button type="button" id="nc-confirm-publish-btn" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[36px] rounded-lg text-[13px] font-semibold text-white bg-emerald-700 hover:bg-emerald-800 transition-colors">
               Publikasikan Berita
             </button>
           </div>
         </div>
+      </div>
+
+      <div id="nc-photo-lightbox" class="hidden fixed inset-0 z-[75] bg-[#070C18]/92 backdrop-blur-md flex flex-col" role="dialog" aria-modal="true" aria-label="Pratinjau Foto Penuh">
+        <div class="px-4 sm:px-6 py-3 border-b border-white/10 bg-[#0B1120]/90 flex items-center justify-between gap-3 shrink-0">
+          <button type="button" id="nc-lb-close" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors">
+            ${lucideIcon("arrowLeft", "w-3.5 h-3.5")}
+            <span>Kembali</span>
+          </button>
+          <a id="nc-lb-download" href="#" download="foto-berita-dprd.jpg" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#E5BE67] hover:bg-[#F0CE82] text-[#0B1120] text-xs font-bold transition-colors">
+            <span>Unduh Foto</span>
+          </a>
+        </div>
+        <div id="nc-lb-stage" class="flex-1 min-h-0 p-4 sm:p-8 flex items-center justify-center overflow-auto">
+          <img id="nc-lb-img" src="" alt="Foto penuh" class="max-w-full max-h-[78dvh] w-auto h-auto object-contain rounded-lg shadow-2xl border border-white/10 bg-black/40" />
+        </div>
+        <div id="nc-lb-caption" class="px-4 sm:px-6 py-3 border-t border-white/10 bg-[#0B1120]/90 text-center text-xs text-slate-300 shrink-0"></div>
       </div>
     </div>
   `;

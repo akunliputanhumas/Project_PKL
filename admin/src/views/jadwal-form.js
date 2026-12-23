@@ -49,6 +49,7 @@ export function createJadwalFormView(ctx) {
       pic: peliputList[0]?.nama || "",
       dresscode: "",
       catatan: "",
+      tampilPublik: true,
       status: "Terjadwal"
     };
 
@@ -193,6 +194,24 @@ export function createJadwalFormView(ctx) {
               <label for="fld-catatan" class="field-label">Catatan Penugasan</label>
               <textarea id="fld-catatan" name="catatan" rows="4" class="field-input" placeholder="Catatan lapangan atau keterangan tambahan...">${esc(formValues.catatan)}</textarea>
             </div>
+
+            ${formValues.status !== "Publikasi" ? `
+              <div class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 flex items-start justify-between gap-3">
+                <label for="fld-tampil-publik" class="flex-1 cursor-pointer">
+                  <span class="block text-xs font-semibold text-slate-900">Tampilkan di Portal Publik (Halaman Agenda)</span>
+                  <span class="block mt-0.5 text-[11.5px] text-slate-500">
+                    Hilangkan centang jika jadwal liputan ini hanya untuk internal Humas dan tidak perlu tampil di Portal Publik.
+                  </span>
+                </label>
+                <input
+                  id="fld-tampil-publik"
+                  name="tampilPublik"
+                  type="checkbox"
+                  ${formValues.tampilPublik !== false ? "checked" : ""}
+                  class="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0F2942] focus:ring-[#0F2942] shrink-0 cursor-pointer"
+                />
+              </div>
+            ` : ""}
             ${!isEdit ? (() => {
               const waCfg = getGowaConfig();
               const waReady = isGowaReady(waCfg);
@@ -481,7 +500,8 @@ export function createJadwalFormView(ctx) {
         pic: sanitizePlainInput(fd.get("pic")),
         dresscode: sanitizePlainInput(fd.get("dresscode")),
         driveLink: "",
-        catatan: sanitizePlainInput(fd.get("catatan"))
+        catatan: sanitizePlainInput(fd.get("catatan")),
+        tampilPublik: safeStatus === "Publikasi" ? true : Boolean(formEl.querySelector("#fld-tampil-publik")?.checked)
       };
 
       const dupSchedule = store.getItems().find(

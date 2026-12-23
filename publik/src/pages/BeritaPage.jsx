@@ -20,6 +20,7 @@ export default function BeritaPage({
   dewan,
   remoteCategories,
   filterState,
+  showAgendaNav = true,
   onChangeFilter,
   onOpenArticle,
   onOpenAgenda,
@@ -396,13 +397,13 @@ export default function BeritaPage({
         )}
 
         {fokusItems.length > 0 && (
-          <section aria-label="Fokus Kegiatan Dewan" className="mb-6 bg-zinc-900 border-t-2 border-zinc-800 rounded-md p-4 sm:p-6 text-white">
-            <div className="pb-3 mb-4 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+          <section aria-label="Fokus Kegiatan Dewan" className="mb-6 bg-gradient-to-br from-[#0B1E38] via-[#102A4C] to-[#0B182C] border border-[#1E3B63] border-t-2 border-t-[#C49A45] rounded-2xl p-4 sm:p-6 text-white shadow-lg">
+            <div className="pb-3 mb-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="w-1.5 h-4 rounded-[1px] bg-red-600 shrink-0" aria-hidden="true" />
-                <h2 className="text-xs font-bold uppercase tracking-[0.1em] text-zinc-100">Fokus Kegiatan Dewan</h2>
+                <span className="w-1.5 h-4 rounded-[1px] bg-[#E5BE67] shrink-0" aria-hidden="true" />
+                <h2 className="text-xs font-bold uppercase tracking-[0.1em] text-slate-100">Fokus Kegiatan Dewan</h2>
               </div>
-              <span className="font-mono text-[11px] text-zinc-400">Pilihan Redaksi</span>
+              <span className="font-mono text-[11px] text-[#E5BE67]">Pilihan Redaksi</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -568,6 +569,7 @@ export default function BeritaPage({
               allNews={allNews}
               upcoming={upcoming}
               dewan={dewan}
+              showAgendaNav={showAgendaNav}
               onOpenArticle={onOpenArticle}
               onOpenAgenda={onOpenAgenda}
               onOpenDewan={onOpenDewan}

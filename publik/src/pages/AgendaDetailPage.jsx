@@ -13,6 +13,7 @@ export default function AgendaDetailPage({
   dewan,
   loadedJadwal,
   syncStatus,
+  showAgendaNav = true,
   onOpenArticle,
   onOpenAgenda,
   onOpenDewan,
@@ -20,7 +21,7 @@ export default function AgendaDetailPage({
 }) {
   const [icsLabel, setIcsLabel] = useState("Simpan ke Kalender (.ics)");
   const rawItem = jadwal.find((j) => j.id === agendaId);
-  const item = rawItem && rawItem.status === "Terjadwal" ? rawItem : null;
+  const item = showAgendaNav && rawItem && rawItem.status === "Terjadwal" && rawItem.tampilPublik !== false ? rawItem : null;
 
   useEffect(() => {
     if (item) {
@@ -124,6 +125,7 @@ export default function AgendaDetailPage({
           allNews={allNews}
           upcoming={upcoming}
           dewan={dewan}
+          showAgendaNav={showAgendaNav}
           onOpenArticle={onOpenArticle}
           onOpenAgenda={onOpenAgenda}
           onOpenDewan={onOpenDewan}

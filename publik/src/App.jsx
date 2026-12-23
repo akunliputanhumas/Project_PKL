@@ -103,6 +103,7 @@ export default function App() {
   const [loaded, setLoaded] = useState({ jadwal: false, dewan: false, kehadiran: false });
   const [lastUpdated, setLastUpdated] = useState(null);
   const [brandingLogoUrl, setBrandingLogoUrl] = useState("");
+  const [showAgendaPublik, setShowAgendaPublik] = useState(true);
   const [jadwal, setJadwal] = useState([]);
   const [dewan, setDewan] = useState([]);
   const [kehadiran, setKehadiran] = useState([]);
@@ -123,22 +124,18 @@ export default function App() {
     komisi: "Semua",
     fraksi: "Semua",
     dapil: "Semua",
-    viewMode: "komisi",
+    viewMode: "spotlight",
     autoPlay: true,
-    openKomisi: null,
-    cylinderKomisi: "Semua",
-    cylinderBatch: 0
+    cylinderKomisi: "Semua"
   });
 
   const [agendaState, setAgendaState] = useState({ search: "", status: "Semua" });
   const [signageState, setSignageState] = useState({
     selectedMeetingId: "",
     userPicked: false,
-    displayMode: "komisi",
+    displayMode: "spotlight",
     autoPlay: true,
-    collapsedKomisi: {},
-    cylinderKomisi: "Semua",
-    cylinderBatch: 0
+    cylinderKomisi: "Semua"
   });
 
   const mainRef = useRef(null);
@@ -179,6 +176,9 @@ export default function App() {
         if (branding?.logoUrl && /^https:\/\//i.test(branding.logoUrl)) {
           setBrandingLogoUrl(branding.logoUrl);
         }
+        if (branding && typeof branding.tampilAgendaPublik === "boolean") {
+          setShowAgendaPublik(branding.tampilAgendaPublik);
+        }
       },
       onReferensi: (tipe, list) => {
         if (tipe && Array.isArray(list)) {
@@ -206,10 +206,14 @@ export default function App() {
 
   useEffect(() => {
     const isDark = theme === "dark";
-    document.documentElement.classList.toggle("dark", isDark);
-    document.documentElement.style.colorScheme = isDark ? "dark" : "light";
+    const root = document.documentElement;
+    root.classList.add("theme-switching");
+    root.classList.toggle("dark", isDark);
+    root.style.colorScheme = isDark ? "dark" : "light";
+    void root.offsetHeight;
+    requestAnimationFrame(() => root.classList.remove("theme-switching"));
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", isDark ? "#09090B" : "#18181B");
+    if (meta) meta.setAttribute("content", isDark ? "#0B1120" : "#0F2942");
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, theme);
     } catch {}
@@ -234,16 +238,22 @@ export default function App() {
   );
 
   const upcoming = useMemo(() => {
+    if (!showAgendaPublik) return [];
     const todayIso = getTodayISO();
     return jadwal
-      .filter((item) => String(item.status || "").trim() === "Terjadwal" && String(item.tanggal || "").trim() >= todayIso)
+      .filter(
+        (item) =>
+          String(item.status || "").trim() === "Terjadwal" &&
+          item.tampilPublik !== false &&
+          String(item.tanggal || "").trim() >= todayIso
+      )
       .sort((a, b) => {
         const da = String(a.tanggal || "9999-99-99");
         const db = String(b.tanggal || "9999-99-99");
         if (da !== db) return da.localeCompare(db);
         return String(a.waktu || "").localeCompare(String(b.waktu || ""));
       });
-  }, [jadwal]);
+  }, [jadwal, showAgendaPublik]);
 
   const meetings = useMemo(
     () =>
@@ -338,6 +348,8 @@ export default function App() {
           meetings={meetings}
           dewan={dewan}
           lastUpdated={lastUpdated}
+          brandingLogoUrl={brandingLogoUrl}
+          showAgendaNav={showAgendaPublik}
           signageState={signageState}
           absensiSelectedMeetingId={absensiState.selectedMeetingId}
           buildMeetingAttendanceRows={buildMeetingAttendanceRows}
@@ -371,6 +383,7 @@ export default function App() {
         activeNav={activeNav}
         latestNews={allNews[0] || null}
         brandingLogoUrl={brandingLogoUrl}
+        showAgendaNav={showAgendaPublik}
         theme={theme}
         onToggleTheme={toggleTheme}
         onNavigate={navigate}
@@ -397,6 +410,7 @@ export default function App() {
                 dewan={dewan}
                 loadedJadwal={loaded.jadwal}
                 syncStatus={syncStatus}
+                showAgendaNav={showAgendaPublik}
                 onOpenArticle={openArticlePage}
                 onOpenAgenda={openAgendaDetailPage}
                 onOpenDewan={openDewanDetailPage}
@@ -422,6 +436,7 @@ export default function App() {
                 dewan={dewan}
                 loadedJadwal={loaded.jadwal}
                 syncStatus={syncStatus}
+                showAgendaNav={showAgendaPublik}
                 onOpenArticle={openArticlePage}
                 onOpenAgenda={openAgendaDetailPage}
                 onOpenDewan={openDewanDetailPage}
@@ -439,12 +454,24 @@ export default function App() {
                 onOpenDewan={openDewanDetailPage}
               />
             ) : route.view === "agenda" ? (
-              <AgendaPage
-                upcoming={upcoming}
-                agendaState={agendaState}
-                onChangeAgenda={(patch) => setAgendaState((p) => ({ ...p, ...patch }))}
-                onOpenAgenda={openAgendaDetailPage}
-              />
+              showAgendaPublik ? (
+                <AgendaPage
+                  upcoming={upcoming}
+                  agendaState={agendaState}
+                  onChangeAgenda={(patch) => setAgendaState((p) => ({ ...p, ...patch }))}
+                  onOpenAgenda={openAgendaDetailPage}
+                />
+              ) : (
+                <div className="panel-card p-10 text-center max-w-lg mx-auto">
+                  <h1 className="font-serif text-xl font-bold text-[#0F1E33]">Agenda sedang tidak ditampilkan</h1>
+                  <p className="mt-2 text-xs text-slate-500 leading-relaxed">
+                    Daftar jadwal agenda publik saat ini dinonaktifkan oleh Sekretariat DPRD Kabupaten Brebes.
+                  </p>
+                  <button type="button" onClick={() => navigate("berita")} className="btn-primary mt-5 text-xs">
+                    Kembali ke Berita
+                  </button>
+                </div>
+              )
             ) : (
               <BeritaPage
                 allNews={allNews}
@@ -452,6 +479,7 @@ export default function App() {
                 dewan={dewan}
                 remoteCategories={referensi.kategori}
                 filterState={beritaFilter}
+                showAgendaNav={showAgendaPublik}
                 onChangeFilter={(patch) => setBeritaFilter((p) => ({ ...p, ...patch }))}
                 onOpenArticle={openArticlePage}
                 onOpenAgenda={openAgendaDetailPage}
@@ -463,7 +491,7 @@ export default function App() {
         )}
       </main>
 
-      <Footer lastUpdated={lastUpdated} onNavigate={navigate} />
+      <Footer lastUpdated={lastUpdated} showAgendaNav={showAgendaPublik} onNavigate={navigate} />
     </div>
   );
 }

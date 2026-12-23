@@ -8,6 +8,7 @@ export default function SidebarWidgets({
   upcoming,
   dewan,
   excludeArticleId = "",
+  showAgendaNav = true,
   onOpenArticle,
   onOpenAgenda,
   onOpenDewan,
@@ -70,48 +71,50 @@ export default function SidebarWidgets({
         )}
       </section>
 
-      <section className="space-y-2">
-        <div className="news-section-head">
-          <h2 className="news-section-title">Agenda Mendatang</h2>
-          {upcoming.length > 0 && (
-            <button type="button" onClick={() => onNavigate("agenda")} className="text-xs font-semibold text-red-700 hover:underline">
-              Semua &rarr;
-            </button>
-          )}
-        </div>
-        {nextThree.length > 0 ? (
-          <div className="divide-y divide-slate-200/80">
-            {nextThree.map((ag) => {
-              const dt = parseISODate(ag.tanggal);
-              const dayNum = dt ? String(dt.getDate()).padStart(2, "0") : "—";
-              const monthShort = dt ? ID_MONTHS_SHORT[dt.getMonth()] : "";
-              return (
-                <button
-                  key={ag.id}
-                  type="button"
-                  onClick={() => onOpenAgenda(ag.id)}
-                  className="group w-full text-left py-3 flex items-start gap-3"
-                >
-                  <div className="w-11 shrink-0 rounded-[2px] bg-zinc-900 text-white py-1.5 text-center">
-                    <div className="text-sm font-bold leading-none tabular-nums">{dayNum}</div>
-                    <div className="mt-0.5 text-[9.5px] font-bold uppercase tracking-wider text-zinc-300">{monthShort}</div>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[13px] font-semibold text-slate-900 group-hover:text-red-700 transition-colors leading-snug line-clamp-2">
-                      {ag.judul}
-                    </div>
-                    <div className="mt-0.5 text-xs text-slate-500 truncate tabular-nums">
-                      {formatTimeWib(ag.waktu)} &middot; {ag.lokasi || "Gedung DPRD"}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
+      {showAgendaNav && (
+        <section className="space-y-2">
+          <div className="news-section-head">
+            <h2 className="news-section-title">Agenda Mendatang</h2>
+            {upcoming.length > 0 && (
+              <button type="button" onClick={() => onNavigate("agenda")} className="text-xs font-semibold text-[#B91C1C] hover:underline">
+                Semua &rarr;
+              </button>
+            )}
           </div>
-        ) : (
-          <p className="py-3 text-xs text-slate-500 leading-relaxed">Belum ada agenda mendatang.</p>
-        )}
-      </section>
+          {nextThree.length > 0 ? (
+            <div className="divide-y divide-slate-200/80">
+              {nextThree.map((ag) => {
+                const dt = parseISODate(ag.tanggal);
+                const dayNum = dt ? String(dt.getDate()).padStart(2, "0") : "—";
+                const monthShort = dt ? ID_MONTHS_SHORT[dt.getMonth()] : "";
+                return (
+                  <button
+                    key={ag.id}
+                    type="button"
+                    onClick={() => onOpenAgenda(ag.id)}
+                    className="group w-full text-left py-3 flex items-start gap-3"
+                  >
+                    <div className="w-11 shrink-0 rounded-lg bg-[#0F2942] border border-[#1B3F66] text-white py-1.5 text-center shadow-sm">
+                      <div className="text-sm font-bold leading-none tabular-nums">{dayNum}</div>
+                      <div className="mt-0.5 text-[9.5px] font-bold uppercase tracking-wider text-[#E5BE67]">{monthShort}</div>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13px] font-semibold text-slate-900 group-hover:text-[#B91C1C] transition-colors leading-snug line-clamp-2">
+                        {ag.judul}
+                      </div>
+                      <div className="mt-0.5 text-xs text-slate-500 truncate tabular-nums">
+                        {formatTimeWib(ag.waktu)} &middot; {ag.lokasi || "Gedung DPRD"}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="py-3 text-xs text-slate-500 leading-relaxed">Belum ada agenda mendatang.</p>
+          )}
+        </section>
+      )}
 
       {featuredDewan.length > 0 && (
         <section className="space-y-2.5">

@@ -618,6 +618,7 @@ class FirebaseFirestoreClient {
           peliputStatusNote,
           reminderSentAt,
           viewCount,
+          tampilPublik,
           ...compatPayload
         } = cleanPayload;
         if (!compatPayload.pic && penulis) {
@@ -666,6 +667,7 @@ class FirebaseFirestoreClient {
           peliputStatusNote,
           reminderSentAt,
           viewCount,
+          tampilPublik,
           ...compatPatch
         } = patch;
         if (!compatPatch.pic && penulis) {
@@ -722,6 +724,7 @@ class FirebaseFirestoreClient {
       publicPortalUrl,
       logoUrl,
       logoPath,
+      tampilAgendaPublik: branding?.tampilAgendaPublik !== false,
       updatedAt: new Date().toISOString()
     };
     try {
@@ -730,7 +733,13 @@ class FirebaseFirestoreClient {
     } catch (err) {
       const code = String(err?.code || "");
       if (code.includes("permission-denied") || /insufficient permissions/i.test(err?.message || "")) {
-        return { ok: true, synced: false, fallbackLocal: true };
+        try {
+          const { tampilAgendaPublik, ...compatBranding } = docPayload;
+          await setDoc(doc(db, "pengaturan_instansi", "utama"), compatBranding, { merge: false });
+          return { ok: true, synced: false, fallbackLegacyRules: true };
+        } catch {
+          return { ok: true, synced: false, fallbackLocal: true };
+        }
       }
       throw err;
     }

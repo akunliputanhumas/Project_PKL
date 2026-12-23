@@ -2,9 +2,10 @@ import React, { useEffect, useState } from "react";
 import { ATTENDANCE_BADGE } from "../constants.js";
 import { downloadOriginalImage } from "../share.js";
 import { formatDateLong, formatDateShort, formatTimeWib, safeHttpUrl } from "../utils.js";
-import { ArrowLeft, Download, ExternalLink } from "../components/Icons.jsx";
+import { ArrowLeft, Download } from "../components/Icons.jsx";
 import DewanAvatar from "../components/DewanAvatar.jsx";
 import { AttendanceBadge } from "../components/Badges.jsx";
+import PhotoLightbox from "../components/PhotoLightbox.jsx";
 
 export default function DewanDetailPage({
   dewanId,
@@ -18,6 +19,7 @@ export default function DewanDetailPage({
 }) {
   const [dlLabel, setDlLabel] = useState("Unduh Foto");
   const [downloading, setDownloading] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   const activeMeeting = meetings.find((m) => m.id === selectedMeetingId) || meetings[0] || null;
   const activeRows = activeMeeting ? buildMeetingAttendanceRows(activeMeeting) : [];
@@ -115,17 +117,16 @@ export default function DewanDetailPage({
           <section className="panel-card p-6 space-y-6">
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
               {fotoUrl ? (
-                <a
-                  href={fotoUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-36 h-44 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 shrink-0 flex items-center justify-center"
-                  title="Buka foto penuh di tab baru"
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(true)}
+                  className="w-40 h-52 rounded-xl overflow-hidden border border-[#DCE2EC] bg-[#EEF3F9] shrink-0 flex items-center justify-center cursor-zoom-in group shadow-sm"
+                  title="Klik untuk memperbesar foto"
                 >
-                  <img src={fotoUrl} alt={row.nama} className="w-full h-full object-contain" />
-                </a>
+                  <img src={fotoUrl} alt={row.nama} className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]" />
+                </button>
               ) : (
-                <DewanAvatar fotoUrl="" nama={row.nama} className="w-36 h-44 rounded-lg" textClass="text-3xl font-bold" />
+                <DewanAvatar fotoUrl="" nama={row.nama} className="w-40 h-52 rounded-xl" textClass="text-3xl font-bold" />
               )}
               <div className="min-w-0 flex-1 text-center sm:text-left space-y-2">
                 {activeMeeting && (
@@ -133,29 +134,27 @@ export default function DewanDetailPage({
                     <AttendanceBadge status={row.status} />
                   </div>
                 )}
-                <h1 className="font-serif text-2xl sm:text-[28px] font-bold text-slate-900 leading-tight">{row.nama}</h1>
-                <p className="text-sm font-semibold text-parliament-900">{row.jabatan || "Anggota DPRD"}</p>
+                <h1 className="font-serif text-2xl sm:text-[28px] font-bold text-[#0F1E33] leading-tight">{row.nama}</h1>
+                <p className="text-sm font-semibold text-[#B91C1C]">{row.jabatan || "Anggota DPRD"}</p>
                 {row.fraksi && <p className="text-xs text-slate-600">{row.fraksi}</p>}
                 {fotoUrl && (
-                  <div className="pt-1 flex flex-wrap items-center justify-center sm:justify-start gap-3">
+                  <div className="pt-1.5 flex flex-wrap items-center justify-center sm:justify-start gap-3">
                     <button
                       type="button"
                       disabled={downloading}
                       onClick={handleDownload}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-parliament-900 hover:underline"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F2942] hover:bg-[#16385A] text-white text-xs font-semibold transition-colors"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>{dlLabel}</span>
                     </button>
-                    <a
-                      href={fotoUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-parliament-900 hover:underline"
+                    <button
+                      type="button"
+                      onClick={() => setLightboxOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D4DFEE] bg-white hover:border-[#0F2942] text-xs font-semibold text-[#0F2942] transition-colors"
                     >
-                      Lihat Foto Penuh
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
+                      <span>Lihat Foto Penuh</span>
+                    </button>
                   </div>
                 )}
               </div>
@@ -248,6 +247,15 @@ export default function DewanDetailPage({
           </div>
         </aside>
       </div>
+
+      <PhotoLightbox
+        isOpen={lightboxOpen}
+        src={fotoUrl}
+        alt={row.nama}
+        caption={`${row.nama} — ${row.jabatan || "Anggota DPRD"}${row.fraksi ? ` · ${row.fraksi}` : ""}`}
+        downloadName={`foto-${row.dewanId || row.nama}`}
+        onClose={() => setLightboxOpen(false)}
+      />
     </>
   );
 }

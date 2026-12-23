@@ -32,7 +32,7 @@ const VIEW_META = {
 const PRIMARY_VIEWS = new Set(["dashboard", "jadwal", "produksi", "arsip", "laporan", "dewan", "peliput"]);
 const FORM_VIEWS = new Set(["editor", "jadwal-form", "rapat-form", "wa", "pengaturan"]);
 
-const DEFAULT_CREST_SVG = `<svg viewBox="0 0 64 64" class="w-full h-full" fill="none" aria-hidden="true"><rect width="64" height="64" rx="10" fill="#0B1F3A"/><rect x="3" y="3" width="58" height="58" rx="8" stroke="#C99D44" stroke-width="2"/><path d="M32 10L50 20V23H14V20L32 10Z" fill="#C99D44"/><rect x="16" y="24.5" width="32" height="2.5" fill="#F3E5C0"/><rect x="19" y="29" width="4" height="17" rx="0.8" fill="#FFFFFF"/><rect x="26.5" y="29" width="4" height="17" rx="0.8" fill="#FFFFFF"/><rect x="33.5" y="29" width="4" height="17" rx="0.8" fill="#FFFFFF"/><rect x="41" y="29" width="4" height="17" rx="0.8" fill="#FFFFFF"/><rect x="15" y="47.5" width="34" height="3" rx="1" fill="#C99D44"/><rect x="12" y="52" width="40" height="3" rx="1" fill="#8C1D24"/></svg>`;
+const DEFAULT_CREST_SVG = `<img src="./logo-dprd-brebes.svg" alt="Lambang DPRD Kabupaten Brebes" class="w-full h-full object-contain p-0.5" />`;
 
 function resizeLogoImage(file) {
   return new Promise((resolve, reject) => {

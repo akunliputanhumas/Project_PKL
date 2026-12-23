@@ -34,7 +34,7 @@ rules_version = '2';
 // 1. Collection: jadwal_liputan
 //    Document ID: {jadwalId} — clean slug matching ^[a-z0-9][a-z0-9_-]{0,127}$
 //                              (e.g., "2026-12-01-rapat-paripurna-nota-rapbd")
-//    Fields (13 required + 14 optional/conditional, strict allowlist):
+//    Fields (13 required + 15 optional/conditional, strict allowlist):
 //      - id: string (required, immutable, must equal jadwalId)
 //      - judul: string (required, non-empty trimmed, 1..300 chars)
 //      - subJudul: string (optional, 0..300 chars; editorial news deck / sub-headline)
@@ -61,6 +61,9 @@ rules_version = '2';
 //      - peliputStatusNote: string (optional, 0..300 chars; brief reporter status note — avoid PII since scheduled/published docs are publicly readable)
 //      - reminderSentAt: string (optional, "" or ISO 8601 datetime, 19..35 chars; H-1h WhatsApp reminder timestamp)
 //      - viewCount: int (optional, non-negative integer 0..10000000; article view counter incremented server-side)
+//      - tampilPublik: bool (optional; default true when omitted — per-item Portal Publik visibility toggle
+//                            for 'Terjadwal' agendas; UI-level display flag, not a confidentiality boundary
+//                            since public status-gated list queries remain compatible with legacy docs)
 //      - status: string (required, 2-stage enum: 'Terjadwal'|'Publikasi')
 //      - publishedAt: string|null (required; ISO 8601 datetime when status == 'Publikasi',
 //                                  must be null when status == 'Terjadwal')
@@ -144,7 +147,7 @@ rules_version = '2';
 //    Security   : Public read (`allow read: if true;`) because it holds strictly non-PII
 //                 institutional branding; create/update strictly operator-only (`isOperator()`);
 //                 delete explicitly denied (`allow delete: if false;`).
-//    Fields (4 required + 3 optional, strict allowlist):
+//    Fields (4 required + 4 optional, strict allowlist):
 //      - orgName: string (required, non-empty trimmed, 1..120 chars)
 //      - subtitle: string (required, 0..120 chars)
 //      - roleLabel: string (required, 0..120 chars)
@@ -154,6 +157,8 @@ rules_version = '2';
 //      - logoPath: string (optional, "" or scoped Supabase Storage path
 //                          dewan/<seg1>/<seg2>/<file>.<jpg|jpeg|png|webp>, max 240 chars,
 //                          e.g., "dewan/instansi/branding/logo.png")
+//      - tampilAgendaPublik: bool (optional; default true when omitted — global Portal Publik
+//                                  toggle to show/hide the upcoming agendas section)
 //      - updatedAt: string (required, ISO 8601 datetime, 19..35 chars)
 //
 // 7. Collection: activity_log
@@ -431,7 +436,7 @@ service cloud.firestore {
         'penulis', 'editor', 'publisher', 'dresscode', 'driveLink', 'catatan',
         'ringkasan', 'isiBeritaHtml', 'thumbnailUrl', 'thumbnailCaption',
         'peliputStatus', 'peliputStatusAt', 'peliputStatusNote',
-        'reminderSentAt', 'viewCount',
+        'reminderSentAt', 'viewCount', 'tampilPublik',
         'status', 'publishedAt', 'createdAt', 'updatedAt'
       ];
 
@@ -460,6 +465,7 @@ service cloud.firestore {
              (!('peliputStatusNote' in data) || isValidBoundedString(data.peliputStatusNote, 0, 300)) &&
              (!('reminderSentAt' in data) || isValidOptionalIsoDateTime(data.reminderSentAt)) &&
              (!('viewCount' in data) || (data.viewCount is int && data.viewCount >= 0 && data.viewCount <= 10000000)) &&
+             (!('tampilPublik' in data) || data.tampilPublik is bool) &&
              isValidJadwalStatus(data.status) &&
              (
                (
@@ -608,7 +614,7 @@ service cloud.firestore {
       let required = ['orgName', 'subtitle', 'roleLabel', 'updatedAt'];
       let allowed = [
         'orgName', 'subtitle', 'roleLabel',
-        'publicPortalUrl', 'logoUrl', 'logoPath', 'updatedAt'
+        'publicPortalUrl', 'logoUrl', 'logoPath', 'tampilAgendaPublik', 'updatedAt'
       ];
 
       return docId == 'utama' &&
@@ -620,6 +626,7 @@ service cloud.firestore {
              (!('publicPortalUrl' in data) || isValidOptionalWebUrl(data.publicPortalUrl, 500)) &&
              (!('logoUrl' in data) || isValidOptionalHttpsUrl(data.logoUrl, 1000)) &&
              (!('logoPath' in data) || isValidDewanFotoPath(data.logoPath)) &&
+             (!('tampilAgendaPublik' in data) || data.tampilAgendaPublik is bool) &&
              isValidIsoDateTime(data.updatedAt);
     }
 
@@ -690,6 +697,9 @@ service cloud.firestore {
     //      (incl. REST API) and `list` queries.
     //      Public `list` queries MUST constrain `where("status", "in", ["Publikasi", "Terjadwal"])`
     //      (or a subset such as `where("status", "==", "Publikasi")`).
+    //      Note: `allow read` intentionally stays gated on `status` (not `tampilPublik`) so legacy
+    //      scheduled docs lacking `tampilPublik` remain queryable; `tampilPublik` is strictly validated
+    //      as an optional bool on writes and filtered client-side by Portal Publik.
     match /jadwal_liputan/{jadwalId} {
       allow read: if isOperator() ||
                      resource.data.status in ['Publikasi', 'Terjadwal'];

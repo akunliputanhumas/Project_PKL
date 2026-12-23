@@ -8,10 +8,10 @@ import {
   formatTimeWib,
   getPublicPresenceLabel,
   mergeReferenceOptions,
+  parseKomisiParts,
   safeHttpUrl
 } from "../utils.js";
-import { Clock, GalleryHorizontal, Grid2x2, Layers, MapPin, Pause, Play, Search, X } from "../components/Icons.jsx";
-import KomisiBoxes, { parseKomisiParts } from "../components/attendance/KomisiBoxes.jsx";
+import { Clock, GalleryHorizontal, Grid2x2, MapPin, Search, X } from "../components/Icons.jsx";
 import SpotlightCarousel from "../components/attendance/SpotlightCarousel.jsx";
 import AttendanceGrid from "../components/attendance/AttendanceGrid.jsx";
 import SearchSuggestPortal, { rankSuggestions } from "../components/SearchSuggestPortal.jsx";
@@ -31,6 +31,7 @@ export default function KehadiranPage({
   const [activeIdx, setActiveIdx] = useState(-1);
   const suppressFocusRef = useRef(false);
 
+  const viewMode = absensiState.viewMode === "grid" ? "grid" : "spotlight";
   const hasMeeting = meetings.length > 0;
   const activeMeeting = useMemo(() => {
     if (!hasMeeting) return null;
@@ -117,8 +118,8 @@ export default function KehadiranPage({
   if (!hasMeeting && allRows.length === 0) {
     return (
       <>
-        <section className="mb-6 pb-4 border-b border-slate-200">
-          <h1 className="font-serif text-[26px] sm:text-[30px] font-bold text-slate-900 tracking-tight leading-tight">
+        <section className="mb-6 pb-4 border-b border-[#DCE2EC]">
+          <h1 className="font-serif text-[26px] sm:text-[30px] font-bold text-[#0F1E33] tracking-tight leading-tight">
             Daftar Hadir Anggota DPRD Kabupaten Brebes
           </h1>
         </section>
@@ -174,14 +175,14 @@ export default function KehadiranPage({
 
   return (
     <>
-      <section data-gsap-hero className="mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-slate-200">
+      <section data-gsap-hero className="mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-[#DCE2EC]">
         <div>
-          <h1 className="font-serif text-[26px] sm:text-[30px] font-bold text-zinc-950 tracking-tight leading-tight">
+          <h1 className="font-serif text-[26px] sm:text-[30px] font-bold text-[#0F1E33] tracking-tight leading-tight">
             Daftar Hadir Anggota DPRD Kabupaten Brebes
           </h1>
           {!hasMeeting && (
             <p className="mt-1 text-xs text-slate-500">
-              Menunggu pencatatan agenda rapat aktif — menampilkan seluruh anggota DPRD berdasarkan komisi.
+              Menampilkan seluruh anggota DPRD Kabupaten Brebes periode berjalan.
             </p>
           )}
         </div>
@@ -208,24 +209,24 @@ export default function KehadiranPage({
       </section>
 
       {activeMeeting && (
-        <section data-gsap-hero className="panel-card p-5 mb-5">
+        <section data-gsap-hero className="panel-card p-5 mb-5 border-l-4 border-l-[#0F2942] dark:border-l-[#E5BE67]">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 mb-1.5">
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-[3px] text-[11px] font-bold bg-zinc-900 text-white">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-bold bg-[#0F2942] text-white dark:bg-[#E5BE67] dark:text-[#0B1120]">
                 {activeMeeting.jenisRapat}
               </span>
               <span className="font-mono text-xs text-slate-500 tabular-nums">{formatDateLong(activeMeeting.tanggal)}</span>
             </div>
-            <h2 className="font-serif text-[20px] sm:text-[22px] font-bold text-zinc-950 leading-snug">
+            <h2 className="font-serif text-[20px] sm:text-[22px] font-bold text-[#0F1E33] leading-snug">
               {activeMeeting.judulRapat}
             </h2>
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
               <span className="inline-flex items-center gap-1.5 tabular-nums">
-                <Clock className="w-3.5 h-3.5 text-red-700" />
+                <Clock className="w-3.5 h-3.5 text-[#B91C1C]" />
                 {formatTimeWib(activeMeeting.waktu)}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-red-700" />
+                <MapPin className="w-3.5 h-3.5 text-[#B91C1C]" />
                 {activeMeeting.lokasi || "Ruang Rapat DPRD Kabupaten Brebes"}
               </span>
             </div>
@@ -233,7 +234,7 @@ export default function KehadiranPage({
         </section>
       )}
 
-      <section className="panel-card p-3.5 sm:p-4 mb-4">
+      <section className="panel-card p-3.5 sm:p-4 mb-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 sm:gap-3">
           <div className={`lg:col-span-3 relative ${suggestOpen ? "z-[46]" : ""}`}>
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
@@ -342,29 +343,22 @@ export default function KehadiranPage({
             <div />
           )}
 
-          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1.5">
-            <div className="inline-flex items-center rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-900 p-0.5" role="tablist" aria-label="Mode tampilan daftar hadir">
+          <div className="flex items-center justify-end gap-1.5">
+            <div
+              className="inline-flex items-center rounded-lg border border-[#D4DFEE] dark:border-[#243656] bg-[#EEF3F9] dark:bg-[#0D1629] p-0.5"
+              role="tablist"
+              aria-label="Mode tampilan daftar hadir"
+            >
               <button
                 type="button"
                 role="tab"
-                aria-selected={absensiState.viewMode === "komisi"}
-                data-absensi-mode="komisi"
-                onClick={() => onChangeAbsensi({ viewMode: "komisi" })}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-medium transition-colors ${
-                  absensiState.viewMode === "komisi" ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950" : "text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white"
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>Per Komisi</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={absensiState.viewMode === "spotlight"}
+                aria-selected={viewMode === "spotlight"}
                 data-absensi-mode="spotlight"
                 onClick={() => onChangeAbsensi({ viewMode: "spotlight" })}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-medium transition-colors ${
-                  absensiState.viewMode === "spotlight" ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950" : "text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                  viewMode === "spotlight"
+                    ? "bg-[#0F2942] text-white dark:bg-[#E5BE67] dark:text-[#0B1120] shadow-sm"
+                    : "text-slate-600 dark:text-slate-300 hover:text-[#0F2942] dark:hover:text-white"
                 }`}
               >
                 <GalleryHorizontal className="w-3.5 h-3.5" />
@@ -373,28 +367,19 @@ export default function KehadiranPage({
               <button
                 type="button"
                 role="tab"
-                aria-selected={absensiState.viewMode === "grid"}
+                aria-selected={viewMode === "grid"}
                 data-absensi-mode="grid"
                 onClick={() => onChangeAbsensi({ viewMode: "grid" })}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-medium transition-colors ${
-                  absensiState.viewMode === "grid" ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950" : "text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                  viewMode === "grid"
+                    ? "bg-[#0F2942] text-white dark:bg-[#E5BE67] dark:text-[#0B1120] shadow-sm"
+                    : "text-slate-600 dark:text-slate-300 hover:text-[#0F2942] dark:hover:text-white"
                 }`}
               >
                 <Grid2x2 className="w-3.5 h-3.5" />
                 <span>Grid</span>
               </button>
             </div>
-            {absensiState.viewMode === "komisi" && (
-              <button
-                type="button"
-                id="absensi-toggle-autoplay"
-                onClick={() => onChangeAbsensi({ autoPlay: !absensiState.autoPlay })}
-                className={`pill-filter ${absensiState.autoPlay ? "is-active" : ""}`}
-              >
-                {absensiState.autoPlay ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                <span>{absensiState.autoPlay ? "Auto-Jalan" : "Dijeda"}</span>
-              </button>
-            )}
           </div>
         </div>
       </section>
@@ -415,21 +400,7 @@ export default function KehadiranPage({
 
       <div id="absensi-results-zone">
         {filteredRows.length > 0 ? (
-          absensiState.viewMode === "komisi" ? (
-            <KomisiBoxes
-              rows={filteredRows}
-              theme={theme}
-              mode="accordion"
-              openKomisi={absensiState.openKomisi}
-              autoPlay={absensiState.autoPlay !== false}
-              clickable
-              showStatus={hasMeeting}
-              onToggleKomisi={(key) =>
-                onChangeAbsensi({ openKomisi: absensiState.openKomisi === key ? null : key })
-              }
-              onCardOpen={onOpenDewan}
-            />
-          ) : absensiState.viewMode === "spotlight" ? (
+          viewMode === "spotlight" ? (
             <SpotlightCarousel
               rows={filteredRows}
               theme={theme}

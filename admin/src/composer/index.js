@@ -129,10 +129,51 @@ export function renderNewsComposerPage({
   const ringkasanCountEl = container.querySelector("#nc-ringkasan-count");
   const bodyErrorEl = container.querySelector("#nc-body-error");
   const inlineStatusEl = container.querySelector("#nc-inline-status");
+  const autosavePillEl = container.querySelector("#nc-autosave-pill");
   const editorMount = container.querySelector("#nc-editor-mount");
+  const lbEl = container.querySelector("#nc-photo-lightbox");
+  const lbImg = container.querySelector("#nc-lb-img");
+  const lbCaption = container.querySelector("#nc-lb-caption");
+  const lbDownload = container.querySelector("#nc-lb-download");
+  const lbStage = container.querySelector("#nc-lb-stage");
+  const lbCloseBtn = container.querySelector("#nc-lb-close");
+
+  const closePhotoLightbox = () => {
+    if (!lbEl || lbEl.classList.contains("hidden")) return;
+    lbEl.classList.add("hidden");
+    document.documentElement.classList.remove("scroll-locked");
+    document.body.classList.remove("scroll-locked");
+  };
+
+  const openPhotoLightbox = (src, captionText = "") => {
+    const clean = safeHttpsUrl(src);
+    if (!clean || !lbEl || !lbImg) return;
+    lbImg.src = clean;
+    if (lbCaption) lbCaption.textContent = captionText || "Dokumentasi Humas Sekretariat DPRD Kabupaten Brebes";
+    if (lbDownload) lbDownload.href = clean;
+    lbEl.classList.remove("hidden");
+    document.documentElement.classList.add("scroll-locked");
+    document.body.classList.add("scroll-locked");
+  };
+
+  lbCloseBtn?.addEventListener("click", closePhotoLightbox);
+  lbStage?.addEventListener("click", (e) => {
+    if (e.target === lbStage) closePhotoLightbox();
+  });
+  lbEl?.addEventListener("click", (e) => {
+    if (e.target === lbEl) closePhotoLightbox();
+  });
+  const onLbEsc = (e) => {
+    if (!lbEl?.isConnected) {
+      document.removeEventListener("keydown", onLbEsc);
+      return;
+    }
+    if (e.key === "Escape" && !lbEl.classList.contains("hidden")) closePhotoLightbox();
+  };
+  document.addEventListener("keydown", onLbEsc);
 
   let inlineStatusTimer = null;
-  const setComposerNotice = (msg, tone = "info") => {
+  const setComposerNotice = (msg, tone = "info", { persist = false } = {}) => {
     if (!inlineStatusEl) return;
     clearTimeout(inlineStatusTimer);
     if (!msg) {
@@ -140,14 +181,18 @@ export function renderNewsComposerPage({
       inlineStatusEl.textContent = "";
       return;
     }
-    const toneCls = tone === "warning"
-      ? "bg-amber-50 border-amber-200 text-amber-900"
-      : tone === "success"
-        ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-        : "bg-zinc-50 border-zinc-200 text-zinc-800";
-    inlineStatusEl.className = `rounded-md border px-3.5 py-2.5 text-xs font-medium inline-bar-enter ${toneCls}`;
+    const toneCls = tone === "error"
+      ? "bg-red-50 border-red-300 text-red-900 dark:bg-red-950/70 dark:border-red-500/45 dark:text-red-100"
+      : tone === "warning"
+        ? "bg-amber-50 border-amber-300 text-amber-950 dark:bg-amber-950/70 dark:border-amber-500/45 dark:text-amber-100"
+        : tone === "success"
+          ? "bg-emerald-50 border-emerald-300 text-emerald-950 dark:bg-emerald-950/70 dark:border-emerald-500/45 dark:text-emerald-100"
+          : "bg-[#EEF4FC] border-[#C5D6EC] text-[#0F2942] dark:bg-[#14233C] dark:border-[#2B436B] dark:text-sky-100";
+    inlineStatusEl.className = `rounded-lg border px-4 py-3 text-xs font-semibold inline-bar-enter ${toneCls}`;
     inlineStatusEl.textContent = msg;
-    inlineStatusTimer = setTimeout(() => inlineStatusEl.classList.add("hidden"), 3600);
+    if (!persist) {
+      inlineStatusTimer = setTimeout(() => inlineStatusEl.classList.add("hidden"), 4200);
+    }
   };
 
   const autoResizeJudul = () => {
@@ -171,6 +216,12 @@ export function renderNewsComposerPage({
       ringkasan: sanitizePlainInput(ringkasanInput?.value),
       isiBeritaHtml: richEditor?.getHtml() || ""
     }),
+    onSaved: (timeStr) => {
+      if (autosavePillEl) {
+        autosavePillEl.textContent = `Tersimpan otomatis ${timeStr} WIB`;
+        autosavePillEl.className = "text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums";
+      }
+    },
     onRestore: (parsed) => {
       if (parsed.judul && judulInput) { judulInput.value = parsed.judul; autoResizeJudul(); }
       const subEl = container.querySelector("#nc-subjudul");
@@ -197,6 +248,7 @@ export function renderNewsComposerPage({
     },
     onChange: () => {
       bodyErrorEl?.classList.add("hidden");
+      editorMount?.classList.remove("ring-2", "ring-red-500/75");
       markDirty();
       updateReadiness();
       autosave.schedule();
@@ -214,30 +266,31 @@ export function renderNewsComposerPage({
 
   const thumbFileInput = container.querySelector("#nc-thumb-file");
   const thumbUploadBtn = container.querySelector("#nc-thumb-upload-btn");
+  const thumbZoomBtn = container.querySelector("#nc-thumb-zoom-btn");
   const thumbClearBtn = container.querySelector("#nc-thumb-clear-btn");
   const thumbDropzone = container.querySelector("#nc-dropzone");
   const thumbPreviewWrap = container.querySelector("#nc-thumb-preview-wrap");
-  const thumbPreviewLink = container.querySelector("#nc-thumb-preview-link");
+  const thumbPreviewBtn = container.querySelector("#nc-thumb-preview-btn");
   const thumbPreviewImg = container.querySelector("#nc-thumb-preview-img");
   const thumbErrorEl = container.querySelector("#nc-thumb-error");
 
   const clearThumbError = () => {
     if (thumbErrorEl) { thumbErrorEl.textContent = ""; thumbErrorEl.classList.add("hidden"); }
-    thumbDropzone?.classList.remove("border-red-500", "bg-red-50/30");
-    thumbDropzone?.classList.add("border-zinc-300", "bg-zinc-50");
+    thumbDropzone?.classList.remove("border-red-500", "bg-red-50/40");
+    thumbDropzone?.classList.add("border-slate-300", "bg-slate-50");
   };
 
   const showThumbError = (msg) => {
     if (thumbErrorEl) { thumbErrorEl.textContent = msg; thumbErrorEl.classList.remove("hidden"); }
-    thumbDropzone?.classList.remove("border-zinc-300", "bg-zinc-50");
-    thumbDropzone?.classList.add("border-red-500", "bg-red-50/30");
+    thumbDropzone?.classList.remove("border-slate-300", "bg-slate-50");
+    thumbDropzone?.classList.add("border-red-500", "bg-red-50/40");
   };
 
   const setCheckItem = (key, ok) => {
     const dot = container.querySelector(`#nc-chk-${key}-dot`);
     const txt = container.querySelector(`#nc-chk-${key}-text`);
-    if (dot) dot.className = ok ? "w-2 h-2 rounded-full bg-emerald-600 shrink-0" : "w-2 h-2 rounded-full bg-amber-400 shrink-0";
-    if (txt) txt.className = ok ? "text-emerald-800 font-medium" : "text-zinc-700";
+    if (dot) dot.className = ok ? "w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" : "w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0";
+    if (txt) txt.className = ok ? "text-emerald-700 dark:text-emerald-400 font-semibold" : "text-slate-700 dark:text-slate-300";
   };
 
   const updateReadiness = () => {
@@ -258,8 +311,8 @@ export function renderNewsComposerPage({
     if (checkRatioEl) checkRatioEl.textContent = `${passed}/4`;
     if (readinessPill) {
       readinessPill.className = passed === 4
-        ? "hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border border-emerald-200 bg-emerald-50 text-emerald-800 tabular-nums"
-        : "hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border border-amber-200 bg-amber-50 text-amber-800 tabular-nums";
+        ? "hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border border-emerald-300 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-500/40 tabular-nums"
+        : "hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border border-amber-300 bg-amber-50 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-500/40 tabular-nums";
       readinessPill.textContent = passed === 4 ? "Siap Publikasi (4/4)" : `Kelengkapan ${passed}/4`;
     }
   };
@@ -268,19 +321,31 @@ export function renderNewsComposerPage({
     if (uploadedThumbUrl && thumbPreviewImg && thumbPreviewWrap) {
       clearThumbError();
       thumbPreviewImg.src = uploadedThumbUrl;
-      if (thumbPreviewLink) thumbPreviewLink.href = uploadedThumbUrl;
       thumbPreviewWrap.classList.remove("hidden");
       thumbDropzone?.classList.add("hidden");
       thumbClearBtn?.classList.remove("hidden");
+      thumbZoomBtn?.classList.remove("hidden");
       if (thumbUploadBtn) thumbUploadBtn.querySelector("span").textContent = "Ganti Foto";
     } else {
       thumbPreviewWrap?.classList.add("hidden");
       thumbDropzone?.classList.remove("hidden");
       thumbClearBtn?.classList.add("hidden");
+      thumbZoomBtn?.classList.add("hidden");
       if (thumbUploadBtn) thumbUploadBtn.querySelector("span").textContent = "Unggah Foto";
     }
     updateReadiness();
   };
+
+  thumbPreviewBtn?.addEventListener("click", () => {
+    if (uploadedThumbUrl) {
+      openPhotoLightbox(uploadedThumbUrl, container.querySelector("#nc-thumb-caption")?.value || judulInput?.value || "");
+    }
+  });
+  thumbZoomBtn?.addEventListener("click", () => {
+    if (uploadedThumbUrl) {
+      openPhotoLightbox(uploadedThumbUrl, container.querySelector("#nc-thumb-caption")?.value || judulInput?.value || "");
+    }
+  });
 
   autoResizeJudul();
   updateRingkasanCount();
@@ -419,6 +484,8 @@ export function renderNewsComposerPage({
     clearFormErrors(formEl);
     clearThumbError();
     bodyErrorEl?.classList.add("hidden");
+    editorMount?.classList.remove("ring-2", "ring-red-500/75");
+    setComposerNotice("");
     const data = collectFormData();
 
     const duplicateNews = store.getItems().find(
@@ -427,6 +494,21 @@ export function renderNewsComposerPage({
         String(it.judul || "").trim().toLowerCase() === data.judul.toLowerCase() &&
         it.tanggal === data.tanggal
     );
+
+    const fieldLabelMap = {
+      "#nc-judul": "Judul berita",
+      "#nc-subjudul": "Subjudul",
+      "#nc-kategori": "Rubrik",
+      "#nc-tanggal": "Tanggal",
+      "#nc-waktu": "Jam",
+      "#nc-dresscode": "Dresscode",
+      "#nc-lokasi": "Lokasi",
+      "#nc-thumb-caption": "Keterangan foto",
+      "#nc-ringkasan": "Ringkasan",
+      "#nc-penulis": "Penulis",
+      "#nc-editor": "Editor",
+      "#nc-publisher": "Publisher"
+    };
 
     const errors = {
       "#nc-judul": validateMeaningfulText(data.judul, "Judul berita", { min: 8, max: 300 })
@@ -452,9 +534,13 @@ export function renderNewsComposerPage({
     }
 
     let ok = applyValidationErrors(formEl, errors);
+    const problemLabels = Object.keys(errors)
+      .filter((sel) => Boolean(errors[sel]))
+      .map((sel) => fieldLabelMap[sel] || sel);
 
     if (forPublish && !safeHttpsUrl(data.thumbnailUrl)) {
-      showThumbError("Unggah foto utama terlebih dahulu.");
+      showThumbError("Unggah foto utama berita sebelum melakukan pratinjau atau publikasi.");
+      problemLabels.push("Foto utama");
       if (ok) { thumbDropzone?.scrollIntoView({ behavior: "smooth", block: "center" }); thumbUploadBtn?.focus(); }
       ok = false;
     }
@@ -463,13 +549,25 @@ export function renderNewsComposerPage({
     if (data.isiBeritaHtml.length > 38000) {
       bodyErrorEl.textContent = "Naskah melebihi batas ukuran (38.000 karakter HTML). Ringkas sebagian teks atau format.";
       bodyErrorEl.classList.remove("hidden");
+      editorMount?.classList.add("ring-2", "ring-red-500/75");
+      problemLabels.push("Isi naskah");
       if (ok) richEditor.focus();
       ok = false;
     } else if (forPublish && bodyText.length < 20) {
-      bodyErrorEl.textContent = "Isi naskah minimal 20 karakter.";
+      bodyErrorEl.textContent = "Isi naskah berita minimal 20 karakter.";
       bodyErrorEl.classList.remove("hidden");
+      editorMount?.classList.add("ring-2", "ring-red-500/75");
+      problemLabels.push("Isi naskah");
       if (ok) richEditor.focus();
       ok = false;
+    }
+
+    if (!ok && problemLabels.length > 0) {
+      setComposerNotice(
+        `Periksa kembali bagian yang ditandai merah: ${problemLabels.join(", ")}.`,
+        "error",
+        { persist: true }
+      );
     }
 
     return { ok, data };
@@ -482,18 +580,16 @@ export function renderNewsComposerPage({
     formEl.classList.toggle("hidden", isPrev);
     previewPane.classList.toggle("hidden", !isPrev);
 
-    tabEditBtn.className = isPrev
-      ? "px-3 py-1 rounded text-xs font-medium text-zinc-600 hover:text-zinc-950"
-      : "px-3 py-1 rounded text-xs font-medium bg-white text-zinc-950 shadow-control";
-    tabPreviewBtn.className = isPrev
-      ? "px-3 py-1 rounded text-xs font-medium bg-white text-zinc-950 shadow-control"
-      : "px-3 py-1 rounded text-xs font-medium text-zinc-600 hover:text-zinc-950";
+    const activeTabCls = "px-3 py-1 rounded-md text-xs font-semibold bg-[#0F2942] text-white dark:bg-[#E5BE67] dark:text-[#0B1120] shadow-control";
+    const idleTabCls = "px-3 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white";
+    tabEditBtn.className = isPrev ? idleTabCls : activeTabCls;
+    tabPreviewBtn.className = isPrev ? activeTabCls : idleTabCls;
     tabEditBtn.setAttribute("aria-selected", String(!isPrev));
     tabPreviewBtn.setAttribute("aria-selected", String(isPrev));
 
     if (topPrimaryBtn) {
       if (isPrev) {
-        topPrimaryBtn.className = "inline-flex items-center justify-center px-3.5 py-1.5 min-h-[34px] rounded-md text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 transition-colors";
+        topPrimaryBtn.className = "inline-flex items-center justify-center px-3.5 py-1.5 min-h-[34px] rounded-lg text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 transition-colors";
         topPrimaryBtn.textContent = "Publikasikan Berita";
       } else {
         topPrimaryBtn.className = "btn-primary text-xs py-1.5 px-3.5 min-h-[34px]";
@@ -572,7 +668,7 @@ export function renderNewsComposerPage({
     if (isUploadingPhoto) { setComposerNotice("Tunggu proses unggah foto selesai.", "warning"); return; }
     const { ok, data } = validateComposer(true);
     if (!ok) return;
-    renderArticlePreview(previewArticleEl, data);
+    renderArticlePreview(previewArticleEl, data, { onOpenPhoto: openPhotoLightbox });
     setMode("preview");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -580,6 +676,7 @@ export function renderNewsComposerPage({
   formEl.addEventListener("submit", (e) => { e.preventDefault(); openPreview(); });
 
   const handleLeave = () => {
+    closePhotoLightbox();
     richEditor.exitFocusMode?.();
     if (!dirtyNotified) cleanupOrphanThumb();
     onBack?.();
@@ -603,7 +700,7 @@ export function renderNewsComposerPage({
 
   if (startInPreview) {
     const { ok, data } = validateComposer(true);
-    if (ok) { renderArticlePreview(previewArticleEl, data); setMode("preview"); }
+    if (ok) { renderArticlePreview(previewArticleEl, data, { onOpenPhoto: openPhotoLightbox }); setMode("preview"); }
     else setComposerNotice("Lengkapi foto utama, tim redaksi, dan isi naskah terlebih dahulu.", "warning");
   }
 }

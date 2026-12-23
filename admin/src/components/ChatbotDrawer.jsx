@@ -179,16 +179,16 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
       <aside
         id="cb-drawer"
         aria-label="Chatbot Redaksi"
-        className="fixed inset-y-0 right-0 z-[56] w-full sm:w-[420px] bg-white dark:bg-zinc-950 border-l border-zinc-200 dark:border-zinc-800 shadow-modal flex flex-col"
+        className="fixed inset-y-0 right-0 z-[56] w-full sm:w-[420px] bg-white dark:bg-[#0D1526] border-l border-[#D4DFEE] dark:border-[#22324F] shadow-modal flex flex-col"
       >
-        <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 shrink-0">
+        <div className="px-4 py-3 border-b border-[#E4EAF3] dark:border-[#1E2E4A] flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-7 h-7 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center shrink-0">
+            <span className="w-7 h-7 rounded-lg bg-[#0F2942] dark:bg-[#E5BE67] text-white dark:text-[#0B1120] flex items-center justify-center shrink-0">
               <MessageSquare className="w-3.5 h-3.5" />
             </span>
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50 leading-tight truncate">Chatbot Redaksi</h2>
-              <span className="text-[11px] text-zinc-500 dark:text-zinc-400 block truncate">{modeLabel}</span>
+              <h2 className="text-sm font-bold text-[#0F2942] dark:text-slate-50 leading-tight truncate">Chatbot Redaksi</h2>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">{modeLabel}</span>
             </div>
           </div>
           <div className="flex items-center gap-1 shrink-0">
@@ -316,16 +316,16 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
           </div>
         )}
 
-        <div ref={listRef} className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3 bg-zinc-50/50 dark:bg-zinc-900/50">
+        <div ref={listRef} className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3 bg-[#F5F8FC] dark:bg-[#0B1120]">
           {messages.map((m, idx) => {
             const isUser = m.role === "user";
             return (
               <div key={idx} className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
                 <div
-                  className={`max-w-[88%] rounded-lg px-3 py-2 text-xs leading-relaxed ${
+                  className={`max-w-[88%] rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
                     isUser
-                      ? "bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950"
-                      : "bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-100 shadow-panel"
+                      ? "bg-[#0F2942] dark:bg-[#E5BE67] text-white dark:text-[#0B1120] font-medium"
+                      : "bg-white dark:bg-[#111B2E] border border-[#DCE3EE] dark:border-[#22324F] text-[#0F1E33] dark:text-slate-100 shadow-panel"
                   }`}
                 >
                   <div className="whitespace-pre-line">{m.text}</div>

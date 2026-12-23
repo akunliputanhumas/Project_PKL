@@ -351,7 +351,6 @@ export function createDewanViews(ctx) {
           store.updateRapat(existing.id, { judul, jenisRapat, lokasi, tanggal, waktu });
           const syncRes = await store.waitForLastSync();
           if (!syncRes.ok) return;
-          setInlineNotice(`Agenda rapat "${judul}" berhasil diperbarui.`, { tone: "success", autoHideMs: 3200 });
           goBack(true);
         } else {
           const autoPopulate = Boolean(dom.main.querySelector("#rapat-autopop-check")?.checked);
@@ -363,7 +362,6 @@ export function createDewanViews(ctx) {
             state.dewan.confirmDeleteRapat = false;
             state.dewan.confirmClearMeeting = false;
           }
-          setInlineNotice(`Agenda rapat "${judul}" berhasil ditambahkan.`, { tone: "success", autoHideMs: 3200 });
           goBack(true);
         }
       } finally {
@@ -668,18 +666,9 @@ export function createDewanViews(ctx) {
         fraksi: state.dewan.populateFraksi,
         dapil: state.dewan.populateDapil
       });
-      if (res.matchedCount === 0) {
-        setInlineNotice("Tidak ada anggota dewan aktif yang cocok dengan kombinasi Komisi, Fraksi, atau Dapil tersebut.", { tone: "warning", autoHideMs: 4000 });
-        return;
-      }
-      if (res.capReached) {
-        setInlineNotice("Batas maksimal 500 peserta per agenda rapat telah tercapai. Sebagian anggota tidak ditambahkan.", { tone: "warning", autoHideMs: 5000 });
-      }
+      if (res.matchedCount === 0) return;
       if (res.added > 0) {
         state.dewan.showPopulatePanel = false;
-        setInlineNotice(`${res.added} anggota dewan berhasil dimuat ke daftar hadir.`, { tone: "success", autoHideMs: 3200 });
-      } else {
-        setInlineNotice("Semua anggota dewan yang cocok sudah terdaftar pada rapat ini.", { tone: "info", autoHideMs: 3000 });
       }
       renderDewanAbsensiTab();
     });
@@ -697,7 +686,6 @@ export function createDewanViews(ctx) {
       if (!activeMeeting) return;
       state.dewan.confirmClearMeeting = false;
       store.clearMeetingAttendance(activeMeeting.id);
-      setInlineNotice("Daftar hadir rapat berhasil dikosongkan.", { tone: "info", autoHideMs: 3000 });
       preserveScroll(() => renderDewanAbsensiTab());
     });
 
@@ -719,7 +707,6 @@ export function createDewanViews(ctx) {
       store.bulkSetMeetingAttendance(activeMeeting.id, targets, "Hadir", {
         verifiedBy: store.getBranding().roleLabel || "Admin Sekretariat"
       });
-      setInlineNotice(`${targets.length} anggota dewan ditandai Hadir sekaligus.`, { tone: "success", autoHideMs: 3200 });
       preserveScroll(() => renderDewanAbsensiTab());
     });
 

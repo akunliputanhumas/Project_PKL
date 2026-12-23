@@ -4,7 +4,6 @@ import {
   BarChart3,
   Calendar,
   Kanban,
-  Landmark,
   LayoutDashboard,
   Settings,
   UserCheck,
@@ -34,23 +33,26 @@ export default function Sidebar({
   onOpenSettings,
   onClose
 }) {
+  const logoSrc = branding?.logoDataUrl || "./logo-dprd-brebes.svg";
+
   return (
     <>
       <div
         id="sidebar-overlay"
         onClick={onClose}
-        className={`fixed inset-0 z-[35] bg-zinc-950/35 backdrop-blur-[1px] ${isOpen ? "" : "hidden "}lg:hidden transition-opacity touch-none`}
+        className={`fixed inset-0 z-[35] bg-[#070C18]/45 backdrop-blur-[2px] ${isOpen ? "" : "hidden "}lg:hidden transition-opacity touch-none`}
         aria-hidden="true"
       />
 
       <aside
         id="sidebar"
         aria-label="Navigasi Utama"
-        className={`fixed inset-y-0 left-0 z-40 w-64 lg:w-60 h-[100dvh] bg-[#FAFAFA] dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex flex-col border-r border-zinc-200 dark:border-zinc-800 transform ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 lg:w-60 h-[100dvh] bg-white dark:bg-[#0D1526] text-[#0F1E33] dark:text-slate-100 flex flex-col border-r border-[#DCE3EE] dark:border-[#1E2E4A] transform ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         } lg:translate-x-0 transition-transform duration-200 ease-out`}
       >
-        <div className="h-14 px-4 flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 shrink-0">
+        <div className="h-[3px] bg-gradient-to-r from-[#0F2942] via-[#C49A45] to-[#B91C1C] shrink-0" aria-hidden="true" />
+        <div className="h-14 px-4 flex items-center justify-between border-b border-[#E4EAF3] dark:border-[#1E2E4A] shrink-0">
           <a
             href="#dashboard"
             onClick={(e) => {
@@ -59,16 +61,15 @@ export default function Sidebar({
             }}
             className="flex items-center gap-2.5 min-w-0"
           >
-            <div className="w-8 h-8 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 border border-zinc-900 dark:border-zinc-700 flex items-center justify-center shrink-0 overflow-hidden">
-              {branding?.logoDataUrl ? (
-                <img src={branding.logoDataUrl} alt={`Logo ${branding.orgName || "DPRD"}`} className="w-full h-full object-contain p-1 bg-white" />
-              ) : (
-                <Landmark className="w-4 h-4" />
-              )}
+            <div className="w-9 h-9 rounded-lg bg-[#F4F7FC] dark:bg-[#152238] border border-[#D4DFEE] dark:border-[#263858] p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+              <img src={logoSrc} alt={`Logo ${branding?.orgName || "DPRD Kabupaten Brebes"}`} className="w-full h-full object-contain" />
             </div>
             <div className="min-w-0 leading-tight">
-              <span className="block text-[13.5px] font-semibold tracking-tight text-zinc-950 dark:text-zinc-50 truncate">
+              <span className="block text-[13.5px] font-bold tracking-tight text-[#0F2942] dark:text-slate-50 truncate">
                 Panel Humas
+              </span>
+              <span className="block text-[10.5px] font-medium text-slate-500 dark:text-[#E5BE67] truncate">
+                DPRD Kab. Brebes
               </span>
             </div>
           </a>
@@ -76,7 +77,7 @@ export default function Sidebar({
             id="sidebar-close-btn"
             type="button"
             onClick={onClose}
-            className="lg:hidden p-2 rounded-md text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-800"
+            className="lg:hidden p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#0F2942] dark:hover:text-white hover:bg-[#EEF3F9] dark:hover:bg-[#192844]"
             aria-label="Tutup menu navigasi"
           >
             <X className="w-4 h-4" />
@@ -102,7 +103,7 @@ export default function Sidebar({
             );
           })}
 
-          <div className="pt-3 mt-3 border-t border-zinc-200 dark:border-zinc-800 space-y-1">
+          <div className="pt-3 mt-3 border-t border-[#E4EAF3] dark:border-[#1E2E4A] space-y-1">
             {SECONDARY_ITEMS.map(({ key, label, Icon, badgeKey }) => {
               const active = activeNav === key;
               return (
@@ -123,7 +124,7 @@ export default function Sidebar({
           </div>
         </nav>
 
-        <div className="p-2.5 border-t border-zinc-200 dark:border-zinc-800 space-y-2 shrink-0">
+        <div className="p-2.5 border-t border-[#E4EAF3] dark:border-[#1E2E4A] space-y-2 shrink-0 bg-[#F9FBFE] dark:bg-[#0B1120]/60">
           <button
             id="btn-data-backup"
             type="button"
@@ -131,14 +132,14 @@ export default function Sidebar({
               onClose?.();
               onOpenSettings?.();
             }}
-            className="w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-md text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition-colors"
+            className="w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-[#0F2942] dark:hover:text-white hover:bg-[#EAF0F8] dark:hover:bg-[#16243D] transition-colors"
           >
-            <Settings className="w-4 h-4 text-zinc-500 dark:text-zinc-400 shrink-0" />
+            <Settings className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
             <span className="flex-1 text-left truncate">Pengaturan &amp; Integrasi</span>
           </button>
-          <div className="px-2.5 pb-1 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
-            <div className="font-medium text-zinc-700 dark:text-zinc-200 truncate">{branding?.orgName || "DPRD Kabupaten Brebes"}</div>
-            <div className="truncate text-zinc-500 dark:text-zinc-400">{branding?.subtitle || "Sekretariat DPRD"}</div>
+          <div className="px-2.5 pb-1 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+            <div className="font-semibold text-[#0F2942] dark:text-slate-200 truncate">{branding?.orgName || "DPRD Kabupaten Brebes"}</div>
+            <div className="truncate text-slate-500 dark:text-slate-400">{branding?.subtitle || "Sekretariat DPRD"}</div>
           </div>
         </div>
       </aside>

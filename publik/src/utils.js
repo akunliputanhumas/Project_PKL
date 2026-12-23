@@ -333,3 +333,46 @@ export function compareDewanByJabatan(a, b) {
   return String(a?.nama || "").localeCompare(String(b?.nama || ""), "id");
 }
 
+export function parseKomisiParts(rawKomisi) {
+  const label = String(rawKomisi || "").trim() || "Lainnya";
+  const m = label.match(/^([^(]+?)\s*\(([^)]+)\)\s*$/);
+  if (m) return { full: label, title: m[1].trim(), subtitle: m[2].trim() };
+  return { full: label, title: label, subtitle: "" };
+}
+
+export function getKomisiSortRank(rawKomisi) {
+  const s = String(rawKomisi || "").toLowerCase();
+  if (s.includes("pimpinan")) return 0;
+  if (/\bkomisi\s*i\b/.test(s) && !/\bkomisi\s*i[iv]/.test(s)) return 1;
+  if (/\bkomisi\s*ii\b/.test(s) && !/\bkomisi\s*iii\b/.test(s)) return 2;
+  if (/\bkomisi\s*iii\b/.test(s)) return 3;
+  if (/\bkomisi\s*iv\b/.test(s)) return 4;
+  return 9;
+}
+
+export function groupRowsByKomisi(rows) {
+  const map = new Map();
+  (rows || []).forEach((row) => {
+    const raw = String(row.komisi || "").trim() || "Lainnya";
+    const key = raw.toLowerCase();
+    if (!map.has(key)) {
+      const parts = parseKomisiParts(raw);
+      map.set(key, {
+        key,
+        full: parts.full,
+        title: parts.title,
+        subtitle: parts.subtitle,
+        rank: getKomisiSortRank(raw),
+        rows: []
+      });
+    }
+    map.get(key).rows.push(row);
+  });
+  return Array.from(map.values())
+    .sort((a, b) => a.rank - b.rank || a.full.localeCompare(b.full, "id"))
+    .map((group) => ({
+      ...group,
+      rows: [...group.rows].sort(compareDewanByJabatan)
+    }));
+}
+

@@ -1,7 +1,7 @@
 import { htmlToPlainText } from "../editor/sanitize.js";
 import { esc } from "./template.js";
 
-export function createComposerAutosave(itemId, { getPayload, onRestore }) {
+export function createComposerAutosave(itemId, { getPayload, onRestore, onSaved = null }) {
   const key = `dprd_news_autosave_v1_${itemId || "new"}`;
   let timer = null;
 
@@ -11,10 +11,13 @@ export function createComposerAutosave(itemId, { getPayload, onRestore }) {
       try {
         const payload = getPayload();
         if (payload.judul || htmlToPlainText(payload.isiBeritaHtml).length > 10) {
-          window.localStorage.setItem(key, JSON.stringify({ ...payload, savedAt: new Date().toISOString() }));
+          const now = new Date();
+          window.localStorage.setItem(key, JSON.stringify({ ...payload, savedAt: now.toISOString() }));
+          const timeStr = now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+          onSaved?.(timeStr);
         }
       } catch {}
-    }, 1800);
+    }, 1600);
   };
 
   const clear = () => {
@@ -36,7 +39,7 @@ export function createComposerAutosave(itemId, { getPayload, onRestore }) {
         : "baru saja";
 
       const bar = document.createElement("div");
-      bar.className = "rounded-md border border-zinc-200 bg-white px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-800 shadow-panel";
+      bar.className = "rounded-lg border border-[#C5D6EC] dark:border-[#2B436B] bg-[#EEF4FC] dark:bg-[#14233C] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#0F2942] dark:text-sky-100 shadow-panel";
       bar.innerHTML = `
         <span>Ada draf lokal tersimpan otomatis (<strong>${esc(timeStr)} WIB</strong>).</span>
         <div class="flex items-center gap-2">

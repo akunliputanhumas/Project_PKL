@@ -42,7 +42,8 @@ const DPRDCloud = {
     logoDataUrl: "",
     logoUrl: "",
     logoPath: "",
-    publicPortalUrl: String(APP_CONFIG.APP?.publicPortalUrl || "").trim()
+    publicPortalUrl: String(APP_CONFIG.APP?.publicPortalUrl || "").trim(),
+    tampilAgendaPublik: true
   };
 
   const JENIS_RAPAT_PRESETS = [
@@ -496,6 +497,7 @@ const DPRDCloud = {
         peliputStatusNote: String(raw.peliputStatusNote || "").trim().slice(0, 300),
         reminderSentAt: String(raw.reminderSentAt || "").trim().slice(0, 35),
         viewCount: Number.isFinite(Number(raw.viewCount)) && Number(raw.viewCount) >= 0 ? Math.floor(Number(raw.viewCount)) : 0,
+        tampilPublik: raw.tampilPublik !== false,
         status,
         publishedAt: status === "Publikasi" ? raw.publishedAt || now : null,
         createdAt: raw.createdAt || now,
@@ -697,7 +699,8 @@ const DPRDCloud = {
               publicPortalUrl: String(remoteBranding.publicPortalUrl || "").trim().replace(/\/+$/g, ""),
               logoUrl: nextLogoUrl,
               logoPath: String(remoteBranding.logoPath || "").trim(),
-              logoDataUrl: nextLogoUrl || this.branding.logoDataUrl || ""
+              logoDataUrl: nextLogoUrl || this.branding.logoDataUrl || "",
+              tampilAgendaPublik: remoteBranding.tampilAgendaPublik !== false
             };
             this.branding = merged;
             this.adapter.saveBranding(this.branding);
@@ -2625,7 +2628,10 @@ const DPRDCloud = {
         roleLabel: String((partial.roleLabel !== undefined ? partial.roleLabel : this.branding.roleLabel) || "").trim() || DEFAULT_BRANDING.roleLabel,
         logoUrl: nextLogoUrl,
         logoPath: nextLogoPath,
-        publicPortalUrl: nextPortal
+        publicPortalUrl: nextPortal,
+        tampilAgendaPublik: partial.tampilAgendaPublik !== undefined
+          ? Boolean(partial.tampilAgendaPublik)
+          : this.branding.tampilAgendaPublik !== false
       };
       this._reportIfFailed(this.adapter.saveBranding(this.branding));
       this._notifyBranding();

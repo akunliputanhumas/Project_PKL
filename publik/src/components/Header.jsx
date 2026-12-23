@@ -6,28 +6,29 @@ export default function Header({
   activeNav,
   latestNews,
   brandingLogoUrl,
+  showAgendaNav = true,
   theme = "light",
   onToggleTheme,
   onNavigate,
   onOpenArticle
 }) {
   const [logoError, setLogoError] = useState(false);
-  const logoSrc = brandingLogoUrl && !logoError ? brandingLogoUrl : "./favicon.svg";
+  const logoSrc = brandingLogoUrl && !logoError ? brandingLogoUrl : "./logo-dprd-brebes.svg";
   const todayText = formatDateLong(getTodayISO());
   const isDark = theme === "dark";
 
   const tabs = [
     { key: "berita", label: "Berita", Icon: Newspaper },
     { key: "kehadiran", label: "Daftar Hadir", Icon: UserCheck },
-    { key: "agenda", label: "Agenda", Icon: Calendar }
+    ...(showAgendaNav ? [{ key: "agenda", label: "Agenda", Icon: Calendar }] : [])
   ];
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800 transition-colors">
-      <div className="bg-zinc-950 dark:bg-zinc-900 text-zinc-200 border-b border-zinc-800">
+    <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0D1526]/95 backdrop-blur-md border-b border-[#DCE2EC] dark:border-[#1E2E4A] shadow-[0_1px_12px_-4px_rgba(15,41,66,0.08)] dark:shadow-[0_2px_16px_-4px_rgba(2,6,23,0.6)] transition-colors">
+      <div className="bg-gradient-to-r from-[#0B1F38] via-[#102A4B] to-[#0B1F38] text-slate-200 border-b border-[#C49A45]/40">
         <div className="max-w-[1220px] mx-auto px-3 sm:px-6 lg:px-8 h-8 flex items-center justify-between gap-3 text-[11px]">
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <span className="px-1.5 py-0.5 rounded-[2px] bg-red-700 text-white font-semibold uppercase tracking-[0.06em] text-[10px] shrink-0">
+            <span className="px-2 py-0.5 rounded-[3px] bg-[#B91C1C] text-white font-semibold uppercase tracking-[0.06em] text-[10px] shrink-0 shadow-sm">
               Terkini
             </span>
             {latestNews ? (
@@ -38,7 +39,7 @@ export default function Header({
                   e.preventDefault();
                   onOpenArticle(latestNews.id);
                 }}
-                className="truncate text-zinc-200 hover:text-white transition-colors font-medium"
+                className="truncate text-slate-100 hover:text-[#F0CF7F] transition-colors font-medium"
               >
                 {latestNews.judul}
               </a>
@@ -50,20 +51,20 @@ export default function Header({
                   e.preventDefault();
                   onNavigate("berita");
                 }}
-                className="truncate text-zinc-200 hover:text-white transition-colors font-medium"
+                className="truncate text-slate-100 hover:text-[#F0CF7F] transition-colors font-medium"
               >
                 Portal Berita Resmi &amp; Informasi Kedewanan DPRD Kabupaten Brebes
               </a>
             )}
           </div>
-          <div className="hidden md:flex items-center gap-3 shrink-0 text-zinc-400">
+          <div className="hidden md:flex items-center gap-3 shrink-0 text-slate-300/85">
             <span id="topbar-today-date" className="tabular-nums">{todayText}</span>
-            <span className="text-zinc-700" aria-hidden="true">|</span>
+            <span className="text-white/25" aria-hidden="true">|</span>
             <button
               type="button"
               data-nav="signage"
               onClick={() => onNavigate("signage")}
-              className="text-zinc-200 hover:text-white font-medium transition-colors"
+              className="text-[#F0CF7F] hover:text-white font-semibold transition-colors"
             >
               Layar Ruang Sidang
             </button>
@@ -72,7 +73,7 @@ export default function Header({
       </div>
 
       <div className="max-w-[1220px] mx-auto px-3 sm:px-6 lg:px-8">
-        <div className="h-14 md:h-[64px] flex items-center justify-between gap-2.5 sm:gap-4">
+        <div className="h-[60px] md:h-[68px] flex items-center justify-between gap-2.5 sm:gap-4">
           <a
             href="#berita"
             onClick={(e) => {
@@ -84,18 +85,18 @@ export default function Header({
             <img
               id="public-brand-logo"
               src={logoSrc}
-              alt="Lambang DPRD"
+              alt="Lambang DPRD Kabupaten Brebes"
               onError={() => setLogoError(true)}
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded object-contain shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 object-contain shrink-0 drop-shadow-sm"
             />
             <div className="min-w-0">
               <span
                 id="public-brand-name"
-                className="block font-serif text-[17px] sm:text-[22px] font-bold tracking-[-0.02em] text-zinc-950 dark:text-zinc-50 group-hover:text-parliament-900 dark:group-hover:text-white transition-colors truncate leading-none"
+                className="block font-serif text-[18px] sm:text-[23px] font-bold tracking-[-0.02em] text-[#0F2942] dark:text-slate-50 group-hover:text-[#1A436B] dark:group-hover:text-[#F0CF7F] transition-colors truncate leading-none"
               >
                 Warta Parlemen
               </span>
-              <span className="block text-[10px] sm:text-[10.5px] font-medium uppercase tracking-[0.11em] text-zinc-500 dark:text-zinc-400 mt-1 truncate">
+              <span className="block text-[10px] sm:text-[10.5px] font-semibold uppercase tracking-[0.11em] text-[#64748B] dark:text-[#94A3B8] mt-1 truncate">
                 DPRD Kabupaten Brebes
               </span>
             </div>
@@ -124,7 +125,7 @@ export default function Header({
               type="button"
               data-nav="signage"
               onClick={() => onNavigate("signage")}
-              className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#D8E0EC] dark:border-[#243656] bg-[#F5F7FB] dark:bg-[#132038] text-[#0F2942] dark:text-[#E2E8F0] hover:bg-[#EAF0F8] dark:hover:bg-[#1B2C4B] transition-colors"
               aria-label="Buka Layar Ruang Sidang"
               title="Layar Ruang Sidang"
             >
@@ -137,9 +138,9 @@ export default function Header({
               onClick={onToggleTheme}
               aria-label={isDark ? "Aktifkan Mode Terang" : "Aktifkan Mode Gelap"}
               title={isDark ? "Mode Terang" : "Mode Gelap"}
-              className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-lg border border-[#D8E0EC] dark:border-[#243656] bg-[#F5F7FB] dark:bg-[#132038] text-[#0F2942] dark:text-[#F1F5F9] hover:bg-[#EAF0F8] dark:hover:bg-[#1B2C4B] text-xs font-semibold transition-colors"
             >
-              {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-zinc-700" />}
+              {isDark ? <Sun className="w-4 h-4 text-[#F0CF7F]" /> : <Moon className="w-4 h-4 text-[#0F2942]" />}
               <span className="hidden sm:inline">{isDark ? "Terang" : "Gelap"}</span>
             </button>
           </div>
@@ -147,10 +148,10 @@ export default function Header({
       </div>
 
       <nav
-        className="md:hidden border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50/95 dark:bg-zinc-900/95 px-2.5 py-1.5"
+        className="md:hidden border-t border-[#E2E8F0] dark:border-[#1E2E4A] bg-[#F5F7FB]/95 dark:bg-[#0B1324]/95 px-2.5 py-1.5"
         aria-label="Navigasi Mobile Portal Publik"
       >
-        <div className="grid grid-cols-3 gap-1.5 max-w-[540px] mx-auto">
+        <div className={`grid ${tabs.length === 2 ? "grid-cols-2" : "grid-cols-3"} gap-1.5 max-w-[540px] mx-auto`}>
           {tabs.map(({ key, label, Icon }) => {
             const active = activeNav === key;
             return (
@@ -160,10 +161,10 @@ export default function Header({
                 data-nav={key}
                 aria-current={active ? "page" : "false"}
                 onClick={() => onNavigate(key)}
-                className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] px-2 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
                   active
-                    ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 shadow-sm"
-                    : "text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-800"
+                    ? "bg-[#0F2942] text-white dark:bg-[#E5BE67] dark:text-[#0B1120] shadow-sm"
+                    : "text-[#475569] dark:text-[#CBD5E1] hover:text-[#0F2942] dark:hover:text-white hover:bg-white/80 dark:hover:bg-[#17253F]"
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
