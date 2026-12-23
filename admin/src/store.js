@@ -12,6 +12,12 @@ import {
   refreshServerFonnteStatus,
   saveGowaConfig
 } from "./gowa.js";
+import {
+  applyRemoteChatbotConfig,
+  resetRemoteChatbotConfig,
+  saveChatbotConfig as saveLocalChatbotConfig
+} from "./chatbot/config.js";
+import { checkServerGeminiStatus } from "./chatbot/engine.js";
 
 const global = window;
 const DPRDCloud = {
@@ -710,6 +716,10 @@ const DPRDCloud = {
             applyRemoteGowaConfig(remoteWa);
             this._notify();
           },
+          onChatbotConfig: (remoteCb) => {
+            applyRemoteChatbotConfig(remoteCb);
+            this._notify();
+          },
           onError: (_col, err) => {
             const code = String(err?.code || "");
             const isPerm = code.includes("permission-denied") || /insufficient permissions/i.test(err?.message || "");
@@ -734,6 +744,7 @@ const DPRDCloud = {
           if (!email) {
             this.stopFirebaseRealtime();
             resetRemoteGowaConfig();
+            resetRemoteChatbotConfig();
             this._resetSensitiveState();
             this._setCloudStatus({
               authState: "unauthenticated",
@@ -753,7 +764,10 @@ const DPRDCloud = {
           });
 
           this.getOperatorAuthToken()
-            .then((tok) => refreshServerFonnteStatus(tok))
+            .then((tok) => Promise.all([
+              refreshServerFonnteStatus(tok),
+              checkServerGeminiStatus(this)
+            ]))
             .then(() => this._notify())
             .catch(() => {});
 
@@ -803,6 +817,8 @@ const DPRDCloud = {
       try {
         this.stopFirebaseRealtime();
         await DPRDCloud.firebase.signOutOperator(this.cloudConfig.firebase);
+        resetRemoteGowaConfig();
+        resetRemoteChatbotConfig();
         this._resetSensitiveState();
         this._setCloudStatus({
           authState: "unauthenticated",
@@ -2603,6 +2619,22 @@ const DPRDCloud = {
       } catch (err) {
         this._notify();
         return { ok: false, synced: false, error: err?.message || "Gagal menyinkronkan pengaturan.", data: saved };
+      }
+    }
+
+    async saveChatbotConfig(cfg) {
+      const saved = saveLocalChatbotConfig(cfg);
+      if (!this.isFirebaseLive() || !DPRDCloud?.firebase?.saveChatbotConfig) {
+        this._notify();
+        return { ok: true, synced: false, data: saved };
+      }
+      try {
+        const res = await DPRDCloud.firebase.saveChatbotConfig(this.cloudConfig.firebase, saved);
+        this._notify();
+        return { ...res, data: saved };
+      } catch (err) {
+        this._notify();
+        return { ok: false, synced: false, error: err?.message || "Gagal menyinkronkan pengaturan asisten.", data: saved };
       }
     }
 

@@ -22,7 +22,7 @@ rules_version = '2';
 //   - Operator-Only (`allow read: if isOperator();`, writes strictly `isOperator()`):
 //       * tim_peliput/{peliputId}        — contains reporter WhatsApp phone numbers (`noWa` PII)
 //       * activity_log/{logId}           — immutable append-only operator audit trail (contains `operatorEmail` PII; update & delete denied)
-//       * pengaturan_operasional/{docId} — operator-only singleton ('whatsapp') cloud-synced WhatsApp gateway operational settings (contains `defaultGroupJid` & optional `fonnteToken` / `baseUrl`; delete denied)
+//       * pengaturan_operasional/{docId} — operator-only singletons ('whatsapp', 'chatbot') cloud-synced operational settings (WhatsApp gateway tokens/URLs & Chatbot AI provider/API key; delete denied)
 //
 // =============================================================================
 // Assumed Data Model
@@ -183,15 +183,19 @@ rules_version = '2';
 //      - createdAt: string (required, immutable, ISO 8601 datetime, 19..35 chars)
 //
 // 8. Collection: pengaturan_operasional
-//    Document ID: {docId} — STRICTLY singleton 'whatsapp'
-//    Purpose    : Operator-only cloud-synced WhatsApp gateway operational settings
-//                 (Fonnte / GOWA provider, automation flags, default group, optional token & URL).
+//    Document ID: {docId} — STRICTLY singletons 'whatsapp' OR 'chatbot'
+//    Purpose    : Operator-only cloud-synced operational settings shared across authenticated
+//                 admin devices and browser profiles:
+//                 - 'whatsapp': WhatsApp gateway settings (Fonnte / GOWA provider, automation flags,
+//                               default group, optional token & gateway URL)
+//                 - 'chatbot' : Chatbot Redaksi AI settings (Gemini / OpenAI / builtin provider,
+//                               optional API key, model, and custom endpoint URL)
 //    Security   : Strictly operator-only (`allow read: if isOperator();`) — NEVER publicly
-//                 readable because it stores sensitive operational WhatsApp settings
-//                 (`defaultGroupJid` and optional `fonnteToken` / `baseUrl`).
-//                 Create & update strictly operator-only (`isOperator()`) with full schema
-//                 validation; delete explicitly denied (`allow delete: if false;`).
-//    Fields (3 required + 10 optional, strict allowlist):
+//                 readable because it stores sensitive operational credentials & endpoints
+//                 (`defaultGroupJid`, `fonnteToken`, `baseUrl`, `apiKey`, `endpoint`).
+//                 Create & update strictly operator-only (`isOperator()`) with per-singleton
+//                 schema validation; delete explicitly denied (`allow delete: if false;`).
+//    Fields for docId == 'whatsapp' (3 required + 10 optional, strict allowlist):
 //      - enabled: bool (required)
 //      - provider: string (required, enum: 'fonnte'|'gowa')
 //      - fonnteToken: string (optional, 0..200 chars; no whitespace/newlines when non-empty)
@@ -204,6 +208,12 @@ rules_version = '2';
 //      - autoSendPersonal: bool (optional)
 //      - autoSendGroup: bool (optional)
 //      - autoBroadcastOnPublish: bool (optional)
+//      - updatedAt: string (required, ISO 8601 datetime, 19..35 chars)
+//    Fields for docId == 'chatbot' (2 required + 3 optional, strict allowlist):
+//      - provider: string (required, enum: 'gemini'|'openai'|'builtin')
+//      - apiKey: string (optional, 0..300 chars; no whitespace/newlines when non-empty)
+//      - model: string (optional, 0..120 chars; no whitespace/newlines when non-empty)
+//      - endpoint: string (optional, "" or http(s):// web URL, max 300 chars)
 //      - updatedAt: string (required, ISO 8601 datetime, 19..35 chars)
 //
 // Assumptions & Security Notes:
@@ -337,7 +347,7 @@ service cloud.firestore {
       return val is string && (val == '' || isValidRequiredHttpsUrl(val, maxLen));
     }
 
-    // Optional http(s):// web URL (for Google Drive links on coverage schedules).
+    // Optional http(s):// web URL (for Google Drive links, public portal URLs, and optional AI endpoints).
     function isValidOptionalWebUrl(val, maxLen) {
       return val is string &&
              (
@@ -654,8 +664,8 @@ service cloud.firestore {
              isValidIsoDateTime(data.createdAt);
     }
 
-    // 8. Validator: pengaturan_operasional/{docId} (singleton 'whatsapp')
-    function isValidPengaturanOperasional(docId, data) {
+    // 8a. Validator: pengaturan_operasional/whatsapp
+    function isValidPengaturanWhatsapp(data) {
       let required = ['enabled', 'provider', 'updatedAt'];
       let allowed = [
         'enabled', 'provider', 'fonnteToken', 'mode', 'baseUrl',
@@ -664,8 +674,7 @@ service cloud.firestore {
         'autoBroadcastOnPublish', 'updatedAt'
       ];
 
-      return docId == 'whatsapp' &&
-             hasOnlyAllowedFields(data, allowed) &&
+      return hasOnlyAllowedFields(data, allowed) &&
              hasRequiredFields(data, required) &&
              data.enabled is bool &&
              data.provider is string &&
@@ -681,6 +690,27 @@ service cloud.firestore {
              (!('autoSendGroup' in data) || data.autoSendGroup is bool) &&
              (!('autoBroadcastOnPublish' in data) || data.autoBroadcastOnPublish is bool) &&
              isValidIsoDateTime(data.updatedAt);
+    }
+
+    // 8b. Validator: pengaturan_operasional/chatbot
+    function isValidPengaturanChatbot(data) {
+      let required = ['provider', 'updatedAt'];
+      let allowed = ['provider', 'apiKey', 'model', 'endpoint', 'updatedAt'];
+
+      return hasOnlyAllowedFields(data, allowed) &&
+             hasRequiredFields(data, required) &&
+             data.provider is string &&
+             data.provider in ['gemini', 'openai', 'builtin'] &&
+             (!('apiKey' in data) || isValidOptionalNoWhitespaceString(data.apiKey, 300)) &&
+             (!('model' in data) || isValidOptionalNoWhitespaceString(data.model, 120)) &&
+             (!('endpoint' in data) || isValidOptionalWebUrl(data.endpoint, 300)) &&
+             isValidIsoDateTime(data.updatedAt);
+    }
+
+    // 8. Validator: pengaturan_operasional/{docId} (singletons 'whatsapp' | 'chatbot')
+    function isValidPengaturanOperasional(docId, data) {
+      return (docId == 'whatsapp' && isValidPengaturanWhatsapp(data)) ||
+             (docId == 'chatbot' && isValidPengaturanChatbot(data));
     }
 
     // =========================================================================
@@ -780,7 +810,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // 8. Pengaturan Operasional / WhatsApp Gateway (Strictly Operator-Only Read & Write; Singleton 'whatsapp'; Delete Denied)
+    // 8. Pengaturan Operasional — WhatsApp Gateway & Chatbot AI (Strictly Operator-Only Read & Write; Singletons 'whatsapp' | 'chatbot'; Delete Denied)
     match /pengaturan_operasional/{docId} {
       allow read: if isOperator();
       allow create, update: if isOperator() &&

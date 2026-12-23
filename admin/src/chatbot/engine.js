@@ -1,4 +1,4 @@
-import { getChatbotConfig, DEFAULT_GEMINI_MODEL } from "./config.js";
+import { getChatbotConfig, setServerGeminiMeta, DEFAULT_GEMINI_MODEL } from "./config.js";
 import { htmlToPlainText, countWords } from "../editor/sanitize.js";
 
 const ID_DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
@@ -28,10 +28,11 @@ export async function checkServerGeminiStatus(store) {
     });
     if (!res.ok) return { serverConfigured: false, defaultModel: DEFAULT_GEMINI_MODEL };
     const data = await res.json().catch(() => null);
-    return {
+    return setServerGeminiMeta({
+      checked: true,
       serverConfigured: Boolean(data?.serverConfigured),
       defaultModel: String(data?.defaultModel || DEFAULT_GEMINI_MODEL)
-    };
+    });
   } catch {
     return { serverConfigured: false, defaultModel: DEFAULT_GEMINI_MODEL };
   }

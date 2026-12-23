@@ -4,6 +4,7 @@ import {
   DEFAULT_GEMINI_MODEL,
   GEMINI_MODEL_PRESETS,
   getChatbotConfig,
+  getServerGeminiMeta,
   saveChatbotConfig,
   getChatbotModeLabel
 } from "../chatbot/config.js";
@@ -24,7 +25,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
   const [isSending, setIsSending] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [appliedLabels, setAppliedLabels] = useState({});
-  const [serverConfigured, setServerConfigured] = useState(false);
+  const [serverConfigured, setServerConfigured] = useState(() => getServerGeminiMeta().serverConfigured);
 
   const initCfg = getChatbotConfig();
   const [provider, setProvider] = useState(initCfg.provider);
@@ -34,8 +35,9 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
   );
   const [customModel, setCustomModel] = useState(initCfg.model || "gpt-4o-mini");
   const [endpoint, setEndpoint] = useState(initCfg.endpoint || "");
-  const [modeLabel, setModeLabel] = useState(() => getChatbotModeLabel(initCfg, false));
+  const [modeLabel, setModeLabel] = useState(() => getChatbotModeLabel(initCfg, getServerGeminiMeta().serverConfigured));
   const [testing, setTesting] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [testResult, setTestResult] = useState(null);
 
   const listRef = useRef(null);
@@ -44,18 +46,27 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
   useEffect(() => {
     if (!isOpen) return undefined;
     let alive = true;
-    const cfg = getChatbotConfig();
-    setProvider(cfg.provider);
-    setApiKey(cfg.apiKey);
-    setGeminiModel(PRESET_VALUES.includes(cfg.model) ? cfg.model : DEFAULT_GEMINI_MODEL);
-    setCustomModel(cfg.model || "gpt-4o-mini");
-    setEndpoint(cfg.endpoint || "");
-    setModeLabel(getChatbotModeLabel(cfg, serverConfigured));
+    const syncFromConfig = (serverFlag = getServerGeminiMeta().serverConfigured) => {
+      const cfg = getChatbotConfig();
+      setProvider(cfg.provider);
+      setApiKey(cfg.apiKey);
+      setGeminiModel(PRESET_VALUES.includes(cfg.model) ? cfg.model : DEFAULT_GEMINI_MODEL);
+      setCustomModel(cfg.model || "gpt-4o-mini");
+      setEndpoint(cfg.endpoint || "");
+      setServerConfigured(Boolean(serverFlag));
+      setModeLabel(getChatbotModeLabel(cfg, serverFlag));
+    };
+    syncFromConfig();
+
+    const unsubStore = store?.subscribe?.(() => {
+      if (!alive || settingsOpen) return;
+      syncFromConfig(getServerGeminiMeta().serverConfigured);
+    });
 
     checkServerGeminiStatus(store).then((st) => {
       if (!alive) return;
       setServerConfigured(st.serverConfigured);
-      setModeLabel(getChatbotModeLabel(cfg, st.serverConfigured));
+      setModeLabel(getChatbotModeLabel(getChatbotConfig(), st.serverConfigured));
     });
 
     lockScroll("chatbot");
@@ -68,6 +79,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
     return () => {
       alive = false;
       clearTimeout(t);
+      unsubStore?.();
       document.removeEventListener("keydown", onKey);
       unlockScroll("chatbot");
     };
@@ -129,25 +141,38 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
 
   const activeModel = provider === "gemini" ? geminiModel : customModel;
 
-  const handleSaveCfg = () => {
-    const saved = saveChatbotConfig({ provider, apiKey, model: activeModel, endpoint });
-    setModeLabel(getChatbotModeLabel(saved, serverConfigured));
-    setSettingsOpen(false);
+  const handleSaveCfg = async () => {
+    setSaving(true);
+    try {
+      const payload = { provider, apiKey: String(apiKey || "").trim(), model: activeModel, endpoint };
+      const res = store?.saveChatbotConfig
+        ? await store.saveChatbotConfig(payload)
+        : { ok: true, data: saveChatbotConfig(payload) };
+      const saved = res?.data || saveChatbotConfig(payload);
+      setModeLabel(getChatbotModeLabel(saved, serverConfigured));
+      setSettingsOpen(false);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleTestCfg = async () => {
     const key = String(apiKey || "").trim();
     if (provider === "gemini" && !key && !serverConfigured) {
-      setTestResult({ ok: false, text: "Tempel API Key Gemini terlebih dahulu." });
+      setTestResult({ ok: false, text: "Masukkan API Key terlebih dahulu." });
       return;
     }
     if (provider === "openai" && !key) {
-      setTestResult({ ok: false, text: "Tempel API Key OpenAI terlebih dahulu." });
+      setTestResult({ ok: false, text: "Masukkan API Key terlebih dahulu." });
       return;
     }
     setTesting(true);
     setTestResult(null);
-    const saved = saveChatbotConfig({ provider, apiKey: key, model: activeModel, endpoint });
+    const payload = { provider, apiKey: key, model: activeModel, endpoint };
+    const savedRes = store?.saveChatbotConfig
+      ? await store.saveChatbotConfig(payload)
+      : { ok: true, data: saveChatbotConfig(payload) };
+    const saved = savedRes?.data || saveChatbotConfig(payload);
     setModeLabel(getChatbotModeLabel(saved, serverConfigured));
     try {
       const res = await askRedaksiChatbot({
@@ -227,7 +252,15 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
 
         {settingsOpen && (
           <div className="px-4 py-3 bg-zinc-50 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 space-y-2.5 text-xs shrink-0">
-            <div className="font-semibold text-zinc-900 dark:text-zinc-100">Pengaturan Asisten</div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-semibold text-zinc-900 dark:text-zinc-100">Pengaturan Asisten</div>
+              {provider === "gemini" && (serverConfigured || apiKey.trim().length >= 10) && (
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-500/35">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                  <span>Terkonfigurasi</span>
+                </span>
+              )}
+            </div>
             <select
               value={provider}
               onChange={(e) => {
@@ -247,13 +280,24 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
 
             {provider !== "builtin" && (
               <div className="space-y-2">
-                <input
-                  type="password"
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  placeholder="API Key (opsional)"
-                  className="field-input h-8 min-h-0 text-xs"
-                />
+                <div className="space-y-1">
+                  {provider === "gemini" && serverConfigured && !apiKey.trim() && (
+                    <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                      Aktif di server &middot; tidak perlu diisi ulang
+                    </div>
+                  )}
+                  <input
+                    type="password"
+                    value={apiKey}
+                    onChange={(e) => setApiKey(e.target.value)}
+                    placeholder={
+                      provider === "gemini" && serverConfigured
+                        ? "Tersimpan di server — kosongkan jika tidak diganti"
+                        : "Masukkan API Key"
+                    }
+                    className="field-input h-8 min-h-0 text-xs"
+                  />
+                </div>
                 {provider === "gemini" ? (
                   <select value={geminiModel} onChange={(e) => setGeminiModel(e.target.value)} className="field-input h-8 min-h-0 text-xs">
                     {GEMINI_MODEL_PRESETS.map((m) => (
@@ -288,12 +332,12 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
 
             <div className="flex items-center justify-end gap-2">
               {provider !== "builtin" && (
-                <button type="button" disabled={testing} onClick={handleTestCfg} className="btn-secondary h-7 min-h-0 px-2.5 text-xs">
+                <button type="button" disabled={testing || saving} onClick={handleTestCfg} className="btn-secondary h-7 min-h-0 px-2.5 text-xs">
                   {testing ? "Menguji..." : "Uji Koneksi"}
                 </button>
               )}
-              <button type="button" onClick={handleSaveCfg} className="btn-primary h-7 min-h-0 px-3 text-xs">
-                Simpan
+              <button type="button" disabled={saving} onClick={handleSaveCfg} className="btn-primary h-7 min-h-0 px-3 text-xs">
+                {saving ? "Menyimpan..." : "Simpan"}
               </button>
             </div>
           </div>

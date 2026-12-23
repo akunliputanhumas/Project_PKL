@@ -23,6 +23,56 @@ const DEFAULT_CFG = {
   endpoint: ""
 };
 
+let cloudChatbotConfig = null;
+let serverGeminiMeta = {
+  checked: false,
+  serverConfigured: false,
+  defaultModel: DEFAULT_GEMINI_MODEL
+};
+
+export function getServerGeminiMeta() {
+  return { ...serverGeminiMeta };
+}
+
+export function setServerGeminiMeta(meta) {
+  if (!meta || typeof meta !== "object") return getServerGeminiMeta();
+  serverGeminiMeta = {
+    checked: Boolean(meta.checked ?? true),
+    serverConfigured: Boolean(meta.serverConfigured),
+    defaultModel: sanitizeModel(meta.defaultModel || DEFAULT_GEMINI_MODEL, "gemini")
+  };
+  return getServerGeminiMeta();
+}
+
+export function applyRemoteChatbotConfig(remote) {
+  if (!remote || typeof remote !== "object") return;
+  const provider = ["builtin", "gemini", "openai"].includes(remote.provider) ? remote.provider : "gemini";
+  const normalized = {
+    provider,
+    apiKey: String(remote.apiKey || "").trim(),
+    model: sanitizeModel(remote.model, provider),
+    endpoint: String(remote.endpoint || "").trim()
+  };
+  cloudChatbotConfig = normalized;
+  try {
+    const existing = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || {};
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...existing, ...normalized }));
+  } catch {}
+}
+
+export function resetRemoteChatbotConfig() {
+  cloudChatbotConfig = null;
+  serverGeminiMeta = {
+    checked: false,
+    serverConfigured: false,
+    defaultModel: DEFAULT_GEMINI_MODEL
+  };
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
+  } catch {}
+}
+
 function sanitizeModel(raw, provider) {
   const m = String(raw || "").trim();
   if (provider === "gemini") {
@@ -33,50 +83,66 @@ function sanitizeModel(raw, provider) {
 }
 
 export function getChatbotConfig() {
+  let localParsed = null;
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
     if (raw && typeof raw === "object") {
-      const provider = ["builtin", "gemini", "openai"].includes(raw.provider) ? raw.provider : "gemini";
-      return {
-        provider,
-        apiKey: String(raw.apiKey || "").trim(),
-        model: sanitizeModel(raw.model, provider),
-        endpoint: String(raw.endpoint || "").trim()
-      };
+      localParsed = raw;
+    } else {
+      const legacy = JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY) || "null");
+      if (legacy && typeof legacy === "object") localParsed = legacy;
     }
-    const legacy = JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY) || "null");
-    if (legacy && typeof legacy === "object") {
-      const provider = legacy.provider === "openai" ? "openai" : "gemini";
-      return {
-        provider,
-        apiKey: String(legacy.apiKey || "").trim(),
-        model: sanitizeModel(legacy.model, provider),
-        endpoint: String(legacy.endpoint || "").trim()
-      };
-    }
-    return { ...DEFAULT_CFG };
-  } catch {
-    return { ...DEFAULT_CFG };
+  } catch {}
+
+  const source = cloudChatbotConfig
+    ? { ...(localParsed || {}), ...cloudChatbotConfig }
+    : localParsed;
+
+  if (source && typeof source === "object") {
+    const provider = ["builtin", "gemini", "openai"].includes(source.provider) ? source.provider : "gemini";
+    return {
+      provider,
+      apiKey: String(source.apiKey || "").trim(),
+      model: sanitizeModel(source.model, provider),
+      endpoint: String(source.endpoint || "").trim(),
+      syncedCloud: Boolean(cloudChatbotConfig),
+      serverConfigured: Boolean(serverGeminiMeta.serverConfigured)
+    };
   }
+  return {
+    ...DEFAULT_CFG,
+    syncedCloud: false,
+    serverConfigured: Boolean(serverGeminiMeta.serverConfigured)
+  };
 }
 
 export function saveChatbotConfig(partial = {}) {
   const prev = getChatbotConfig();
-  const next = { ...prev, ...partial };
-  if (!["builtin", "gemini", "openai"].includes(next.provider)) next.provider = "gemini";
-  next.apiKey = String(next.apiKey || "").trim();
-  next.model = sanitizeModel(next.model, next.provider);
-  next.endpoint = String(next.endpoint || "").trim();
+  const nextProvider = ["builtin", "gemini", "openai"].includes(partial.provider ?? prev.provider)
+    ? (partial.provider ?? prev.provider)
+    : "gemini";
+  const next = {
+    provider: nextProvider,
+    apiKey: String(partial.apiKey !== undefined ? partial.apiKey : prev.apiKey).trim(),
+    model: sanitizeModel(partial.model !== undefined ? partial.model : prev.model, nextProvider),
+    endpoint: String(partial.endpoint !== undefined ? partial.endpoint : prev.endpoint).trim()
+  };
+  cloudChatbotConfig = { ...next };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {}
-  return next;
+  return {
+    ...next,
+    syncedCloud: true,
+    serverConfigured: Boolean(serverGeminiMeta.serverConfigured)
+  };
 }
 
 export function getChatbotModeLabel(cfg = null, serverConfigured = false) {
   const c = cfg || getChatbotConfig();
+  const hasServer = Boolean(serverConfigured || c.serverConfigured || serverGeminiMeta.serverConfigured);
   if (c.provider === "gemini") {
-    if (c.apiKey || serverConfigured) return "Gemini AI · Sinkron Live";
+    if (c.apiKey || hasServer) return "Gemini AI · Sinkron Live";
     return "Gemini AI (Perlu API Key)";
   }
   if (c.provider === "openai") {
