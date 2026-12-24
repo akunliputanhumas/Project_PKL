@@ -18,6 +18,18 @@ function cleanSecret(raw) {
   return String(raw || "").trim().replace(/^['"]|['"]$/g, "").trim();
 }
 
+function buildSupabaseAuthHeaders(apiKey) {
+  const key = cleanSecret(apiKey);
+  if (!key) return {};
+  if (key.startsWith("sb_")) {
+    return { apikey: key };
+  }
+  return {
+    apikey: key,
+    Authorization: `Bearer ${key}`
+  };
+}
+
 function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -60,7 +72,7 @@ async function verifyFirebaseOperator(idToken, firebaseApiKey) {
 
 function getStorageEnv(env = {}) {
   const supabaseUrl = cleanSecret(env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/g, "");
-  const serviceKey = cleanSecret(env.SUPABASE_SERVICE_ROLE_KEY);
+  const serviceKey = cleanSecret(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY);
   const bucket = cleanSecret(env.SUPABASE_BUCKET || "foto-dewan") || "foto-dewan";
   const firebaseApiKey = cleanSecret(env.FIREBASE_WEB_API_KEY || DEFAULT_FIREBASE_API_KEY);
   return { supabaseUrl, serviceKey, bucket, firebaseApiKey };
@@ -125,8 +137,7 @@ export async function onRequestPost(context) {
     upstream = await fetch(endpoint, {
       method: "POST",
       headers: {
-        apikey: cfg.serviceKey,
-        Authorization: `Bearer ${cfg.serviceKey}`,
+        ...buildSupabaseAuthHeaders(cfg.serviceKey),
         "Content-Type": contentType,
         "x-upsert": "true",
         "cache-control": "3600"
@@ -172,10 +183,7 @@ export async function onRequestDelete(context) {
   try {
     upstream = await fetch(endpoint, {
       method: "DELETE",
-      headers: {
-        apikey: cfg.serviceKey,
-        Authorization: `Bearer ${cfg.serviceKey}`
-      },
+      headers: buildSupabaseAuthHeaders(cfg.serviceKey),
       signal: AbortSignal.timeout(15000)
     });
   } catch {

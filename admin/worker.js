@@ -72,7 +72,9 @@ export default {
         .trim()
         .replace(/\/+$/g, "");
       const bucket = String(env.SUPABASE_BUCKET || "foto-dewan").trim();
-      const apiKey = String(env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || "").trim();
+      const apiKey = String(
+        env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || ""
+      ).trim();
 
       if (!supabaseUrl) {
         console.log(JSON.stringify({ event: "supabase_keepalive", skipped: true, reason: "no_supabase_url" }));
@@ -80,7 +82,7 @@ export default {
       }
 
       const authHeaders = apiKey
-        ? { apikey: apiKey, Authorization: `Bearer ${apiKey}` }
+        ? (apiKey.startsWith("sb_") ? { apikey: apiKey } : { apikey: apiKey, Authorization: `Bearer ${apiKey}` })
         : {};
 
       const pingEndpoint = async (url, method = "GET") => {

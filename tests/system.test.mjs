@@ -192,11 +192,19 @@ test("Admin Worker enforces API security headers, auth/method guards, and Supaba
   try {
     await adminWorker.scheduled(
       { cron: "0 2 */3 * *" },
-      { SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "test-key" }
+      { SUPABASE_URL: "https://example.supabase.co", SUPABASE_SECRET_KEY: "sb_secret_test_key_12345" }
     );
     assert.equal(pinged.length, 2);
-    assert.ok(pinged.some((p) => p.url === "https://example.supabase.co/rest/v1/" && p.headers.apikey === "test-key"));
-    assert.ok(pinged.some((p) => p.url === "https://example.supabase.co/storage/v1/bucket/foto-dewan" && p.headers.apikey === "test-key"));
+    assert.ok(pinged.some((p) => p.url === "https://example.supabase.co/rest/v1/" && p.headers.apikey === "sb_secret_test_key_12345" && !p.headers.Authorization));
+    assert.ok(pinged.some((p) => p.url === "https://example.supabase.co/storage/v1/bucket/foto-dewan" && p.headers.apikey === "sb_secret_test_key_12345" && !p.headers.Authorization));
+
+    pinged.length = 0;
+    await adminWorker.scheduled(
+      { cron: "0 2 */3 * *" },
+      { SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "eyJhbGciOiJIUzI1NiJ9.legacy.jwt" }
+    );
+    assert.equal(pinged.length, 2);
+    assert.ok(pinged.some((p) => p.url === "https://example.supabase.co/storage/v1/bucket/foto-dewan" && p.headers.Authorization === "Bearer eyJhbGciOiJIUzI1NiJ9.legacy.jwt"));
   } finally {
     globalThis.fetch = originalFetch;
   }

@@ -14,7 +14,7 @@ function localApiProxyPlugin(localEnv) {
   const chatConfigured = String(runtimeEnv.GEMINI_API_KEY || "").trim().length >= 10;
   const chatModel = String(runtimeEnv.GEMINI_MODEL || "gemini-3.5-flash-lite").trim();
   const waConfigured = String(runtimeEnv.FONNTE_TOKEN || "").trim().length >= 8;
-  const storageConfigured = String(runtimeEnv.SUPABASE_SERVICE_ROLE_KEY || "").trim().length >= 20;
+  const storageConfigured = String(runtimeEnv.SUPABASE_SECRET_KEY || runtimeEnv.SUPABASE_SERVICE_ROLE_KEY || "").trim().length >= 20;
 
   const forwardToWorker = (handler, urlPath) => async (req, res, next) => {
     try {
