@@ -26,7 +26,10 @@ import {
   Share2,
   SlidersHorizontal,
   Sun,
+  User,
   UserCheck,
+  Wifi,
+  WifiOff,
   X
 } from "lucide-react";
 
@@ -57,7 +60,10 @@ export {
   Share2,
   SlidersHorizontal,
   Sun,
+  User,
   UserCheck,
+  Wifi,
+  WifiOff,
   X
 };
 

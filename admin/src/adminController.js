@@ -349,9 +349,15 @@ export function mountAdminWorkspace(callbacks) {
       btn.addEventListener("click", () => activateAttendanceForItem(btn.getAttribute("data-activate-attendance"), { openAfter: true }));
     });
     root.querySelectorAll("[data-download-meeting-pdf]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        if (downloadMeetingPdfById(btn.getAttribute("data-download-meeting-pdf"))) {
-          flashButtonLabel(btn, "Terunduh");
+      btn.addEventListener("click", async () => {
+        if (btn.disabled) return;
+        btn.disabled = true;
+        try {
+          if (await downloadMeetingPdfById(btn.getAttribute("data-download-meeting-pdf"))) {
+            flashButtonLabel(btn, "Terunduh");
+          }
+        } finally {
+          btn.disabled = false;
         }
       });
     });

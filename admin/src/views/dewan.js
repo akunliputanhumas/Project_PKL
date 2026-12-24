@@ -50,6 +50,7 @@ import {
   validateOnlineForAction
 } from "../validation.js";
 import { CONSTANTS } from "../store.js";
+import { renderParticipantScopeHtml, bindParticipantScopePicker } from "./participant-scope.js";
 
 const { STAGES, toISODate, getMondayOfWeek, addDays } = CONSTANTS;
 
@@ -266,13 +267,18 @@ export function createDewanViews(ctx) {
             </div>
 
             ${!isEdit ? `
-              <label class="flex items-start gap-2.5 p-3.5 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer">
-                <input id="rapat-autopop-check" name="autoPopulate" type="checkbox" checked class="mt-0.5 rounded border-slate-300 text-parliament-900 focus:ring-parliament-900" />
-                <span class="text-xs text-slate-700 leading-relaxed">
-                  <strong class="font-semibold text-slate-900 block">Muat peserta otomatis ke daftar hadir</strong>
-                  Mengisi anggota dewan aktif sesuai Komisi atau seluruh anggota untuk rapat paripurna/gabungan.
-                </span>
-              </label>
+              <div class="rounded-lg bg-slate-50 border border-slate-200 p-4 space-y-3">
+                <label class="flex items-start gap-2.5 cursor-pointer">
+                  <input id="rapat-autopop-check" name="autoPopulate" type="checkbox" checked class="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0F2942] focus:ring-[#0F2942]" />
+                  <span class="text-xs text-slate-700 leading-relaxed">
+                    <strong class="font-semibold text-slate-900 block">Muat peserta otomatis ke daftar hadir</strong>
+                    Pilih lingkup anggota DPRD yang wajib hadir pada rapat ini.
+                  </span>
+                </label>
+                <div id="rapat-scope-container">
+                  ${renderParticipantScopeHtml({ prefix: "rapat", store, initialJenisRapat: currentJenis })}
+                </div>
+              </div>
             ` : ""}
           </div>
 
@@ -303,6 +309,15 @@ export function createDewanViews(ctx) {
     dom.main.querySelector("#rapat-form-cancel")?.addEventListener("click", () => goBack(false));
 
     const rapatForm = dom.main.querySelector("#rapat-form");
+    const rapatJenisSelect = dom.main.querySelector("#rapat-jenis-select");
+    const rapatAutoPopCheck = dom.main.querySelector("#rapat-autopop-check");
+    const rapatScopeContainer = dom.main.querySelector("#rapat-scope-container");
+    const rapatScopePicker = !isEdit
+      ? bindParticipantScopePicker({ rootEl: rapatForm, prefix: "rapat", store, jenisSelectEl: rapatJenisSelect })
+      : null;
+    rapatAutoPopCheck?.addEventListener("change", () => {
+      rapatScopeContainer?.classList.toggle("hidden", !rapatAutoPopCheck.checked);
+    });
     bindLiveErrorClear(rapatForm);
     rapatForm?.addEventListener("input", () => { state.dirtyForm = true; });
     rapatForm?.addEventListener("change", () => { state.dirtyForm = true; });
@@ -354,7 +369,15 @@ export function createDewanViews(ctx) {
           goBack(true);
         } else {
           const autoPopulate = Boolean(dom.main.querySelector("#rapat-autopop-check")?.checked);
-          const created = store.addRapat({ judul, jenisRapat, lokasi, tanggal, waktu, autoPopulate });
+          const created = store.addRapat({
+            judul,
+            jenisRapat,
+            lokasi,
+            tanggal,
+            waktu,
+            autoPopulate,
+            participantScope: autoPopulate ? rapatScopePicker?.getSelectedScope() : undefined
+          });
           const syncRes = await store.waitForLastSync();
           if (!syncRes.ok) return;
           if (created) {
@@ -524,31 +547,32 @@ export function createDewanViews(ctx) {
               </div>
             </div>
 
-            <div id="dewan-populate-drawer" class="${state.dewan.showPopulatePanel || summary.total === 0 ? "" : "hidden "}rounded-md border border-slate-200 bg-slate-50 p-3.5">
+            <div id="dewan-populate-drawer" class="${state.dewan.showPopulatePanel || summary.total === 0 ? "" : "hidden "}rounded-md border border-slate-200 bg-slate-50 p-3.5 space-y-3">
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
                 <div>
                   <label for="dewan-pop-komisi" class="field-label">Komisi / Pimpinan</label>
-                  <select id="dewan-pop-komisi" class="field-input">
-                    <option value="Semua">Semua Komisi</option>
+                  <select id="dewan-pop-komisi" class="field-input bg-white">
+                    <option value="Semua">Semua Anggota Aktif</option>
+                    <option value="__PIMPINAN__" ${state.dewan.populateKomisi === "__PIMPINAN__" ? "selected" : ""}>Hanya Pimpinan DPRD</option>
                     ${filterOpts.komisi.map((k) => `<option value="${esc(k)}" ${state.dewan.populateKomisi === k ? "selected" : ""}>${esc(k)}</option>`).join("")}
                   </select>
                 </div>
                 <div>
                   <label for="dewan-pop-fraksi" class="field-label">Fraksi</label>
-                  <select id="dewan-pop-fraksi" class="field-input">
+                  <select id="dewan-pop-fraksi" class="field-input bg-white">
                     <option value="Semua">Semua Fraksi</option>
                     ${filterOpts.fraksi.map((f) => `<option value="${esc(f)}" ${state.dewan.populateFraksi === f ? "selected" : ""}>${esc(f)}</option>`).join("")}
                   </select>
                 </div>
                 <div>
                   <label for="dewan-pop-dapil" class="field-label">Dapil</label>
-                  <select id="dewan-pop-dapil" class="field-input">
+                  <select id="dewan-pop-dapil" class="field-input bg-white">
                     <option value="Semua">Semua Dapil</option>
                     ${filterOpts.dapil.map((dp) => `<option value="${esc(dp)}" ${state.dewan.populateDapil === dp ? "selected" : ""}>${esc(dp)}</option>`).join("")}
                   </select>
                 </div>
                 <div>
-                  <button type="button" id="dewan-populate-btn" class="btn-primary w-full" ${!activeMeeting ? "disabled" : ""}>
+                  <button type="button" id="dewan-populate-btn" class="btn-primary w-full min-h-[40px]" ${!activeMeeting ? "disabled" : ""}>
                     ${icon("userPlus", "w-4 h-4")}
                     <span>Muat ke Daftar</span>
                   </button>
@@ -556,38 +580,72 @@ export function createDewanViews(ctx) {
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
-              <div class="relative lg:col-span-2">
-                ${icon("search", "w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none")}
-                <input
-                  id="dewan-absensi-search"
-                  type="text"
-                  value="${esc(state.dewan.search)}"
-                  placeholder="Cari nama dewan atau jabatan..."
-                  class="field-input pl-9"
-                />
+            <div class="space-y-2.5">
+              <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <div class="relative flex-1 min-w-0">
+                  ${icon("search", "w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none")}
+                  <input
+                    id="dewan-absensi-search"
+                    type="text"
+                    value="${esc(state.dewan.search)}"
+                    placeholder="Ketik nama anggota dewan untuk absen cepat..."
+                    autocomplete="off"
+                    class="field-input pl-10 pr-9 min-h-[44px] text-sm"
+                  />
+                  <button
+                    type="button"
+                    id="dewan-absensi-search-clear"
+                    aria-label="Hapus pencarian"
+                    class="${state.dewan.search ? "" : "hidden "}absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-md inline-flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+                  >
+                    ${icon("x", "w-4 h-4")}
+                  </button>
+                </div>
+                <div id="dewan-absensi-count" class="text-xs font-medium text-slate-600 tabular-nums shrink-0 sm:px-1">
+                  Menampilkan ${summary.total} peserta
+                </div>
               </div>
-              <select id="dewan-group-by" class="field-input" aria-label="Kelompokkan daftar">
-                <option value="semua" ${state.dewan.groupBy === "semua" ? "selected" : ""}>Urut Berdasarkan Jabatan</option>
-                <option value="fraksi" ${state.dewan.groupBy === "fraksi" ? "selected" : ""}>Pisahkan per Fraksi</option>
-                <option value="komisi" ${state.dewan.groupBy === "komisi" ? "selected" : ""}>Pisahkan per Komisi</option>
-                <option value="dapil" ${state.dewan.groupBy === "dapil" ? "selected" : ""}>Pisahkan per Dapil</option>
-              </select>
-              <select id="dewan-filter-komisi" class="field-input" aria-label="Filter Komisi">
-                <option value="Semua">Filter: Semua Komisi</option>
-                ${filterOpts.komisi.map((k) => `<option value="${esc(k)}" ${state.dewan.filterKomisi === k ? "selected" : ""}>${esc(k)}</option>`).join("")}
-              </select>
-              <select id="dewan-filter-fraksi" class="field-input" aria-label="Filter Fraksi">
-                <option value="Semua">Filter: Semua Fraksi</option>
-                ${filterOpts.fraksi.map((f) => `<option value="${esc(f)}" ${state.dewan.filterFraksi === f ? "selected" : ""}>${esc(f)}</option>`).join("")}
-              </select>
-              <select id="dewan-filter-status" class="field-input" aria-label="Filter Status Kehadiran">
-                <option value="Semua">Status: Semua</option>
-                <option value="Hadir" ${state.dewan.filterStatus === "Hadir" ? "selected" : ""}>Hadir</option>
-                <option value="Belum Hadir" ${state.dewan.filterStatus === "Belum Hadir" ? "selected" : ""}>Belum Hadir</option>
-                <option value="Izin" ${state.dewan.filterStatus === "Izin" ? "selected" : ""}>Izin</option>
-                <option value="Sakit" ${state.dewan.filterStatus === "Sakit" ? "selected" : ""}>Sakit</option>
-              </select>
+
+              <div class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar" role="group" aria-label="Filter cepat per Komisi">
+                ${["Semua", ...filterOpts.komisi].map((k) => {
+                  const active = state.dewan.filterKomisi === k;
+                  const shortLabel = k === "Semua" ? "Semua Komisi" : (k.includes("(") ? k.slice(0, k.indexOf("(")).trim() : k);
+                  return `
+                    <button
+                      type="button"
+                      data-quick-komisi="${esc(k)}"
+                      aria-pressed="${active ? "true" : "false"}"
+                      class="px-3 py-1.5 min-h-[34px] rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 transition-colors ${
+                        active
+                          ? "bg-[#0F2942] text-white border-[#0F2942]"
+                          : "bg-white text-slate-700 border-slate-300 hover:border-[#0F2942]/50 hover:text-[#0F2942]"
+                      }"
+                    >
+                      ${esc(shortLabel)}
+                    </button>
+                  `;
+                }).join("")}
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <select id="dewan-filter-fraksi" class="field-input min-h-[40px]" aria-label="Filter Fraksi">
+                  <option value="Semua">Semua Fraksi</option>
+                  ${filterOpts.fraksi.map((f) => `<option value="${esc(f)}" ${state.dewan.filterFraksi === f ? "selected" : ""}>${esc(f)}</option>`).join("")}
+                </select>
+                <select id="dewan-filter-status" class="field-input min-h-[40px]" aria-label="Filter Status Kehadiran">
+                  <option value="Semua">Semua Status</option>
+                  <option value="Belum Hadir" ${state.dewan.filterStatus === "Belum Hadir" ? "selected" : ""}>Belum Hadir saja</option>
+                  <option value="Hadir" ${state.dewan.filterStatus === "Hadir" ? "selected" : ""}>Hadir saja</option>
+                  <option value="Izin" ${state.dewan.filterStatus === "Izin" ? "selected" : ""}>Izin saja</option>
+                  <option value="Sakit" ${state.dewan.filterStatus === "Sakit" ? "selected" : ""}>Sakit saja</option>
+                </select>
+                <select id="dewan-group-by" class="field-input min-h-[40px]" aria-label="Kelompokkan daftar">
+                  <option value="semua" ${state.dewan.groupBy === "semua" ? "selected" : ""}>Urut Berdasarkan Jabatan</option>
+                  <option value="fraksi" ${state.dewan.groupBy === "fraksi" ? "selected" : ""}>Kelompokkan per Fraksi</option>
+                  <option value="komisi" ${state.dewan.groupBy === "komisi" ? "selected" : ""}>Kelompokkan per Komisi</option>
+                  <option value="dapil" ${state.dewan.groupBy === "dapil" ? "selected" : ""}>Kelompokkan per Dapil</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -626,6 +684,7 @@ export function createDewanViews(ctx) {
 
     container.querySelector("#dewan-export-pdf")?.addEventListener("click", (e) => {
       if (!activeMeeting || !downloadAttendancePdfReport) return;
+      const btn = e.currentTarget;
       const rows = store.getAbsensiByJadwal(activeMeeting.id).map((r) => ({
         ...r,
         checkedInLabel: formatCheckInTime(r.checkedInAt) || "-"
@@ -643,7 +702,7 @@ export function createDewanViews(ctx) {
         summary,
         exportDateLabel: formatDateFull(toISODate(new Date()))
       });
-      flashButtonLabel(e.currentTarget, "Terunduh");
+      flashButtonLabel(btn, "Terunduh");
     });
 
     container.querySelector("#dewan-toggle-populate")?.addEventListener("click", () => {
@@ -663,8 +722,10 @@ export function createDewanViews(ctx) {
 
     container.querySelector("#dewan-populate-btn")?.addEventListener("click", () => {
       if (!activeMeeting) return;
+      const isPimpinanOnly = state.dewan.populateKomisi === "__PIMPINAN__";
       const res = store.bulkPopulateDewanToMeeting(activeMeeting.id, {
-        komisi: state.dewan.populateKomisi,
+        pimpinanOnly: isPimpinanOnly,
+        komisi: isPimpinanOnly ? "Semua" : state.dewan.populateKomisi,
         fraksi: state.dewan.populateFraksi,
         dapil: state.dewan.populateDapil
       });
@@ -713,8 +774,23 @@ export function createDewanViews(ctx) {
     });
 
     const absensiSearchEl = container.querySelector("#dewan-absensi-search");
+    const absensiSearchClearBtn = container.querySelector("#dewan-absensi-search-clear");
+    const syncSearchClear = () => {
+      absensiSearchClearBtn?.classList.toggle("hidden", !String(state.dewan.search || "").length);
+    };
     absensiSearchEl?.addEventListener("input", (e) => {
       state.dewan.search = e.target.value;
+      syncSearchClear();
+      renderDewanAbsensiRowsOnly();
+    });
+    absensiSearchClearBtn?.addEventListener("click", () => {
+      state.dewan.search = "";
+      if (absensiSearchEl) {
+        absensiSearchEl.value = "";
+        absensiSearchEl.focus({ preventScroll: true });
+      }
+      syncSearchClear();
+      closeSearchSuggestions();
       renderDewanAbsensiRowsOnly();
     });
     if (absensiSearchEl) {
@@ -723,16 +799,29 @@ export function createDewanViews(ctx) {
         getSuggestions: (q) => buildDewanAbsensiSuggestions(q, state.dewan.selectedJadwalId),
         onSelect: (item) => {
           state.dewan.search = item.value;
+          syncSearchClear();
           renderDewanAbsensiRowsOnly();
         }
       });
     }
+    container.querySelectorAll("[data-quick-komisi]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextKomisi = btn.getAttribute("data-quick-komisi") || "Semua";
+        state.dewan.filterKomisi = nextKomisi;
+        container.querySelectorAll("[data-quick-komisi]").forEach((chip) => {
+          const active = (chip.getAttribute("data-quick-komisi") || "Semua") === nextKomisi;
+          chip.setAttribute("aria-pressed", String(active));
+          chip.className = `px-3 py-1.5 min-h-[34px] rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 transition-colors ${
+            active
+              ? "bg-[#0F2942] text-white border-[#0F2942]"
+              : "bg-white text-slate-700 border-slate-300 hover:border-[#0F2942]/50 hover:text-[#0F2942]"
+          }`;
+        });
+        renderDewanAbsensiRowsOnly();
+      });
+    });
     container.querySelector("#dewan-group-by")?.addEventListener("change", (e) => {
       state.dewan.groupBy = e.target.value;
-      renderDewanAbsensiRowsOnly();
-    });
-    container.querySelector("#dewan-filter-komisi")?.addEventListener("change", (e) => {
-      state.dewan.filterKomisi = e.target.value;
       renderDewanAbsensiRowsOnly();
     });
     container.querySelector("#dewan-filter-fraksi")?.addEventListener("change", (e) => {
@@ -916,13 +1005,13 @@ export function createDewanViews(ctx) {
     rowEl.querySelectorAll("[data-absen-dewan]").forEach((btn) => {
       const st = btn.getAttribute("data-absen-status");
       if (st === "Hadir") {
-        btn.className = `px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${isHadir ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-emerald-800 border-emerald-200 hover:bg-emerald-50"}`;
+        btn.className = `col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 sm:px-5 rounded-lg text-sm font-bold border-2 transition-all active:scale-[0.98] ${isHadir ? "bg-emerald-600 text-white border-emerald-600 shadow-sm" : "bg-emerald-50/70 text-emerald-900 border-emerald-500 hover:bg-emerald-600 hover:text-white"}`;
         btn.setAttribute("aria-pressed", String(isHadir));
       } else if (st === "Izin") {
-        btn.className = `px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${isIzin ? "bg-amber-600 text-white border-amber-600" : "bg-white text-amber-800 border-amber-200 hover:bg-amber-50"}`;
+        btn.className = `inline-flex items-center justify-center min-h-[40px] px-3.5 rounded-lg text-xs font-semibold border transition-colors ${isIzin ? "bg-amber-600 text-white border-amber-600" : "bg-white text-amber-800 border-amber-300 hover:bg-amber-50"}`;
         btn.setAttribute("aria-pressed", String(isIzin));
       } else if (st === "Sakit") {
-        btn.className = `px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${isSakit ? "bg-sky-600 text-white border-sky-600" : "bg-white text-sky-800 border-sky-200 hover:bg-sky-50"}`;
+        btn.className = `inline-flex items-center justify-center min-h-[40px] px-3.5 rounded-lg text-xs font-semibold border transition-colors ${isSakit ? "bg-sky-600 text-white border-sky-600" : "bg-white text-sky-800 border-sky-300 hover:bg-sky-50"}`;
         btn.setAttribute("aria-pressed", String(isSakit));
       } else if (st === "Belum Hadir") {
         btn.classList.toggle("hidden", row.status === "Belum Hadir");
@@ -1025,6 +1114,12 @@ export function createDewanViews(ctx) {
     }
 
     const { allRows, filtered } = getFilteredAbsensiRows(jadwalId);
+    const countEl = document.getElementById("dewan-absensi-count");
+    if (countEl) {
+      countEl.textContent = filtered.length === allRows.length
+        ? `Menampilkan ${allRows.length} peserta`
+        : `Menampilkan ${filtered.length} dari ${allRows.length} peserta`;
+    }
 
     if (allRows.length === 0) {
       body.innerHTML = `
@@ -1075,22 +1170,23 @@ export function createDewanViews(ctx) {
               </div>
             </button>
 
-            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">
               <button
                 type="button"
                 data-absen-dewan="${esc(row.dewanId)}"
                 data-absen-status="Hadir"
                 aria-pressed="${isHadir ? "true" : "false"}"
-                class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${isHadir ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-emerald-800 border-emerald-200 hover:bg-emerald-50"}"
+                class="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 sm:px-5 rounded-lg text-sm font-bold border-2 transition-all active:scale-[0.98] ${isHadir ? "bg-emerald-600 text-white border-emerald-600 shadow-sm" : "bg-emerald-50/70 text-emerald-900 border-emerald-500 hover:bg-emerald-600 hover:text-white"}"
               >
-                ${icon("check", "w-3.5 h-3.5 inline-block mr-1 -mt-0.5")}Hadir
+                ${icon("check", "w-4 h-4 shrink-0")}
+                <span>Hadir</span>
               </button>
               <button
                 type="button"
                 data-absen-dewan="${esc(row.dewanId)}"
                 data-absen-status="Izin"
                 aria-pressed="${isIzin ? "true" : "false"}"
-                class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${isIzin ? "bg-amber-600 text-white border-amber-600" : "bg-white text-amber-800 border-amber-200 hover:bg-amber-50"}"
+                class="inline-flex items-center justify-center min-h-[40px] px-3.5 rounded-lg text-xs font-semibold border transition-colors ${isIzin ? "bg-amber-600 text-white border-amber-600" : "bg-white text-amber-800 border-amber-300 hover:bg-amber-50"}"
               >
                 Izin
               </button>
@@ -1099,28 +1195,30 @@ export function createDewanViews(ctx) {
                 data-absen-dewan="${esc(row.dewanId)}"
                 data-absen-status="Sakit"
                 aria-pressed="${isSakit ? "true" : "false"}"
-                class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${isSakit ? "bg-sky-600 text-white border-sky-600" : "bg-white text-sky-800 border-sky-200 hover:bg-sky-50"}"
+                class="inline-flex items-center justify-center min-h-[40px] px-3.5 rounded-lg text-xs font-semibold border transition-colors ${isSakit ? "bg-sky-600 text-white border-sky-600" : "bg-white text-sky-800 border-sky-300 hover:bg-sky-50"}"
               >
                 Sakit
               </button>
-              <button
-                type="button"
-                data-absen-dewan="${esc(row.dewanId)}"
-                data-absen-status="Belum Hadir"
-                class="${row.status === "Belum Hadir" ? "hidden " : ""}px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-parliament-900 hover:bg-slate-100"
-                title="Reset ke Belum Hadir"
-              >
-                Reset
-              </button>
-              <button
-                type="button"
-                data-remove-participant="${esc(row.dewanId)}"
-                class="p-1.5 rounded-md text-slate-400 hover:text-red-700 hover:bg-red-50 transition-colors"
-                title="Keluarkan dari daftar rapat ini"
-                aria-label="Keluarkan ${esc(row.nama)} dari daftar rapat"
-              >
-                ${icon("x", "w-3.5 h-3.5")}
-              </button>
+              <div class="col-span-2 sm:col-span-1 flex items-center justify-end gap-1">
+                <button
+                  type="button"
+                  data-absen-dewan="${esc(row.dewanId)}"
+                  data-absen-status="Belum Hadir"
+                  class="${row.status === "Belum Hadir" ? "hidden " : ""}min-h-[38px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-parliament-900 hover:bg-slate-100"
+                  title="Reset ke Belum Hadir"
+                >
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  data-remove-participant="${esc(row.dewanId)}"
+                  class="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-red-700 hover:bg-red-50 transition-colors"
+                  title="Keluarkan dari daftar rapat ini"
+                  aria-label="Keluarkan ${esc(row.nama)} dari daftar rapat"
+                >
+                  ${icon("x", "w-4 h-4")}
+                </button>
+              </div>
             </div>
           </div>
 

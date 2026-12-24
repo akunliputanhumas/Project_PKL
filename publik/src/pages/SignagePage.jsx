@@ -8,7 +8,7 @@ import {
   getTodayISO,
   isPresentStatus
 } from "../utils.js";
-import { MapPin, Moon, Sun } from "../components/Icons.jsx";
+import { MapPin, Moon, Sun, Wifi, WifiOff } from "../components/Icons.jsx";
 import SpotlightCarousel from "../components/attendance/SpotlightCarousel.jsx";
 import ResponsiveSelect from "../components/ResponsiveSelect.jsx";
 
@@ -17,6 +17,8 @@ export default function SignagePage({
   meetings,
   dewan,
   lastUpdated,
+  isOffline = false,
+  syncStatus = "synced",
   brandingLogoUrl = "",
   showAgendaNav = true,
   signageState,
@@ -26,9 +28,13 @@ export default function SignagePage({
   onExit
 }) {
   const [signageDark, setSignageDark] = useState(true);
+  const [logoError, setLogoError] = useState(false);
   const isDark = signageDark;
   const activeTheme = isDark ? "dark" : "light";
-  const logoSrc = brandingLogoUrl || "./logo-dprd-brebes.svg";
+  useEffect(() => {
+    setLogoError(false);
+  }, [brandingLogoUrl]);
+  const logoSrc = brandingLogoUrl && !logoError ? brandingLogoUrl : "./logo-dprd-brebes.svg";
 
   const handleToggleSignageTheme = () => {
     setSignageDark((prev) => !prev);
@@ -94,10 +100,43 @@ export default function SignagePage({
     : null;
   const activeMeetingIdx = selectedMeeting ? meetings.findIndex((m) => m.id === selectedMeeting.id) : -1;
 
-  const rows = useMemo(
-    () => (selectedMeeting ? buildMeetingAttendanceRows(selectedMeeting).filter((r) => isPresentStatus(r.status)) : []),
+  const allMeetingRows = useMemo(
+    () => (selectedMeeting ? buildMeetingAttendanceRows(selectedMeeting) : []),
     [selectedMeeting, buildMeetingAttendanceRows]
   );
+
+  const rows = useMemo(
+    () => allMeetingRows.filter((r) => isPresentStatus(r.status)),
+    [allMeetingRows]
+  );
+
+  const quorumStats = useMemo(() => {
+    if (!selectedMeeting) return null;
+    const total = Number(selectedMeeting.ringkasan?.total) || allMeetingRows.length;
+    const hadir = rows.length;
+    const pct = total > 0 ? Math.round((hadir / total) * 100) : 0;
+    const reached = total > 0 && pct >= 50;
+    return { total, hadir, pct, reached };
+  }, [selectedMeeting, allMeetingRows.length, rows.length]);
+
+  const connectionBadge = useMemo(() => {
+    if (isOffline) {
+      return {
+        tone: "offline",
+        label: "Offline · Data terakhir tetap tampil (menyambung otomatis)"
+      };
+    }
+    if (syncStatus === "error" || syncStatus === "reconnecting" || syncStatus === "syncing") {
+      return {
+        tone: "reconnecting",
+        label: "Menyinkronkan ulang koneksi..."
+      };
+    }
+    return {
+      tone: "live",
+      label: "Tersinkron Langsung"
+    };
+  }, [isOffline, syncStatus]);
 
   const allDewanRows = useMemo(
     () =>
@@ -183,6 +222,7 @@ export default function SignagePage({
               <img
                 src={logoSrc}
                 alt="Lambang DPRD Kabupaten Brebes"
+                onError={() => setLogoError(true)}
                 className="w-9 h-9 sm:w-10 sm:h-10 object-contain shrink-0 drop-shadow-sm"
               />
               <div className="min-w-0">
@@ -306,59 +346,110 @@ export default function SignagePage({
       <div className="flex-1 p-3 sm:p-5 lg:p-6 flex flex-col gap-5 max-w-[1600px] w-full mx-auto">
         {selectedMeeting ? (
           <section className="flex flex-col gap-4 min-w-0">
-            <div className={`rounded-2xl border p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 ${
+            <div className={`rounded-2xl border p-4 sm:p-5 lg:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 lg:gap-6 ${
               isDark ? "bg-[#111B2E] border-[#22324F]" : "bg-white border-[#DCE2EC] shadow-panel"
             }`}>
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={`px-2.5 py-0.5 rounded text-xs font-bold uppercase tracking-[0.08em] ${
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className={`px-3 py-1 rounded-md text-xs lg:text-sm font-bold uppercase tracking-[0.08em] ${
                     isDark ? "bg-[#E5BE67] text-[#0B1120]" : "bg-[#0F2942] text-white"
                   }`}>
                     {selectedMeeting.jenisRapat}
                   </span>
-                  <span className={`font-mono text-xs tabular-nums ${isDark ? "text-slate-300" : "text-slate-600"}`}>
+                  <span className={`font-mono text-xs sm:text-sm lg:text-base tabular-nums font-medium ${isDark ? "text-slate-200" : "text-slate-700"}`}>
                     {formatDateLong(selectedMeeting.tanggal)} · {formatTimeWib(selectedMeeting.waktu)}
                   </span>
                 </div>
-                <h1 className={`mt-2 font-serif text-xl sm:text-2xl lg:text-3xl font-bold leading-tight text-balance ${isDark ? "text-white" : "text-[#0F1E33]"}`}>
+                <h1 className={`mt-2.5 font-serif text-2xl sm:text-3xl lg:text-4xl xl:text-[42px] font-bold leading-tight text-balance ${isDark ? "text-white" : "text-[#0F1E33]"}`}>
                   {selectedMeeting.judulRapat}
                 </h1>
-                <div className={`mt-1.5 inline-flex items-center gap-1.5 text-xs ${isDark ? "text-slate-300" : "text-slate-600"}`}>
-                  <MapPin className="w-3.5 h-3.5 text-[#E5BE67]" />
+                <div className={`mt-2 inline-flex items-center gap-2 text-xs sm:text-sm lg:text-base font-medium ${isDark ? "text-slate-300" : "text-slate-600"}`}>
+                  <MapPin className="w-4 h-4 lg:w-5 lg:h-5 text-[#E5BE67] shrink-0" />
                   <span>{selectedMeeting.lokasi || "Gedung DPRD Kabupaten Brebes"}</span>
                 </div>
               </div>
 
-              {meetings.length > 1 && (
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const prevIdx = (activeMeetingIdx - 1 + meetings.length) % meetings.length;
-                      onChangeSignage({ selectedMeetingId: meetings[prevIdx].id, userPicked: true });
-                    }}
-                    className={`w-9 h-9 rounded-lg border text-sm font-semibold transition-colors ${
-                      isDark ? "border-[#263858] bg-[#0B1324] hover:bg-white/10 text-slate-200" : "border-[#D4DFEE] bg-white hover:bg-slate-100 text-[#0F2942]"
-                    }`}
-                    title="Agenda rapat sebelumnya"
+              <div className={`flex flex-wrap sm:flex-nowrap items-center gap-4 lg:gap-5 shrink-0 pt-3 border-t lg:pt-0 lg:border-t-0 lg:border-l lg:pl-6 ${
+                isDark ? "border-[#22324F]" : "border-[#DCE2EC]"
+              }`}>
+                {quorumStats && (
+                  <div
+                    aria-label="Status Kehadiran dan Kuorum"
+                    className="min-w-[220px] lg:min-w-[270px]"
                   >
-                    &larr;
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextIdx = (activeMeetingIdx + 1) % meetings.length;
-                      onChangeSignage({ selectedMeetingId: meetings[nextIdx].id, userPicked: true });
-                    }}
-                    className={`w-9 h-9 rounded-lg border text-sm font-semibold transition-colors ${
-                      isDark ? "border-[#263858] bg-[#0B1324] hover:bg-white/10 text-slate-200" : "border-[#D4DFEE] bg-white hover:bg-slate-100 text-[#0F2942]"
-                    }`}
-                    title="Agenda rapat berikutnya"
-                  >
-                    &rarr;
-                  </button>
-                </div>
-              )}
+                    <div className="flex items-center justify-between gap-3">
+                      <span className={`text-xs lg:text-sm font-bold uppercase tracking-[0.08em] ${isDark ? "text-slate-300" : "text-slate-600"}`}>
+                        Kehadiran &amp; Kuorum
+                      </span>
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] lg:text-xs font-bold ${
+                        quorumStats.reached
+                          ? isDark
+                            ? "bg-emerald-500/20 text-emerald-300"
+                            : "bg-emerald-100 text-emerald-900"
+                          : isDark
+                            ? "bg-amber-500/20 text-amber-200"
+                            : "bg-amber-100 text-amber-900"
+                      }`}>
+                        {quorumStats.reached ? "Kuorum Tercapai" : "Berlangsung"}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 flex items-baseline justify-between gap-4 tabular-nums">
+                      <div className={`text-2xl sm:text-3xl lg:text-4xl font-extrabold leading-none ${isDark ? "text-white" : "text-[#0F2942]"}`}>
+                        {quorumStats.hadir}
+                        <span className={`text-base sm:text-lg lg:text-xl font-semibold ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                          {" / "}{quorumStats.total}
+                        </span>
+                      </div>
+                      <div className={`font-mono text-2xl sm:text-3xl lg:text-4xl font-extrabold leading-none ${
+                        quorumStats.reached
+                          ? isDark ? "text-emerald-400" : "text-emerald-700"
+                          : isDark ? "text-[#E5BE67]" : "text-[#0F2942]"
+                      }`}>
+                        {quorumStats.pct}%
+                      </div>
+                    </div>
+                    <div className={`mt-2.5 h-2 w-full rounded-full overflow-hidden ${isDark ? "bg-[#1A2942]" : "bg-slate-200"}`}>
+                      <div
+                        className={`h-full rounded-full progress-fill ${
+                          quorumStats.reached ? "bg-emerald-500" : isDark ? "bg-[#E5BE67]" : "bg-[#0F2942]"
+                        }`}
+                        style={{ width: `${Math.min(100, Math.max(0, quorumStats.pct))}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {meetings.length > 1 && (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const prevIdx = (activeMeetingIdx - 1 + meetings.length) % meetings.length;
+                        onChangeSignage({ selectedMeetingId: meetings[prevIdx].id, userPicked: true });
+                      }}
+                      className={`w-10 h-10 rounded-lg border text-base font-semibold transition-colors ${
+                        isDark ? "border-[#263858] bg-[#0B1324] hover:bg-white/10 text-slate-200" : "border-[#D4DFEE] bg-white hover:bg-slate-100 text-[#0F2942]"
+                      }`}
+                      title="Agenda rapat sebelumnya"
+                    >
+                      &larr;
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextIdx = (activeMeetingIdx + 1) % meetings.length;
+                        onChangeSignage({ selectedMeetingId: meetings[nextIdx].id, userPicked: true });
+                      }}
+                      className={`w-10 h-10 rounded-lg border text-base font-semibold transition-colors ${
+                        isDark ? "border-[#263858] bg-[#0B1324] hover:bg-white/10 text-slate-200" : "border-[#D4DFEE] bg-white hover:bg-slate-100 text-[#0F2942]"
+                      }`}
+                      title="Agenda rapat berikutnya"
+                    >
+                      &rarr;
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
             {renderMemberZone(rows, true)}
           </section>
@@ -409,12 +500,33 @@ export default function SignagePage({
       <footer className={`border-t px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs ${
         isDark ? "bg-[#0F172A] border-[#22324F]" : "bg-white border-[#DCE2EC]"
       }`}>
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-3 min-w-0 flex-1">
           <span className={`font-semibold truncate ${isDark ? "text-slate-200" : "text-[#0F1E33]"}`}>
             Divisi Humas Sekretariat DPRD Kabupaten Brebes
           </span>
+          <span
+            id="signage-connection-status"
+            role="status"
+            aria-live="polite"
+            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
+              connectionBadge.tone === "live"
+                ? isDark
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : isDark
+                  ? "border-amber-500/40 bg-amber-500/15 text-amber-200"
+                  : "border-amber-300 bg-amber-50 text-amber-900"
+            }`}
+          >
+            {connectionBadge.tone === "offline" ? (
+              <WifiOff className="w-3 h-3 shrink-0" />
+            ) : (
+              <Wifi className="w-3 h-3 shrink-0" />
+            )}
+            <span>{connectionBadge.label}</span>
+          </span>
         </div>
-        <div className={`font-mono text-xs shrink-0 ${isDark ? "text-slate-400" : "text-slate-600"}`}>
+        <div className={`font-mono text-xs shrink-0 ${isDark ? "text-slate-300" : "text-slate-600"}`}>
           {lastUpdated
             ? `Diperbarui ${lastUpdated.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })} WIB`
             : ""}

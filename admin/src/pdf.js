@@ -107,7 +107,7 @@ class PdfDocumentBuilder {
     this.width = 595.28;
     this.height = 841.89;
     this.marginX = 40;
-    this.marginTop = 38;
+    this.marginTop = 44;
     this.marginBottom = 46;
     this.contentWidth = this.width - this.marginX * 2;
     this.pages = [];
@@ -161,31 +161,25 @@ class PdfDocumentBuilder {
     );
   }
 
-  drawHeader({ orgName, subtitle, docTitle, metaRows = [] }) {
+  drawHeader({ docTitle, metaRows = [] }) {
     const x = this.marginX;
-    let y = this.cursorY;
+    const w = this.contentWidth;
 
-    this.drawText(String(orgName || "DEWAN PERWAKILAN RAKYAT DAERAH KABUPATEN BREBES").toUpperCase(), x, y - 12, {
-      size: 12,
-      bold: true,
-      color: INK.black
-    });
-    this.drawText(subtitle || "Sekretariat DPRD Kabupaten Brebes - Jl. Gajah Mada No. 5, Brebes", x, y - 26, {
-      size: 8.5,
-      color: INK.muted
-    });
-
-    this.drawLine(x, y - 34, x + this.contentWidth, y - 34, INK.ruleDark, 1.4);
-    this.drawLine(x, y - 37, x + this.contentWidth, y - 37, INK.subtle, 0.5);
-
-    this.cursorY = y - 54;
-
-    const titleLines = wrapTextLines(docTitle, this.contentWidth, 11.5, true, 2);
+    const titleLines = wrapTextLines(docTitle, w, 11.5, true, 2);
     titleLines.forEach((line) => {
-      this.drawText(line, x, this.cursorY - 10, { size: 11.5, bold: true, color: INK.black });
+      this.drawText(line, x, this.cursorY - 10, {
+        size: 11.5,
+        bold: true,
+        color: INK.black,
+        align: "center",
+        maxWidth: w
+      });
       this.cursorY -= 15;
     });
-    this.cursorY -= 5;
+    const lastLineWidth = Math.min(w, measureTextWidth(titleLines[titleLines.length - 1] || docTitle, 11.5, true) + 12);
+    const underlineX = x + (w - lastLineWidth) / 2;
+    this.drawLine(underlineX, this.cursorY + 2, underlineX + lastLineWidth, this.cursorY + 2, INK.ruleDark, 0.7);
+    this.cursorY -= 12;
 
     if (metaRows.length > 0) {
       const rowH = 14.5;
@@ -330,21 +324,37 @@ class PdfDocumentBuilder {
     this.cursorY -= 14;
   }
 
-  drawSignature({ city = "Brebes", dateLabel = "", roleLabel = "Admin Sekretariat", orgName = "Sekretariat DPRD Kabupaten Brebes" }) {
-    const blockH = 82;
-    this.ensureSpace(blockH + 10);
-    const colW = 210;
-    const x = this.marginX + this.contentWidth - colW;
-    let y = this.cursorY - 8;
+  drawSignature({
+    city = "Brebes",
+    dateLabel = "",
+    roleLabel = "Divisi Humas",
+    orgName = "Sekretariat DPRD Kabupaten Brebes",
+    leftHeading = "Mengetahui,",
+    leftTitle = "Sekretaris DPRD Kabupaten Brebes",
+    rightTitle = "Petugas Pencatat / Verifikator"
+  }) {
+    const blockH = 112;
+    this.ensureSpace(blockH + 12);
+    const colW = 225;
+    const leftX = this.marginX;
+    const rightX = this.marginX + this.contentWidth - colW;
+    const topY = this.cursorY - 10;
 
-    this.drawText(`${city}, ${dateLabel || "-"}`, x, y, { size: 8.5, color: INK.body, align: "center", maxWidth: colW });
-    y -= 13;
-    this.drawText("Mengetahui,", x, y, { size: 8.5, color: INK.body, align: "center", maxWidth: colW });
-    y -= 12;
-    this.drawText(orgName, x, y, { size: 8.5, bold: true, color: INK.black, align: "center", maxWidth: colW });
-    y -= 38;
-    this.drawLine(x + 25, y + 8, x + colW - 25, y + 8, INK.subtle, 0.6);
-    this.drawText(roleLabel, x, y - 4, { size: 8.5, bold: true, color: INK.black, align: "center", maxWidth: colW });
+    // Left column: Pejabat Mengetahui (Sekretaris DPRD / Pejabat Penanggung Jawab)
+    this.drawText(leftHeading, leftX, topY - 13, { size: 8.5, color: INK.body, align: "center", maxWidth: colW });
+    this.drawText(leftTitle, leftX, topY - 26, { size: 8.5, bold: true, color: INK.black, align: "center", maxWidth: colW });
+    this.drawLine(leftX + 22, topY - 78, leftX + colW - 22, topY - 78, INK.ruleDark, 0.7);
+    this.drawText("( .................................................. )", leftX, topY - 90, { size: 8, color: INK.body, align: "center", maxWidth: colW });
+    this.drawText("NIP. .............................................", leftX, topY - 101, { size: 8, color: INK.muted, align: "center", maxWidth: colW });
+
+    // Right column: Petugas / Divisi Humas
+    this.drawText(`${city}, ${dateLabel || "-"}`, rightX, topY, { size: 8.5, color: INK.body, align: "center", maxWidth: colW });
+    this.drawText(rightTitle, rightX, topY - 13, { size: 8.5, color: INK.body, align: "center", maxWidth: colW });
+    this.drawText(orgName, rightX, topY - 26, { size: 8.5, bold: true, color: INK.black, align: "center", maxWidth: colW });
+    this.drawLine(rightX + 22, topY - 78, rightX + colW - 22, topY - 78, INK.ruleDark, 0.7);
+    this.drawText(roleLabel, rightX, topY - 90, { size: 8.5, bold: true, color: INK.black, align: "center", maxWidth: colW });
+    this.drawText("NIP. .............................................", rightX, topY - 101, { size: 8, color: INK.muted, align: "center", maxWidth: colW });
+
     this.cursorY -= blockH;
   }
 
@@ -394,35 +404,40 @@ class PdfDocumentBuilder {
     const offsets = [0];
     let byteOffset = 0;
 
-    const pushChunk = (str) => {
-      chunks.push(str);
-      byteOffset += str.length;
+    const pushAscii = (str) => {
+      const arr = new Uint8Array(str.length);
+      for (let i = 0; i < str.length; i += 1) {
+        arr[i] = str.charCodeAt(i) & 0xff;
+      }
+      chunks.push(arr);
+      byteOffset += arr.length;
     };
 
-    pushChunk("%PDF-1.4\n");
+    pushAscii("%PDF-1.4\n");
 
     objects.forEach((body, idx) => {
       offsets.push(byteOffset);
-      pushChunk(`${idx + 1} 0 obj\n${body}\nendobj\n`);
+      pushAscii(`${idx + 1} 0 obj\n${String(body)}\nendobj\n`);
     });
 
     const xrefStart = byteOffset;
-    pushChunk(`xref\n0 ${objects.length + 1}\n`);
-    pushChunk("0000000000 65535 f \n");
+    pushAscii(`xref\n0 ${objects.length + 1}\n`);
+    pushAscii("0000000000 65535 f \n");
     for (let i = 1; i < offsets.length; i += 1) {
-      pushChunk(`${String(offsets[i]).padStart(10, "0")} 00000 n \n`);
+      pushAscii(`${String(offsets[i]).padStart(10, "0")} 00000 n \n`);
     }
 
-    pushChunk(
+    pushAscii(
       `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R /Info ${infoId} 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`
     );
 
-    const pdfString = chunks.join("");
-    const bytes = new Uint8Array(pdfString.length);
-    for (let i = 0; i < pdfString.length; i += 1) {
-      bytes[i] = pdfString.charCodeAt(i) & 0xff;
-    }
-    return bytes;
+    const out = new Uint8Array(byteOffset);
+    let pos = 0;
+    chunks.forEach((chunk) => {
+      out.set(chunk, pos);
+      pos += chunk.length;
+    });
+    return out;
   }
 }
 
@@ -457,8 +472,6 @@ export function downloadSchedulePdfReport(filename, options = {}) {
   });
 
   pdf.drawHeader({
-    orgName,
-    subtitle: "Sekretariat DPRD Kabupaten Brebes - Divisi Humas",
     docTitle: "REKAPITULASI JADWAL LIPUTAN KEGIATAN DPRD",
     metaRows: [
       ["Periode Laporan", periodLabel],
@@ -515,7 +528,10 @@ export function downloadSchedulePdfReport(filename, options = {}) {
   pdf.drawSignature({
     dateLabel: exportDateLabel,
     roleLabel,
-    orgName: `Humas ${orgName}`
+    orgName: `Sekretariat ${orgName}`,
+    leftHeading: "Mengetahui,",
+    leftTitle: "Sekretaris DPRD Kabupaten Brebes",
+    rightTitle: "Koordinator Liputan"
   });
 
   return triggerPdfDownload(filename, pdf.buildBytes());
@@ -539,9 +555,7 @@ export function downloadAttendancePdfReport(filename, options = {}) {
   });
 
   pdf.drawHeader({
-    orgName,
-    subtitle: "Sekretariat DPRD Kabupaten Brebes - Berita Acara Daftar Hadir",
-    docTitle: "DAFTAR HADIR ANGGOTA DPRD KABUPATEN BREBES",
+    docTitle: "BERITA ACARA DAFTAR HADIR ANGGOTA DPRD",
     metaRows: [
       ["Agenda Rapat", meetingTitle],
       ["Jenis Rapat", meetingType],
@@ -641,7 +655,10 @@ export function downloadAttendancePdfReport(filename, options = {}) {
   pdf.drawSignature({
     dateLabel: exportDateLabel,
     roleLabel: verifierName,
-    orgName: `Sekretariat ${orgName}`
+    orgName: `Sekretariat ${orgName}`,
+    leftHeading: "Mengetahui,",
+    leftTitle: "Sekretaris DPRD Kabupaten Brebes",
+    rightTitle: "Petugas Pencatat Daftar Hadir"
   });
 
   return triggerPdfDownload(filename, pdf.buildBytes());

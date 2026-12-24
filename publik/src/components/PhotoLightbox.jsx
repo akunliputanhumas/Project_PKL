@@ -6,6 +6,11 @@ import { stopSmoothScroll, startSmoothScroll } from "../motion.js";
 export default function PhotoLightbox({ isOpen, src, alt, caption, downloadName, onClose }) {
   const [dlLabel, setDlLabel] = useState("Unduh Foto");
   const [downloading, setDownloading] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [src, isOpen]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -87,11 +92,18 @@ export default function PhotoLightbox({ isOpen, src, alt, caption, downloadName,
           if (e.target === e.currentTarget) onClose?.();
         }}
       >
-        <img
-          src={src}
-          alt={alt || "Foto dokumentasi DPRD Kabupaten Brebes"}
-          className="max-w-full max-h-[78dvh] w-auto h-auto object-contain rounded-lg shadow-2xl border border-white/10 bg-black/40"
-        />
+        {imgFailed ? (
+          <div className="rounded-xl border border-white/15 bg-white/5 px-6 py-8 text-center text-sm text-slate-200 max-w-sm">
+            Foto tidak dapat dimuat saat ini.
+          </div>
+        ) : (
+          <img
+            src={src}
+            alt={alt || "Foto dokumentasi DPRD Kabupaten Brebes"}
+            onError={() => setImgFailed(true)}
+            className="max-w-full max-h-[78dvh] w-auto h-auto object-contain rounded-lg shadow-2xl border border-white/10 bg-black/40"
+          />
+        )}
       </div>
 
       {caption && (

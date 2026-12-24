@@ -2,11 +2,15 @@
   "name": "admin-humas-dprd",
   "main": "./worker.js",
   "compatibility_date": "2026-12-21",
+  "keep_vars": true,
   "observability": {
     "enabled": true,
     "traces": {
       "enabled": true
     }
+  },
+  "triggers": {
+    "crons": ["0 2 */3 * *"]
   },
   "assets": {
     "directory": "./dist",

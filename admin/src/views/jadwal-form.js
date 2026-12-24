@@ -8,6 +8,7 @@ import {
 } from "../validation.js";
 import { CONSTANTS } from "../store.js";
 import { getGowaConfig, isGowaReady, getWaProviderLabel, sendGowaText } from "../gowa.js";
+import { renderParticipantScopeHtml, bindParticipantScopePicker } from "./participant-scope.js";
 
 const { toISODate } = CONSTANTS;
 
@@ -201,12 +202,20 @@ export function createJadwalFormView(ctx) {
                 />
               </div>
 
-              <div id="fld-jenis-rapat-wrap" class="${initialEnableAttendance ? "" : "hidden "}pt-2 border-t border-slate-200">
-                <label for="fld-jenis-rapat" class="field-label">Jenis Rapat (Daftar Hadir)</label>
-                <select id="fld-jenis-rapat" name="jenisRapat" class="field-input">
-                  ${jenisRapatOptions.map((opt) => `<option value="${esc(opt)}" ${opt === initialJenisRapat ? "selected" : ""}>${esc(opt)}</option>`).join("")}
-                  ${!jenisRapatOptions.includes(initialJenisRapat) ? `<option value="${esc(initialJenisRapat)}" selected>${esc(initialJenisRapat)}</option>` : ""}
-                </select>
+              <div id="fld-jenis-rapat-wrap" class="${initialEnableAttendance ? "" : "hidden "}space-y-3 pt-2 border-t border-slate-200">
+                <div>
+                  <label for="fld-jenis-rapat" class="field-label">Jenis Rapat (Daftar Hadir)</label>
+                  <select id="fld-jenis-rapat" name="jenisRapat" class="field-input bg-white">
+                    ${jenisRapatOptions.map((opt) => `<option value="${esc(opt)}" ${opt === initialJenisRapat ? "selected" : ""}>${esc(opt)}</option>`).join("")}
+                    ${!jenisRapatOptions.includes(initialJenisRapat) ? `<option value="${esc(initialJenisRapat)}" selected>${esc(initialJenisRapat)}</option>` : ""}
+                  </select>
+                </div>
+                ${linkedRapat ? `
+                  <div class="rounded-md bg-white border border-slate-200 px-3 py-2 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
+                    <span>Daftar hadir sudah aktif dengan <strong class="text-slate-900 tabular-nums">${store.getAttendanceSummary(linkedRapat.id).total} peserta</strong>.</span>
+                    <button type="button" id="schedule-inline-open-att" class="font-semibold text-[#0F2942] hover:underline">Kelola Peserta &rarr;</button>
+                  </div>
+                ` : renderParticipantScopeHtml({ prefix: "jadwal", store, initialJenisRapat })}
               </div>
             </div>
 
@@ -273,10 +282,17 @@ export function createJadwalFormView(ctx) {
     dom.main.querySelector("#schedule-open-attendance-btn")?.addEventListener("click", () => {
       if (linkedRapat) requestLeaveForm(() => openDewanAttendance(linkedRapat.id));
     });
+    dom.main.querySelector("#schedule-inline-open-att")?.addEventListener("click", () => {
+      if (linkedRapat) requestLeaveForm(() => openDewanAttendance(linkedRapat.id));
+    });
 
     const formEl = dom.main.querySelector("#schedule-page-form");
     const enableAttCheck = dom.main.querySelector("#fld-enable-attendance");
     const jenisRapatWrap = dom.main.querySelector("#fld-jenis-rapat-wrap");
+    const jenisRapatSelect = dom.main.querySelector("#fld-jenis-rapat");
+    const scopePicker = !linkedRapat
+      ? bindParticipantScopePicker({ rootEl: formEl, prefix: "jadwal", store, jenisSelectEl: jenisRapatSelect })
+      : null;
     const picSelect = dom.main.querySelector("#fld-pic");
     const tanggalInput = dom.main.querySelector("#fld-tanggal");
     const waktuInput = dom.main.querySelector("#fld-waktu");
@@ -560,7 +576,8 @@ export function createJadwalFormView(ctx) {
                 tanggal: payload.tanggal,
                 waktu: payload.waktu,
                 lokasi: payload.lokasi,
-                autoPopulate: true
+                autoPopulate: true,
+                participantScope: scopePicker?.getSelectedScope()
               });
             }
             await store.waitForLastSync();
@@ -582,7 +599,8 @@ export function createJadwalFormView(ctx) {
               tanggal: payload.tanggal,
               waktu: payload.waktu,
               lokasi: payload.lokasi,
-              autoPopulate: true
+              autoPopulate: true,
+              participantScope: scopePicker?.getSelectedScope()
             });
             await store.waitForLastSync();
             if (createdRapat) {

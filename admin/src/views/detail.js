@@ -161,8 +161,15 @@ export function createDetailView(ctx) {
     dom.main.querySelector("#detail-open-attendance")?.addEventListener("click", () => {
       if (linked) openDewanAttendance(linked.id);
     });
-    dom.main.querySelector("#detail-download-pdf")?.addEventListener("click", (ev) => {
-      if (linked && downloadMeetingPdfById(linked.id)) flashButtonLabel(ev.currentTarget, "PDF Terunduh");
+    dom.main.querySelector("#detail-download-pdf")?.addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget;
+      if (!linked || btn.disabled) return;
+      btn.disabled = true;
+      try {
+        if (await downloadMeetingPdfById(linked.id)) flashButtonLabel(btn, "PDF Terunduh");
+      } finally {
+        btn.disabled = false;
+      }
     });
     dom.main.querySelector("#detail-activate-attendance")?.addEventListener("click", () => {
       activateAttendanceForItem(item.id, { openAfter: true });

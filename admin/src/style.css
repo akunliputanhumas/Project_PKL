@@ -1179,3 +1179,24 @@ html.dark #nc-preview-article .article-prose blockquote {
   border-left-color: #e5be67;
   color: #e2e8f0;
 }
+
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+html.dark [data-scope-card][class*="border-[#0F2942]"] {
+  border-color: #e5be67 !important;
+  background-color: rgba(229, 190, 103, 0.08) !important;
+}
+
+html.dark [data-quick-komisi][aria-pressed="true"] {
+  background-color: #e5be67 !important;
+  border-color: #e5be67 !important;
+  color: #0b1120 !important;
+}

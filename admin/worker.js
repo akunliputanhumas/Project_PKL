@@ -63,5 +63,65 @@ export default {
     }
 
     return env.ASSETS.fetch(request);
+  },
+
+  async scheduled(controller, env, ctx) {
+    const runKeepAlive = async () => {
+      const supabaseUrl = String(env.SUPABASE_URL || "https://cjneihxnqxfjsqhfghkw.supabase.co")
+        .trim()
+        .replace(/\/+$/g, "");
+      const bucket = String(env.SUPABASE_BUCKET || "foto-dewan").trim();
+      const apiKey = String(env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || "").trim();
+
+      if (!supabaseUrl) {
+        console.log(JSON.stringify({ event: "supabase_keepalive", skipped: true, reason: "no_supabase_url" }));
+        return;
+      }
+
+      const authHeaders = apiKey
+        ? { apikey: apiKey, Authorization: `Bearer ${apiKey}` }
+        : {};
+
+      const pingEndpoint = async (url, method = "GET") => {
+        try {
+          const res = await fetch(url, {
+            method,
+            headers: authHeaders,
+            signal: AbortSignal.timeout(8000)
+          });
+          await res.body?.cancel?.().catch(() => {});
+          return { status: res.status, ok: res.status > 0 && res.status < 500 };
+        } catch (err) {
+          return { status: 0, ok: false, error: String(err?.message || "timeout").slice(0, 120) };
+        }
+      };
+
+      const restUrl = `${supabaseUrl}/rest/v1/`;
+      const storageUrl = apiKey
+        ? `${supabaseUrl}/storage/v1/bucket/${encodeURIComponent(bucket)}`
+        : `${supabaseUrl}/storage/v1/object/public/${encodeURIComponent(bucket)}/`;
+
+      const [restRes, storageRes] = await Promise.all([
+        pingEndpoint(restUrl, "HEAD"),
+        pingEndpoint(storageUrl, "GET")
+      ]);
+
+      console.log(
+        JSON.stringify({
+          event: "supabase_keepalive",
+          cron: controller?.cron || "manual",
+          scheduledTime: controller?.scheduledTime || Date.now(),
+          restStatus: restRes.status,
+          storageStatus: storageRes.status,
+          ok: restRes.ok || storageRes.ok
+        })
+      );
+    };
+
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(runKeepAlive());
+    } else {
+      await runKeepAlive();
+    }
   }
 };

@@ -142,6 +142,24 @@ const DPRDCloud = {
     return 50;
   }
 
+  function isDewanPimpinan(member) {
+    if (!member) return false;
+    const k = String(member.komisi || "").trim().toLowerCase();
+    const j = String(member.jabatan || "").trim().toLowerCase();
+    if (k.includes("pimpinan")) return true;
+    if (/^ketua\s+dprd\b/.test(j)) return true;
+    if (/^wakil\s+ketua(\s+(i|ii|iii|1|2|3|dprd))?(\s+dprd)?$/.test(j)) return true;
+    return false;
+  }
+
+  function matchesKomisiFilter(memberKomisi, targetKomisi) {
+    const mk = String(memberKomisi || "").trim().toLowerCase();
+    const tk = String(targetKomisi || "").trim().toLowerCase();
+    if (!tk || tk === "semua") return true;
+    if (mk === tk) return true;
+    return mk.startsWith(`${tk} (`) || mk.startsWith(`${tk} -`) || mk.startsWith(`${tk}:`);
+  }
+
   function compareDewanByJabatan(a, b) {
     const ra = getDewanJabatanRank(a);
     const rb = getDewanJabatanRank(b);
@@ -278,7 +296,7 @@ const DPRDCloud = {
       } catch (err) {
         const isQuota = err && (err.name === "QuotaExceededError" || err.code === 22);
         this.lastError = isQuota
-          ? "Penyimpanan browser penuh. Cadangkan data JSON atau hapus arsip lama."
+          ? "Penyimpanan browser penuh. Unduh cadangan data terlebih dahulu atau hapus data lama."
           : "Gagal menyimpan perubahan ke browser.";
         console.warn(`[DPRDStore] Gagal menyimpan ${key}:`, err);
         return { ok: false, error: this.lastError };
@@ -1941,15 +1959,25 @@ const DPRDCloud = {
 
       let populatedCount = 0;
       if (payload.autoPopulate !== false && this.dewan.length > 0) {
-        const komisiList = (this.dewanMeta?.komisi || []).map((k) => k.nama);
-        const jenisLower = created.jenisRapat.toLowerCase();
-        const matchedKomisi = komisiList.find((k) => {
-          const kl = k.toLowerCase();
-          return jenisLower === kl || jenisLower === `rapat ${kl}`;
-        });
+        let scopeFilter = {};
+        if (payload.participantScope && typeof payload.participantScope === "object") {
+          scopeFilter = this.resolveParticipantScopeFilter(payload.participantScope);
+        } else {
+          const jenisLower = created.jenisRapat.toLowerCase();
+          if (jenisLower.includes("pimpinan")) {
+            scopeFilter = { pimpinanOnly: true };
+          } else {
+            const komisiList = (this.dewanMeta?.komisi || []).map((k) => k.nama);
+            const matchedKomisi = komisiList.find((k) => {
+              const kl = k.toLowerCase();
+              return jenisLower === kl || jenisLower === `rapat ${kl}` || matchesKomisiFilter(k, jenisLower.replace(/^rapat\s+/, ""));
+            });
+            if (matchedKomisi) scopeFilter = { komisi: matchedKomisi };
+          }
+        }
         const popRes = this.bulkPopulateDewanToMeeting(
           created.id,
-          matchedKomisi ? { komisi: matchedKomisi } : {},
+          scopeFilter,
           { skipSync: true }
         );
         populatedCount = popRes.added;
@@ -2286,11 +2314,37 @@ const DPRDCloud = {
         .sort(compareDewanByJabatan);
     }
 
+    resolveParticipantScopeFilter(scope = {}) {
+      if (!scope || typeof scope !== "object") return {};
+      const mode = String(scope.mode || "all").trim().toLowerCase();
+      const value = String(scope.value || "").trim();
+      if (mode === "pimpinan") return { pimpinanOnly: true };
+      if (mode === "komisi" && value && value !== "Semua") return { komisi: value };
+      if (mode === "fraksi" && value && value !== "Semua") return { fraksi: value };
+      return {};
+    }
+
+    getMatchingDewanCount(filter = {}) {
+      const komisi = filter.komisi && filter.komisi !== "Semua" ? filter.komisi : "";
+      const fraksi = filter.fraksi && filter.fraksi !== "Semua" ? filter.fraksi : "";
+      const dapil = filter.dapil && filter.dapil !== "Semua" ? filter.dapil : "";
+      const pimpinanOnly = Boolean(filter.pimpinanOnly);
+      return this.dewan.filter((d) => {
+        if (d.aktif === false) return false;
+        if (pimpinanOnly && !isDewanPimpinan(d)) return false;
+        if (komisi && !matchesKomisiFilter(d.komisi, komisi)) return false;
+        if (fraksi && d.fraksi !== fraksi) return false;
+        if (dapil && d.dapil !== dapil) return false;
+        return true;
+      }).length;
+    }
+
     bulkPopulateDewanToMeeting(jadwalId, filter = {}, options = {}) {
       if (!jadwalId) return { added: 0, total: 0, matchedCount: 0 };
       const komisi = filter.komisi && filter.komisi !== "Semua" ? filter.komisi : "";
       const fraksi = filter.fraksi && filter.fraksi !== "Semua" ? filter.fraksi : "";
       const dapil = filter.dapil && filter.dapil !== "Semua" ? filter.dapil : "";
+      const pimpinanOnly = Boolean(filter.pimpinanOnly);
 
       const existingIds = new Set(
         this.absensi.filter((a) => a.jadwalId === jadwalId).map((a) => a.dewanId)
@@ -2298,7 +2352,8 @@ const DPRDCloud = {
 
       const matched = this.dewan.filter((d) => {
         if (d.aktif === false) return false;
-        if (komisi && d.komisi !== komisi) return false;
+        if (pimpinanOnly && !isDewanPimpinan(d)) return false;
+        if (komisi && !matchesKomisiFilter(d.komisi, komisi)) return false;
         if (fraksi && d.fraksi !== fraksi) return false;
         if (dapil && d.dapil !== dapil) return false;
         return true;
@@ -2476,7 +2531,7 @@ const DPRDCloud = {
       try {
         parsed = JSON.parse(rawText);
       } catch {
-        return { ok: false, error: "Format JSON tidak valid atau berkas rusak." };
+        return { ok: false, error: "Format berkas cadangan tidak valid atau rusak." };
       }
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
         return { ok: false, error: "Struktur berkas cadangan tidak dikenali." };
@@ -2484,7 +2539,7 @@ const DPRDCloud = {
       const hasKnownKeys = ["items", "peliput", "dewan", "rapat", "absensi", "dresscodes", "dewanMeta"]
         .some((k) => parsed[k] !== undefined);
       if (!hasKnownKeys) {
-        return { ok: false, error: "Berkas JSON bukan cadangan resmi Sistem Humas DPRD Brebes." };
+        return { ok: false, error: "Berkas ini bukan cadangan resmi Sistem Humas DPRD Brebes." };
       }
 
       const rawItems = Array.isArray(parsed.items) ? parsed.items.slice(0, 1000) : [];

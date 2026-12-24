@@ -55,6 +55,43 @@ function resetDocumentMeta() {
 }
 
 const THEME_STORAGE_KEY = "dprd_publik_theme_v1";
+const PUBLIC_CACHE_KEY = "dprd_publik_snapshot_v1";
+
+function readCachedSnapshot() {
+  try {
+    const raw = window.localStorage.getItem(PUBLIC_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    return {
+      jadwal: Array.isArray(parsed.jadwal) ? parsed.jadwal : [],
+      dewan: Array.isArray(parsed.dewan) ? parsed.dewan : [],
+      kehadiran: Array.isArray(parsed.kehadiran) ? parsed.kehadiran : [],
+      brandingLogoUrl: typeof parsed.brandingLogoUrl === "string" ? parsed.brandingLogoUrl : "",
+      showAgendaPublik: typeof parsed.showAgendaPublik === "boolean" ? parsed.showAgendaPublik : true,
+      referensi: parsed.referensi && typeof parsed.referensi === "object"
+        ? {
+            kategori: Array.isArray(parsed.referensi.kategori) ? parsed.referensi.kategori : [],
+            komisi: Array.isArray(parsed.referensi.komisi) ? parsed.referensi.komisi : [],
+            fraksi: Array.isArray(parsed.referensi.fraksi) ? parsed.referensi.fraksi : [],
+            dapil: Array.isArray(parsed.referensi.dapil) ? parsed.referensi.dapil : []
+          }
+        : { kategori: [], komisi: [], fraksi: [], dapil: [] },
+      lastUpdated: parsed.lastUpdated ? new Date(parsed.lastUpdated) : null
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedSnapshot(snapshot) {
+  try {
+    window.localStorage.setItem(PUBLIC_CACHE_KEY, JSON.stringify({
+      ...snapshot,
+      lastUpdated: snapshot.lastUpdated instanceof Date ? snapshot.lastUpdated.toISOString() : null
+    }));
+  } catch {}
+}
 
 function readInitialTheme() {
   try {
@@ -65,19 +102,32 @@ function readInitialTheme() {
 }
 
 export default function App() {
+  const initialCache = useMemo(() => readCachedSnapshot(), []);
+  const hasCachedData = Boolean(
+    initialCache && (initialCache.kehadiran.length > 0 || initialCache.dewan.length > 0 || initialCache.jadwal.length > 0)
+  );
   const [theme, setTheme] = useState(readInitialTheme);
   const [route, setRoute] = useState(() => parseRouteFromLocation());
-  const [syncStatus, setSyncStatus] = useState("syncing");
+  const [syncStatus, setSyncStatus] = useState(hasCachedData ? "reconnecting" : "syncing");
   const [syncError, setSyncError] = useState("");
   const [isOffline, setIsOffline] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false);
-  const [loaded, setLoaded] = useState({ jadwal: false, dewan: false, kehadiran: false });
-  const [lastUpdated, setLastUpdated] = useState(null);
-  const [brandingLogoUrl, setBrandingLogoUrl] = useState("");
-  const [showAgendaPublik, setShowAgendaPublik] = useState(true);
-  const [jadwal, setJadwal] = useState([]);
-  const [dewan, setDewan] = useState([]);
-  const [kehadiran, setKehadiran] = useState([]);
-  const [referensi, setReferensi] = useState({ kategori: [], komisi: [], fraksi: [], dapil: [] });
+  const [reconnectTick, setReconnectTick] = useState(0);
+  const [loaded, setLoaded] = useState(() => ({
+    jadwal: Boolean(initialCache?.jadwal?.length),
+    dewan: Boolean(initialCache?.dewan?.length),
+    kehadiran: Boolean(initialCache?.kehadiran?.length)
+  }));
+  const [lastUpdated, setLastUpdated] = useState(() => initialCache?.lastUpdated || null);
+  const [brandingLogoUrl, setBrandingLogoUrl] = useState(() => initialCache?.brandingLogoUrl || "");
+  const [showAgendaPublik, setShowAgendaPublik] = useState(() =>
+    initialCache ? initialCache.showAgendaPublik : true
+  );
+  const [jadwal, setJadwal] = useState(() => initialCache?.jadwal || []);
+  const [dewan, setDewan] = useState(() => initialCache?.dewan || []);
+  const [kehadiran, setKehadiran] = useState(() => initialCache?.kehadiran || []);
+  const [referensi, setReferensi] = useState(
+    () => initialCache?.referensi || { kategori: [], komisi: [], fraksi: [], dapil: [] }
+  );
 
   const [absensiState, setAbsensiState] = useState({
     selectedMeetingId: "",
@@ -98,23 +148,41 @@ export default function App() {
   });
 
   const mainRef = useRef(null);
+  const retryAttemptRef = useRef(0);
 
   useEffect(() => {
     initInspectProtection();
     initSmoothScroll();
     bindStaticHeaderMotion();
 
-    const syncOnline = () => setIsOffline(typeof navigator !== "undefined" && navigator.onLine === false);
+    const onOnline = () => {
+      setIsOffline(false);
+      retryAttemptRef.current = 0;
+      setSyncStatus((prev) => (prev === "synced" ? prev : "reconnecting"));
+      setReconnectTick((n) => n + 1);
+    };
+    const onOffline = () => {
+      setIsOffline(true);
+    };
     const onRouteChange = () => {
       setRoute(parseRouteFromLocation());
       scrollToTopSmooth(true);
     };
 
-    window.addEventListener("online", syncOnline);
-    window.addEventListener("offline", syncOnline);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
     window.addEventListener("popstate", onRouteChange);
     window.addEventListener("hashchange", onRouteChange);
 
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("popstate", onRouteChange);
+      window.removeEventListener("hashchange", onRouteChange);
+    };
+  }, []);
+
+  useEffect(() => {
     const unsubscribe = subscribePublicData({
       onJadwal: (rows) => {
         setJadwal(rows);
@@ -145,19 +213,48 @@ export default function App() {
         }
       },
       onStatus: (status, errMsg) => {
+        if (status === "synced") {
+          retryAttemptRef.current = 0;
+        }
         setSyncStatus(status);
         setSyncError(errMsg || "");
       }
     });
 
     return () => {
-      window.removeEventListener("online", syncOnline);
-      window.removeEventListener("offline", syncOnline);
-      window.removeEventListener("popstate", onRouteChange);
-      window.removeEventListener("hashchange", onRouteChange);
       if (typeof unsubscribe === "function") unsubscribe();
     };
-  }, []);
+  }, [reconnectTick]);
+
+  // Automatic silent recovery when Firestore listener hits transient network error
+  useEffect(() => {
+    if (isOffline || syncStatus !== "error") return undefined;
+    const attempt = Math.min(retryAttemptRef.current, 4);
+    const delayMs = [5000, 10000, 15000, 25000, 30000][attempt];
+    const timer = setTimeout(() => {
+      retryAttemptRef.current = attempt + 1;
+      setSyncStatus("reconnecting");
+      setReconnectTick((n) => n + 1);
+    }, delayMs);
+    return () => clearTimeout(timer);
+  }, [isOffline, syncStatus]);
+
+  // Persist latest valid snapshot locally so Signage & Portal Publik never go blank on Wi-Fi hiccups
+  useEffect(() => {
+    if (!loaded.jadwal && !loaded.dewan && !loaded.kehadiran) return;
+    const timer = setTimeout(() => {
+      writeCachedSnapshot({
+        jadwal,
+        dewan,
+        kehadiran,
+        brandingLogoUrl,
+        showAgendaPublik,
+        referensi,
+        lastUpdated
+      });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [jadwal, dewan, kehadiran, brandingLogoUrl, showAgendaPublik, referensi, lastUpdated, loaded]);
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
@@ -327,6 +424,8 @@ export default function App() {
           meetings={meetings}
           dewan={dewan}
           lastUpdated={lastUpdated}
+          isOffline={isOffline}
+          syncStatus={syncStatus}
           brandingLogoUrl={brandingLogoUrl}
           showAgendaNav={showAgendaPublik}
           signageState={signageState}

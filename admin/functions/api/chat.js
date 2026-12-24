@@ -3,10 +3,9 @@ const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const FALLBACK_GEMINI_MODELS = [
   "gemini-3.5-flash-lite",
   "gemini-flash-lite-latest",
-  "gemini-flash-latest",
-  "gemini-2.5-flash-lite"
+  "gemini-flash-latest"
 ];
-const RETIRED_MODELS = new Set(["gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro"]);
+const RETIRED_MODELS = new Set(["gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.5-flash-lite"]);
 
 const OFF_TOPIC_REFUSAL =
   "Maaf, saya adalah Asisten Operasional khusus Divisi Humas Sekretariat DPRD Kabupaten Brebes. Saya hanya membantu hal terkait jadwal liputan, penugasan tim peliput, teks info WhatsApp liputan, agenda rapat, serta data dan daftar hadir anggota DPRD Kabupaten Brebes.\n\nContoh yang bisa saya bantu:\n• Cek jadwal liputan hari ini atau minggu ini\n• Rekap kehadiran rapat terbaru & siapa saja yang izin/belum hadir\n• Cek susunan Pimpinan, Komisi I–IV, Fraksi, atau Dapil DPRD Brebes\n• Susun pesan penugasan atau pengingat WhatsApp untuk tim peliput";
@@ -47,26 +46,33 @@ function cleanSecret(raw) {
 }
 
 async function verifyFirebaseOperator(idToken, firebaseApiKey) {
-  if (!idToken || !firebaseApiKey) return null;
-  try {
-    const res = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebaseApiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken }),
-        signal: AbortSignal.timeout(10000)
+  if (!idToken) return null;
+  const keysToTry = [firebaseApiKey, DEFAULT_FIREBASE_API_KEY]
+    .map((k) => cleanSecret(k))
+    .filter((k, i, arr) => k && arr.indexOf(k) === i);
+
+  for (const apiKey of keysToTry) {
+    try {
+      const res = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ idToken }),
+          signal: AbortSignal.timeout(10000)
+        }
+      );
+      if (!res.ok) continue;
+      const data = await res.json().catch(() => null);
+      const user = Array.isArray(data?.users) ? data.users[0] : null;
+      if (user && user.email && !user.disabled) {
+        return { uid: user.localId, email: user.email };
       }
-    );
-    if (!res.ok) return null;
-    const data = await res.json().catch(() => null);
-    const user = Array.isArray(data?.users) ? data.users[0] : null;
-    if (!user || !user.email || user.disabled) return null;
-    return { uid: user.localId, email: user.email };
-  } catch (err) {
-    console.error("[api/chat] auth lookup failed", { reason: String(err?.message || "timeout").slice(0, 120) });
-    return null;
+    } catch (err) {
+      console.error("[api/chat] auth lookup failed", { reason: String(err?.message || "timeout").slice(0, 120) });
+    }
   }
+  return null;
 }
 
 function extractBearer(request) {

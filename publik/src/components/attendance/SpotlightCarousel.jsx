@@ -13,7 +13,7 @@ function getStageMetrics(stageWidth, isSignage) {
     return { stride: Math.round(stageWidth * 0.36), showOuter: false, isNarrow: false };
   }
   if (isSignage) {
-    return { stride: Math.min(312, Math.round(stageWidth * 0.25)), showOuter: stageWidth >= 1024, isNarrow: false };
+    return { stride: Math.min(365, Math.round(stageWidth * 0.27)), showOuter: stageWidth >= 1024, isNarrow: false };
   }
   return { stride: Math.min(278, Math.round(stageWidth * 0.27)), showOuter: stageWidth >= 980, isNarrow: false };
 }
@@ -323,18 +323,19 @@ export default function SpotlightCarousel({
                   nama={row.nama}
                   dark={isDark}
                   draggable={false}
+                  largeFallback
                   className="w-full h-full border-0 rounded-none"
-                  textClass="font-serif text-4xl font-bold"
+                  textClass={isSignage ? "font-serif text-5xl lg:text-6xl font-bold" : "font-serif text-4xl font-bold"}
                 />
               </div>
-              <div className={`p-3 sm:p-3.5 text-center ${isDark ? "bg-[#132038] border-t border-[#243656]" : "bg-white border-t border-[#E4EAF3]"}`}>
-                <div className={`text-[13px] sm:text-sm font-bold leading-snug line-clamp-2 ${isDark ? "text-slate-50" : "text-[#0F1E33]"}`}>
+              <div className={`${isSignage ? "p-3.5 sm:p-4 lg:p-5" : "p-3 sm:p-3.5"} text-center ${isDark ? "bg-[#132038] border-t border-[#243656]" : "bg-white border-t border-[#E4EAF3]"}`}>
+                <div className={`${isSignage ? "text-base sm:text-lg lg:text-xl xl:text-[22px] leading-snug" : "text-[13px] sm:text-sm leading-snug"} font-bold line-clamp-2 ${isDark ? "text-slate-50" : "text-[#0F1E33]"}`}>
                   {row.nama}
                 </div>
-                <div className={`mt-0.5 text-[11px] font-semibold truncate ${isDark ? "text-[#E5BE67]" : "text-[#B91C1C]"}`}>
+                <div className={`mt-1 ${isSignage ? "text-xs sm:text-sm lg:text-base" : "text-[11px]"} font-semibold truncate ${isDark ? "text-[#E5BE67]" : "text-[#B91C1C]"}`}>
                   {row.jabatan || "Anggota"}
                 </div>
-                <div className={`text-[10.5px] truncate ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                <div className={`${isSignage ? "mt-0.5 text-xs lg:text-sm" : "text-[10.5px]"} truncate ${isDark ? "text-slate-300" : "text-slate-600"}`}>
                   {[parseKomisiParts(row.komisi).title, row.fraksi].filter(Boolean).join(" · ")}
                 </div>
               </div>
@@ -345,17 +346,19 @@ export default function SpotlightCarousel({
 
       {activeRow && (
         <div
-          className={`relative overflow-hidden rounded-xl border ${
+          className={`relative overflow-hidden border-t ${
             isDark
-              ? "border-[#243656] bg-[#0B1324]/90 text-slate-50"
-              : "border-[#D4DFEE] bg-white text-[#0F1E33]"
-          } px-3.5 py-2.5`}
+              ? "border-[#243656] text-slate-50"
+              : "border-[#D4DFEE] text-[#0F1E33]"
+          } ${isSignage ? "pt-3.5 pb-2 lg:pt-4 lg:pb-2.5" : "pt-3 pb-1.5"}`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className={`flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 ${isSignage ? "text-base lg:text-xl" : "text-xs"}`}>
             <div className="min-w-0">
-              <span className="font-bold">{activeRow.nama}</span>
-              <span className="text-slate-400 mx-1.5">&middot;</span>
-              <span className={isDark ? "text-slate-300" : "text-slate-600"}>
+              <span className={isSignage ? "font-serif font-bold text-lg sm:text-xl lg:text-2xl xl:text-3xl" : "font-bold"}>
+                {activeRow.nama}
+              </span>
+              <span className="text-slate-400 mx-2">&middot;</span>
+              <span className={`${isSignage ? "text-sm sm:text-base lg:text-lg font-medium" : ""} ${isDark ? "text-slate-200" : "text-slate-700"}`}>
                 {[activeRow.jabatan, parseKomisiParts(activeRow.komisi).title, activeRow.fraksi]
                   .filter(Boolean)
                   .join(" · ")}

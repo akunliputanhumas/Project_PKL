@@ -20,6 +20,7 @@ export default function DewanDetailPage({
   const [dlLabel, setDlLabel] = useState("Unduh Foto");
   const [downloading, setDownloading] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [photoFailed, setPhotoFailed] = useState(false);
 
   const activeMeeting = meetings.find((m) => m.id === selectedMeetingId) || meetings[0] || null;
   const activeRows = activeMeeting ? buildMeetingAttendanceRows(activeMeeting) : [];
@@ -40,6 +41,11 @@ export default function DewanDetailPage({
       };
     }
   }
+
+  const fotoUrl = safeHttpUrl(row?.fotoUrl || "");
+  useEffect(() => {
+    setPhotoFailed(false);
+  }, [fotoUrl]);
 
   useEffect(() => {
     if (row) {
@@ -66,7 +72,7 @@ export default function DewanDetailPage({
     );
   }
 
-  const fotoUrl = safeHttpUrl(row.fotoUrl);
+  const hasWorkingPhoto = Boolean(fotoUrl) && !photoFailed;
   const meetingRecords = [];
   meetings.forEach((m) => {
     const rec = m?.peserta && typeof m.peserta === "object" ? m.peserta[row.dewanId] : null;
@@ -114,17 +120,22 @@ export default function DewanDetailPage({
         <div className="lg:col-span-8 space-y-5">
           <section className="panel-card p-6 space-y-6">
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
-              {fotoUrl ? (
+              {hasWorkingPhoto ? (
                 <button
                   type="button"
                   onClick={() => setLightboxOpen(true)}
                   className="w-40 h-52 rounded-xl overflow-hidden border border-[#DCE2EC] bg-[#EEF3F9] shrink-0 flex items-center justify-center cursor-zoom-in group shadow-sm"
                   title="Klik untuk memperbesar foto"
                 >
-                  <img src={fotoUrl} alt={row.nama} className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]" />
+                  <img
+                    src={fotoUrl}
+                    alt={row.nama}
+                    onError={() => setPhotoFailed(true)}
+                    className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+                  />
                 </button>
               ) : (
-                <DewanAvatar fotoUrl="" nama={row.nama} className="w-40 h-52 rounded-xl" textClass="text-3xl font-bold" />
+                <DewanAvatar fotoUrl="" nama={row.nama} largeFallback className="w-40 h-52 rounded-xl" textClass="font-serif text-3xl font-bold" />
               )}
               <div className="min-w-0 flex-1 text-center sm:text-left space-y-2">
                 {activeMeeting && row.status === "Hadir" && (
@@ -135,7 +146,7 @@ export default function DewanDetailPage({
                 <h1 className="font-serif text-2xl sm:text-[28px] font-bold text-[#0F1E33] leading-tight">{row.nama}</h1>
                 <p className="text-sm font-semibold text-[#B91C1C]">{row.jabatan || "Anggota DPRD"}</p>
                 {row.fraksi && <p className="text-xs text-slate-600">{row.fraksi}</p>}
-                {fotoUrl && (
+                {hasWorkingPhoto && (
                   <div className="pt-1.5 flex flex-wrap items-center justify-center sm:justify-start gap-3">
                     <button
                       type="button"

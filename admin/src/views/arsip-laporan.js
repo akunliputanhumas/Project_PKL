@@ -91,9 +91,15 @@ export function createArsipLaporanViews(ctx) {
       btn.addEventListener("click", () => openDewanAttendance(btn.getAttribute("data-lap-open-meeting")));
     });
     container.querySelectorAll("[data-lap-pdf-meeting]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        if (downloadMeetingPdfById(btn.getAttribute("data-lap-pdf-meeting"))) {
-          flashButtonLabel(btn, "Terunduh");
+      btn.addEventListener("click", async () => {
+        if (btn.disabled) return;
+        btn.disabled = true;
+        try {
+          if (await downloadMeetingPdfById(btn.getAttribute("data-lap-pdf-meeting"))) {
+            flashButtonLabel(btn, "Terunduh");
+          }
+        } finally {
+          btn.disabled = false;
         }
       });
     });
@@ -187,13 +193,13 @@ export function createArsipLaporanViews(ctx) {
         </div>
 
         <article id="printable-report" class="bg-white border border-slate-300 rounded-lg shadow-panel p-5 sm:p-8 space-y-6">
-          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b-2 border-slate-900">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
-              <h2 class="text-lg sm:text-xl font-bold text-slate-900">
+              <h2 class="text-base sm:text-lg font-bold text-slate-900 uppercase">
                 Rekapitulasi Jadwal Liputan Kegiatan DPRD
               </h2>
               <p class="mt-1 text-xs text-slate-600">
-                ${esc(store.getBranding().orgName || "DPRD Kabupaten Brebes")} · Periode: <strong class="text-slate-900">${esc(periodLabel)}</strong> · Kategori: <strong class="text-slate-900">${esc(state.laporan.category)}</strong>
+                Periode: <strong class="text-slate-900">${esc(periodLabel)}</strong> · Kategori: <strong class="text-slate-900">${esc(state.laporan.category)}</strong>
               </p>
             </div>
             <div class="text-xs text-slate-600 sm:text-right tabular-nums">

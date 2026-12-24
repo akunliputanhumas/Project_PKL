@@ -107,16 +107,19 @@ export function createSettingsView(ctx) {
 
         <section class="bg-white border border-slate-300 rounded-lg shadow-panel p-5 sm:p-6 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200">
-            <h2 class="text-sm font-bold text-slate-900">Cadangan Data (JSON)</h2>
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Cadangan &amp; Pemulihan Data</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Simpan salinan seluruh jadwal, anggota dewan, dan daftar hadir secara berkala.</p>
+            </div>
             <div class="flex flex-wrap items-center gap-2">
               <input id="page-import-json-file" type="file" accept="application/json,.json" class="hidden" />
               <button type="button" id="page-import-json" class="btn-secondary text-xs py-2 px-3 min-h-[36px]">
                 ${icon("upload", "w-4 h-4")}
-                <span>Pulihkan JSON</span>
+                <span>Pulihkan Data</span>
               </button>
               <button type="button" id="page-export-json" class="btn-primary text-xs py-2 px-3.5 min-h-[36px]">
                 ${icon("download", "w-4 h-4")}
-                <span>Unduh JSON</span>
+                <span>Unduh Cadangan Data</span>
               </button>
             </div>
           </div>
@@ -364,7 +367,7 @@ export function createSettingsView(ctx) {
       if (!file) return;
       showBackupStatus("");
       if (!/\.json$/i.test(file.name) && file.type && !file.type.includes("json")) {
-        showBackupStatus("Berkas harus berformat .json.", "error");
+        showBackupStatus("Pilih berkas cadangan data resmi yang diunduh dari sistem ini.", "error");
         return;
       }
       try {
@@ -417,7 +420,7 @@ export function createSettingsView(ctx) {
           });
         }
       } catch {
-        showBackupStatus("Gagal membaca berkas JSON.", "error");
+        showBackupStatus("Berkas cadangan tidak dapat dibaca. Pastikan berkas tidak rusak.", "error");
       }
     });
 
