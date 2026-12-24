@@ -2,7 +2,6 @@
   "name": "dprd-humas",
   "version": "1.0.0",
   "private": true,
-  "packageManager": "npm@11.20.0",
   "workspaces": [
     "admin",
     "publik"
