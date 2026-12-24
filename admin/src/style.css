@@ -242,8 +242,33 @@
   }
 
   .field-input {
-    @apply w-full min-h-[36px] rounded-lg border border-[#D4DFEE] bg-white px-3 py-1.5 text-[13px] text-[#0F1E33] placeholder:text-slate-400 hover:border-[#B4C6DF] focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15 focus:outline-none shadow-control;
+    @apply w-full max-w-full min-w-0 min-h-[38px] sm:min-h-[36px] rounded-lg border border-[#D4DFEE] bg-white px-3 py-1.5 text-[15px] sm:text-[13px] text-[#0F1E33] placeholder:text-[#64748B] hover:border-[#B4C6DF] focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15 focus:outline-none shadow-control;
     transition: border-color 140ms var(--ease-fast), box-shadow 180ms var(--ease-ui), background-color 140ms var(--ease-fast);
+  }
+
+  select.field-input {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 2.25rem;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.65rem center;
+    background-size: 15px 15px;
+  }
+
+  html.dark select.field-input {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+
+  @media (max-width: 639px) {
+    input.field-input,
+    select.field-input,
+    textarea.field-input {
+      font-size: 16px;
+    }
   }
 
   .field-input.is-invalid,

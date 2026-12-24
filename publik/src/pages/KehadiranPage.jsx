@@ -16,6 +16,7 @@ import { downloadPublicAttendancePdf } from "../pdf.js";
 import { Clock, FileText, MapPin, Search, SlidersHorizontal, X } from "../components/Icons.jsx";
 import SpotlightCarousel from "../components/attendance/SpotlightCarousel.jsx";
 import SearchSuggestPortal, { rankSuggestions } from "../components/SearchSuggestPortal.jsx";
+import ResponsiveSelect from "../components/ResponsiveSelect.jsx";
 
 export default function KehadiranPage({
   meetings,
@@ -188,9 +189,9 @@ export default function KehadiranPage({
 
   return (
     <>
-      <section data-gsap-hero className="mb-4 sm:mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-3 sm:gap-4 pb-3 sm:pb-4 border-b border-[#DCE2EC]">
+      <section data-gsap-hero className="mb-3 sm:mb-5 flex flex-col lg:flex-row lg:items-end justify-between gap-2.5 sm:gap-4 pb-3 sm:pb-4 border-b border-[#DCE2EC] dark:border-[#1E2E4A]">
         <div>
-          <h1 className="font-serif text-[22px] sm:text-[30px] font-bold text-[#0F1E33] tracking-tight leading-tight">
+          <h1 className="font-serif text-[20px] sm:text-[28px] font-bold text-[#0F1E33] dark:text-slate-50 tracking-tight leading-snug">
             Daftar Hadir Anggota DPRD Kabupaten Brebes
           </h1>
         </div>
@@ -198,27 +199,28 @@ export default function KehadiranPage({
         {hasMeeting && activeMeeting && (
           <div className="w-full lg:w-[460px] flex flex-row items-end gap-2">
             <div className="flex-1 min-w-0">
-              <label htmlFor="meeting-selector" className="block text-[10.5px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+              <span className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
                 Agenda Rapat
-              </label>
-              <select
+              </span>
+              <ResponsiveSelect
                 id="meeting-selector"
+                ariaLabel="Pilih Agenda Rapat"
+                sheetTitle="Pilih Agenda Rapat"
                 value={activeMeeting.id}
-                onChange={(e) => onChangeAbsensi({ selectedMeetingId: e.target.value })}
-                className="field-input font-medium"
-              >
-                {meetings.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {formatDateShort(m.tanggal)} — {m.judulRapat} ({m.jenisRapat})
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => onChangeAbsensi({ selectedMeetingId: val })}
+                options={meetings.map((m) => ({
+                  value: m.id,
+                  label: m.judulRapat,
+                  shortLabel: `${formatDateShort(m.tanggal)} — ${m.judulRapat}`,
+                  subtitle: `${formatDateShort(m.tanggal)} · ${m.jenisRapat}${m.waktu ? ` · ${formatTimeWib(m.waktu)}` : ""}`
+                }))}
+              />
             </div>
             <button
               type="button"
               id="publik-attendance-pdf-btn"
               onClick={handleDownloadPdf}
-              className="btn-secondary shrink-0 h-[36px] px-2.5 sm:px-3 text-xs whitespace-nowrap"
+              className="btn-secondary shrink-0 h-[38px] sm:h-[36px] px-2.5 sm:px-3 text-xs whitespace-nowrap"
               title="Unduh Daftar Hadir PDF"
             >
               <FileText className="w-3.5 h-3.5" />
@@ -230,36 +232,36 @@ export default function KehadiranPage({
       </section>
 
       {activeMeeting && (
-        <section data-gsap-hero className="panel-card p-3.5 sm:p-5 mb-4 sm:mb-5 border-l-4 border-l-[#0F2942] dark:border-l-[#E5BE67]">
+        <section data-gsap-hero className="panel-card p-3 sm:p-4 mb-3 sm:mb-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 mb-1">
-              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10.5px] font-bold bg-[#0F2942] text-white dark:bg-[#E5BE67] dark:text-[#0B1120]">
+              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-[#0F2942] text-white dark:bg-[#E5BE67] dark:text-[#0B1120]">
                 {activeMeeting.jenisRapat}
               </span>
-              <span className="font-mono text-xs text-slate-500 tabular-nums">{formatDateLong(activeMeeting.tanggal)}</span>
+              <span className="font-mono text-xs text-slate-600 dark:text-slate-300 tabular-nums">{formatDateLong(activeMeeting.tanggal)}</span>
             </div>
-            <h2 className="font-serif text-[17px] sm:text-[22px] font-bold text-[#0F1E33] leading-snug">
+            <h2 className="font-serif text-[16px] sm:text-[21px] font-bold text-[#0F1E33] dark:text-slate-50 leading-snug line-clamp-2 sm:line-clamp-none">
               {activeMeeting.judulRapat}
             </h2>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
               <span className="inline-flex items-center gap-1.5 tabular-nums">
-                <Clock className="w-3.5 h-3.5 text-[#B91C1C]" />
+                <Clock className="w-3.5 h-3.5 text-[#B91C1C] dark:text-[#E5BE67] shrink-0" />
                 {formatTimeWib(activeMeeting.waktu)}
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-[#B91C1C]" />
-                {activeMeeting.lokasi || "Ruang Rapat DPRD Kabupaten Brebes"}
+              <span className="inline-flex items-center gap-1.5 min-w-0">
+                <MapPin className="w-3.5 h-3.5 text-[#B91C1C] dark:text-[#E5BE67] shrink-0" />
+                <span className="truncate">{activeMeeting.lokasi || "Ruang Rapat DPRD Kabupaten Brebes"}</span>
               </span>
             </div>
           </div>
         </section>
       )}
 
-      <section className="panel-card p-3 sm:p-4 mb-4 sm:mb-5">
+      <section className="panel-card p-2.5 sm:p-4 mb-3 sm:mb-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 sm:gap-3">
           <div className={`sm:col-span-2 lg:col-span-3 flex items-center gap-2 ${suggestOpen ? "relative z-[46]" : ""}`}>
             <div className="relative flex-1 min-w-0">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
                 <Search className="w-4 h-4" />
               </span>
               <input
@@ -299,7 +301,7 @@ export default function KehadiranPage({
                     inputRef.current?.focus({ preventScroll: true });
                     suppressFocusRef.current = false;
                   }}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -310,7 +312,7 @@ export default function KehadiranPage({
               id="absensi-mobile-filter-btn"
               aria-expanded={mobileFilterOpen}
               onClick={() => setMobileFilterOpen((v) => !v)}
-              className={`sm:hidden inline-flex items-center gap-1.5 h-[36px] px-2.5 rounded-md border text-xs font-semibold shrink-0 transition-colors ${
+              className={`sm:hidden inline-flex items-center gap-1.5 h-[38px] px-3 rounded-md border text-xs font-semibold shrink-0 transition-colors ${
                 mobileFilterOpen || activeDropdownCount > 0
                   ? "bg-[#0F2942] border-[#0F2942] text-white dark:bg-[#E5BE67] dark:border-[#E5BE67] dark:text-[#0B1120]"
                   : "bg-white border-[#DCE2EC] text-[#0F2942] dark:bg-[#162238] dark:border-[#263858] dark:text-slate-100"
@@ -321,43 +323,34 @@ export default function KehadiranPage({
             </button>
           </div>
           <div className={`${mobileFilterOpen ? "block" : "hidden"} sm:block lg:col-span-3`}>
-            <select
+            <ResponsiveSelect
               id="absensi-komisi"
-              aria-label="Filter Komisi"
+              ariaLabel="Filter Komisi"
+              sheetTitle="Filter Komisi"
               value={selKomisi}
-              onChange={(e) => onChangeAbsensi({ komisi: e.target.value })}
-              className="field-input"
-            >
-              {komisiList.map((k) => (
-                <option key={k} value={k}>{k === "Semua" ? "Semua Komisi" : k}</option>
-              ))}
-            </select>
+              onChange={(val) => onChangeAbsensi({ komisi: val })}
+              options={komisiList.map((k) => ({ value: k, label: k === "Semua" ? "Semua Komisi" : k }))}
+            />
           </div>
           <div className={`${mobileFilterOpen ? "block" : "hidden"} sm:block lg:col-span-3`}>
-            <select
+            <ResponsiveSelect
               id="absensi-fraksi"
-              aria-label="Filter Fraksi"
+              ariaLabel="Filter Fraksi"
+              sheetTitle="Filter Fraksi"
               value={selFraksi}
-              onChange={(e) => onChangeAbsensi({ fraksi: e.target.value })}
-              className="field-input"
-            >
-              {fraksiList.map((f) => (
-                <option key={f} value={f}>{f === "Semua" ? "Semua Fraksi" : f}</option>
-              ))}
-            </select>
+              onChange={(val) => onChangeAbsensi({ fraksi: val })}
+              options={fraksiList.map((f) => ({ value: f, label: f === "Semua" ? "Semua Fraksi" : f }))}
+            />
           </div>
           <div className={`${mobileFilterOpen ? "block" : "hidden"} sm:block lg:col-span-3`}>
-            <select
+            <ResponsiveSelect
               id="absensi-dapil"
-              aria-label="Filter Dapil"
+              ariaLabel="Filter Dapil"
+              sheetTitle="Filter Daerah Pemilihan"
               value={selDapil}
-              onChange={(e) => onChangeAbsensi({ dapil: e.target.value })}
-              className="field-input"
-            >
-              {dapilList.map((dp) => (
-                <option key={dp} value={dp}>{dp === "Semua" ? "Semua Dapil" : dp}</option>
-              ))}
-            </select>
+              onChange={(val) => onChangeAbsensi({ dapil: val })}
+              options={dapilList.map((dp) => ({ value: dp, label: dp === "Semua" ? "Semua Dapil" : dp }))}
+            />
           </div>
         </div>
       </section>

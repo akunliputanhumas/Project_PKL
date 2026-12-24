@@ -130,7 +130,7 @@ export default function AuthLoginScreen({ authState, branding, theme = "light", 
                   if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: "" }));
                 }}
                 className={`field-input ${fieldErrors.email ? "is-invalid field-invalid" : ""}`}
-                placeholder="nama@instansi.go.id"
+                placeholder="Masukkan email terdaftar"
               />
               {fieldErrors.email && <p className="field-error field-error-msg" role="alert">{fieldErrors.email}</p>}
             </div>

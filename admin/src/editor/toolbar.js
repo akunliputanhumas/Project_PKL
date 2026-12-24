@@ -82,7 +82,7 @@ export function buildEditorShellHtml({
               </button>
             </div>
 
-            <div data-role="fore-menu" class="hidden absolute left-0 top-[36px] z-30 w-[264px] max-w-[calc(100vw-24px)] rounded-lg border border-zinc-200 bg-white shadow-elevated p-3 space-y-2.5 overscroll-contain">
+            <div data-role="fore-menu" class="hidden fixed inset-x-3 bottom-3 sm:absolute sm:inset-x-auto sm:bottom-auto sm:left-0 sm:top-[36px] z-[60] sm:z-30 w-auto sm:w-[264px] max-w-[calc(100vw-24px)] rounded-2xl sm:rounded-lg border border-zinc-200 dark:border-[#243656] bg-white dark:bg-[#111B2E] shadow-elevated p-3.5 sm:p-3 space-y-2.5 overscroll-contain">
               <div class="flex items-center justify-between">
                 <span class="text-[11px] font-semibold text-zinc-700">Warna Teks</span>
                 <button type="button" data-action="reset-fore" class="text-[11px] font-medium text-zinc-600 hover:text-zinc-950 px-1.5 py-0.5 rounded hover:bg-zinc-100">Otomatis</button>
@@ -122,7 +122,7 @@ export function buildEditorShellHtml({
               </button>
             </div>
 
-            <div data-role="hilite-menu" class="hidden absolute left-0 sm:left-auto sm:right-0 top-[36px] z-30 w-[256px] max-w-[calc(100vw-24px)] rounded-lg border border-zinc-200 bg-white shadow-elevated p-3 space-y-2.5 overscroll-contain">
+            <div data-role="hilite-menu" class="hidden fixed inset-x-3 bottom-3 sm:absolute sm:inset-x-auto sm:bottom-auto sm:left-auto sm:right-0 sm:top-[36px] z-[60] sm:z-30 w-auto sm:w-[256px] max-w-[calc(100vw-24px)] rounded-2xl sm:rounded-lg border border-zinc-200 dark:border-[#243656] bg-white dark:bg-[#111B2E] shadow-elevated p-3.5 sm:p-3 space-y-2.5 overscroll-contain">
               <div class="flex items-center justify-between">
                 <span class="text-[11px] font-semibold text-zinc-700">Warna Stabilo</span>
                 <button type="button" data-action="clear-hilite" class="text-[11px] font-medium text-red-600 hover:bg-red-50 px-1.5 py-0.5 rounded">Hapus</button>

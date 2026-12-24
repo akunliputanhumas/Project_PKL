@@ -12,6 +12,7 @@ import {
 } from "../utils.js";
 import { MapPin, Moon, Sun } from "../components/Icons.jsx";
 import SpotlightCarousel from "../components/attendance/SpotlightCarousel.jsx";
+import ResponsiveSelect from "../components/ResponsiveSelect.jsx";
 
 export default function SignagePage({
   allNews,
@@ -186,7 +187,7 @@ export default function SignagePage({
               className="w-9 h-9 sm:w-10 sm:h-10 object-contain shrink-0 drop-shadow-sm"
             />
             <div className="min-w-0">
-              <div className={`text-[9.5px] sm:text-[10px] font-bold uppercase tracking-[0.14em] truncate ${isDark ? "text-[#E5BE67]" : "text-[#B91C1C]"}`}>
+              <div className={`text-[11px] font-bold uppercase tracking-[0.12em] truncate ${isDark ? "text-[#E5BE67]" : "text-[#B91C1C]"}`}>
                 Divisi Humas
               </div>
               <div className={`font-serif text-base sm:text-xl font-bold leading-tight truncate ${isDark ? "text-white" : "text-[#0F2942]"}`}>
@@ -208,7 +209,7 @@ export default function SignagePage({
             <button
               type="button"
               onClick={toggleFullscreen}
-              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                 isDark ? "bg-white/10 hover:bg-white/20 text-white" : "bg-[#0F2942] text-white"
               }`}
             >
@@ -217,7 +218,7 @@ export default function SignagePage({
             <button
               type="button"
               onClick={handleExit}
-              className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors ${
+              className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
                 isDark ? "border-[#263858] hover:bg-white/10 text-slate-200" : "border-[#D4DFEE] hover:bg-slate-100 text-[#0F2942]"
               }`}
             >
@@ -228,40 +229,45 @@ export default function SignagePage({
 
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 lg:justify-end min-w-0 w-full lg:w-auto">
           <div className="w-full lg:w-[330px] max-w-full">
-            <label htmlFor="signage-meeting-select" className="sr-only">
-              Pilih Agenda Rapat atau Tampilan Layar TV
-            </label>
-            <select
+            <ResponsiveSelect
               id="signage-meeting-select"
+              ariaLabel="Pilih Agenda Rapat atau Tampilan Layar TV"
+              sheetTitle="Pilih Tampilan Layar Ruang Sidang"
+              forceDark={isDark}
               value={selectedId}
-              onChange={(e) => onChangeSignage({ selectedMeetingId: e.target.value, userPicked: true })}
-              className={`w-full h-9 rounded-lg border px-3 text-xs font-medium focus:outline-none cursor-pointer ${
+              onChange={(val) => onChangeSignage({ selectedMeetingId: val, userPicked: true })}
+              options={[
+                ...meetings.map((m) => ({
+                  group: `Agenda Rapat Dewan (${meetings.length})`,
+                  value: m.id,
+                  label: m.judulRapat,
+                  shortLabel: `${formatDateShort(m.tanggal)} — ${m.judulRapat}`,
+                  subtitle: `${formatDateShort(m.tanggal)} · ${m.jenisRapat}`
+                })),
+                {
+                  group: "Tampilan Lainnya",
+                  value: "__all_dewan__",
+                  label: `Daftar Seluruh Anggota DPRD (${allActiveDewan.length})`
+                },
+                {
+                  group: "Tampilan Lainnya",
+                  value: "__berita__",
+                  label: showAgendaNav ? "Berita & Agenda Mendatang" : "Sorotan Berita Terbaru"
+                }
+              ]}
+              buttonClassName={`w-full h-9 rounded-lg border px-3 text-xs font-medium focus:outline-none ${
                 isDark
                   ? "border-[#263858] bg-[#0B1324] text-slate-100 focus:border-[#E5BE67]"
                   : "border-[#D4DFEE] bg-[#F8FAFD] text-[#0F1E33] focus:border-[#0F2942]"
               }`}
-            >
-              {meetings.length > 0 && (
-                <optgroup label={`Agenda Rapat Dewan (${meetings.length})`}>
-                  {meetings.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {formatDateShort(m.tanggal)} — {m.judulRapat} ({m.jenisRapat})
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              <optgroup label="Tampilan Lainnya">
-                <option value="__all_dewan__">Daftar Seluruh Anggota DPRD ({allActiveDewan.length})</option>
-                <option value="__berita__">{showAgendaNav ? "Berita & Agenda Mendatang" : "Sorotan Berita Terbaru"}</option>
-              </optgroup>
-            </select>
+            />
           </div>
 
           <div className="hidden lg:block text-right shrink-0">
             <div id="signage-clock" className={`font-mono text-lg sm:text-xl font-bold tabular-nums leading-none ${isDark ? "text-[#E5BE67]" : "text-[#0F2942]"}`}>
               {clockText}
             </div>
-            <div className={`text-[10.5px] mt-0.5 ${isDark ? "text-slate-400" : "text-slate-500"}`}>{todayLabel}</div>
+            <div className={`text-xs mt-0.5 ${isDark ? "text-slate-400" : "text-slate-600"}`}>{todayLabel}</div>
           </div>
           <div className={`hidden lg:flex items-center gap-1.5 pl-2.5 border-l shrink-0 ${isDark ? "border-[#22324F]" : "border-[#DCE2EC]"}`}>
             <button
@@ -361,10 +367,10 @@ export default function SignagePage({
               isDark ? "bg-[#111B2E] border-[#22324F]" : "bg-white border-[#DCE2EC] shadow-panel"
             }`}>
               <div>
-                <span className="px-2.5 py-0.5 rounded bg-[#B91C1C] text-white text-[11px] font-bold uppercase tracking-[0.12em]">
+                <span className="px-2.5 py-0.5 rounded bg-[#B91C1C] text-white text-xs font-bold uppercase tracking-[0.1em]">
                   Periode 2024–2029
                 </span>
-                <h1 className={`mt-2 font-serif text-xl sm:text-2xl lg:text-3xl font-bold leading-tight ${isDark ? "text-white" : "text-[#0F1E33]"}`}>
+                <h1 className={`mt-2 font-serif text-xl sm:text-2xl lg:text-3xl font-bold leading-tight text-balance ${isDark ? "text-white" : "text-[#0F1E33]"}`}>
                   Anggota DPRD Kabupaten Brebes
                 </h1>
               </div>
@@ -383,7 +389,7 @@ export default function SignagePage({
                   </div>
                 )}
                 <div className="p-6 flex-1 flex flex-col justify-center">
-                  <span className="inline-flex w-fit px-2.5 py-0.5 rounded bg-[#B91C1C] text-white text-[10.5px] font-bold uppercase tracking-[0.12em]">
+                  <span className="inline-flex w-fit px-2.5 py-0.5 rounded bg-[#B91C1C] text-white text-xs font-bold uppercase tracking-[0.1em]">
                     {allNews[0].kategori}
                   </span>
                   <h1 className={`mt-3 font-serif text-2xl sm:text-3xl font-bold leading-tight ${isDark ? "text-white" : "text-[#0F1E33]"}`}>{allNews[0].judul}</h1>
@@ -414,7 +420,7 @@ export default function SignagePage({
                 {upcoming.length > 0 ? (
                   upcoming.map((ag) => (
                     <div key={ag.id} className="px-4 py-3">
-                      <div className={`flex items-center justify-between gap-2 text-[11px] font-mono ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                      <div className={`flex items-center justify-between gap-2 text-xs font-mono ${isDark ? "text-slate-300" : "text-slate-600"}`}>
                         <span>{formatDateShort(ag.tanggal)} · {formatTimeWib(ag.waktu)}</span>
                         <span className={isDark ? "text-[#E5BE67]" : "text-[#0F2942] font-semibold"}>{ag.kategori}</span>
                       </div>
@@ -438,7 +444,7 @@ export default function SignagePage({
               {allNews.length > 0 ? (
                 allNews.slice(0, 12).map((n) => (
                   <div key={n.id} className="px-4 py-3">
-                    <div className={`text-[10.5px] font-semibold uppercase tracking-[0.06em] ${isDark ? "text-[#E5BE67]" : "text-[#B91C1C]"}`}>
+                    <div className={`text-xs font-semibold uppercase tracking-[0.06em] ${isDark ? "text-[#E5BE67]" : "text-[#B91C1C]"}`}>
                       {n.kategori} · {formatDateShort(n.publishedAt || n.tanggal)}
                     </div>
                     <div className={`mt-1 font-serif text-sm font-bold leading-snug line-clamp-2 ${isDark ? "text-white" : "text-[#0F1E33]"}`}>{n.judul}</div>
@@ -456,14 +462,14 @@ export default function SignagePage({
         isDark ? "bg-[#0F172A] border-[#22324F]" : "bg-white border-[#DCE2EC]"
       }`}>
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <span className="px-2 py-0.5 rounded bg-[#B91C1C] text-white text-[10px] font-extrabold uppercase tracking-[0.12em] shrink-0">
+          <span className="px-2 py-0.5 rounded bg-[#B91C1C] text-white text-[11px] font-bold uppercase tracking-[0.1em] shrink-0">
             Terkini
           </span>
           <span className={`font-medium truncate ${isDark ? "text-slate-200" : "text-[#0F1E33]"}`}>
             {tickerItem ? tickerItem.judul : "Divisi Humas Sekretariat DPRD Kabupaten Brebes"}
           </span>
         </div>
-        <div className={`font-mono text-[11px] shrink-0 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+        <div className={`font-mono text-xs shrink-0 ${isDark ? "text-slate-400" : "text-slate-600"}`}>
           {lastUpdated
             ? `Diperbarui ${lastUpdated.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })} WIB`
             : ""}

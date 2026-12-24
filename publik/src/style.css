@@ -32,6 +32,7 @@
     scrollbar-gutter: stable;
     text-underline-offset: 3px;
     overflow-x: clip;
+    font-size: 16px;
   }
 
   html.scroll-locked,
@@ -63,12 +64,12 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
-    font-size: 14px;
-    line-height: 1.55;
   }
 
   body {
     overflow-x: clip;
+    font-size: 0.875rem;
+    line-height: 1.55;
   }
 
   button,
@@ -195,13 +196,31 @@
 
 .field-input {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   border-radius: 6px;
   border: 1px solid var(--border-hairline);
   background-color: #FFFFFF;
   padding: 0.48rem 0.75rem;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: var(--ink-primary);
   transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+select.field-input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.25rem;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+  input.field-input,
+  select.field-input {
+    font-size: 16px;
+  }
 }
 
 .field-input.pl-9 {
@@ -213,7 +232,7 @@
 }
 
 .field-input::placeholder {
-  color: #A1A1AA;
+  color: #64748B;
 }
 
 .field-input:focus {

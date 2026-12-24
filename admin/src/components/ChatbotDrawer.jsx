@@ -6,7 +6,7 @@ import { lockScroll, unlockScroll } from "../scrollLock.js";
 
 const INITIAL_MSG = {
   role: "assistant",
-  text: "Halo. Ada yang bisa dibantu untuk penyusunan naskah berita atau pengecekan agenda?",
+  text: "Halo. Saya Asisten Redaksi Divisi Humas DPRD Kabupaten Brebes. Ada yang bisa dibantu terkait berita, jadwal liputan, agenda rapat, atau data kehadiran dewan?",
   actions: []
 };
 
@@ -15,6 +15,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [appliedLabels, setAppliedLabels] = useState({});
+  const [mobileSheetStyle, setMobileSheetStyle] = useState({});
 
   const listRef = useRef(null);
   const inputRef = useRef(null);
@@ -23,7 +24,32 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
     if (!isOpen) return undefined;
     clearLegacyChatbotStorage();
     lockScroll("chatbot");
-    const t = setTimeout(() => inputRef.current?.focus(), 30);
+
+    const isDesktop = () => window.matchMedia("(min-width: 640px)").matches;
+    const t = setTimeout(() => {
+      if (isDesktop()) inputRef.current?.focus();
+    }, 40);
+
+    const syncViewport = () => {
+      if (isDesktop()) {
+        setMobileSheetStyle({});
+        return;
+      }
+      const vv = window.visualViewport;
+      const vh = vv ? vv.height : window.innerHeight;
+      const offsetBottom = vv ? Math.max(0, window.innerHeight - (vv.height + vv.offsetTop)) : 0;
+      const maxH = Math.max(280, Math.min(Math.round(vh * 0.8), Math.round(vh - 56)));
+      setMobileSheetStyle({
+        height: `${maxH}px`,
+        maxHeight: `${Math.max(280, Math.round(vh - 48))}px`,
+        bottom: `${Math.round(offsetBottom)}px`
+      });
+    };
+
+    syncViewport();
+    window.addEventListener("resize", syncViewport, { passive: true });
+    window.visualViewport?.addEventListener("resize", syncViewport, { passive: true });
+    window.visualViewport?.addEventListener("scroll", syncViewport, { passive: true });
 
     const onKey = (e) => {
       if (e.key === "Escape") onClose?.();
@@ -32,6 +58,10 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
     return () => {
       clearTimeout(t);
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", syncViewport);
+      window.visualViewport?.removeEventListener("resize", syncViewport);
+      window.visualViewport?.removeEventListener("scroll", syncViewport);
+      setMobileSheetStyle({});
       unlockScroll("chatbot");
     };
   }, [isOpen, onClose]);
@@ -44,8 +74,8 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
 
   const composerCtx = getComposerContext?.() || null;
   const quickPrompts = composerCtx?.isOpen
-    ? ["Audit kelengkapan naskah saya", "Buatkan paragraf pembuka jurnalistik", "Ringkas berita ini jadi 2 kalimat", "Saran 3 judul berita", "Buatkan teks share WA"]
-    : ["Jadwal liputan aktif saat ini", "Rekap kehadiran rapat terbaru", "Siapa Pimpinan & Ketua Komisi?", "Cek status tim peliput sekarang"];
+    ? ["Audit kelengkapan naskah berita ini", "Buatkan paragraf pembuka jurnalistik", "Ringkas berita ini jadi 2 kalimat", "Saran 3 judul berita resmi", "Buatkan teks share WA berita ini"]
+    : ["Jadwal liputan aktif saat ini", "Rekap kehadiran rapat terbaru", "Siapa Pimpinan & Ketua Komisi DPRD?", "Cek berita terbaru & status publikasi"];
 
   const sendMessage = async (rawText) => {
     const text = String(rawText || "").trim();
@@ -69,7 +99,9 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
       ]);
     } finally {
       setIsSending(false);
-      inputRef.current?.focus();
+      if (window.matchMedia("(min-width: 640px)").matches) {
+        inputRef.current?.focus();
+      }
     }
   };
 
@@ -95,22 +127,27 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
       <div
         id="cb-backdrop"
         onClick={onClose}
-        className="fixed inset-0 z-[55] bg-zinc-950/25 backdrop-blur-[1px] transition-opacity"
+        className="fixed inset-0 z-[55] bg-[#070C18]/45 backdrop-blur-[2px] transition-opacity"
         aria-hidden="true"
       />
       <aside
         id="cb-drawer"
         aria-label="Chatbot Redaksi"
-        className="fixed inset-y-0 right-0 z-[56] w-full sm:w-[420px] bg-white dark:bg-[#0D1526] border-l border-[#D4DFEE] dark:border-[#22324F] shadow-modal flex flex-col"
+        style={mobileSheetStyle}
+        className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:left-auto sm:right-0 z-[56] w-full sm:w-[420px] h-[78dvh] max-h-[calc(100dvh-56px)] sm:h-[100dvh] sm:max-h-[100dvh] rounded-t-2xl sm:rounded-none bg-white dark:bg-[#0D1526] border-t border-x sm:border-t-0 sm:border-r-0 sm:border-l border-[#D4DFEE] dark:border-[#22324F] shadow-modal flex flex-col overflow-hidden"
       >
-        <div className="px-4 py-3 border-b border-[#E4EAF3] dark:border-[#1E2E4A] flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="w-7 h-7 rounded-lg bg-[#0F2942] dark:bg-[#E5BE67] text-white dark:text-[#0B1120] flex items-center justify-center shrink-0">
-              <MessageSquare className="w-3.5 h-3.5" />
+        <div className="sm:hidden pt-2 pb-1 flex justify-center shrink-0 bg-white dark:bg-[#0D1526]" aria-hidden="true">
+          <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600" />
+        </div>
+
+        <div className="px-4 py-2.5 sm:py-3 border-b border-[#E4EAF3] dark:border-[#1E2E4A] flex items-center justify-between gap-2 shrink-0 bg-white dark:bg-[#0D1526]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-8 h-8 rounded-lg bg-[#0F2942] dark:bg-[#E5BE67] text-white dark:text-[#0B1120] flex items-center justify-center shrink-0">
+              <MessageSquare className="w-4 h-4" />
             </span>
             <div className="min-w-0">
               <h2 className="text-sm font-bold text-[#0F2942] dark:text-slate-50 leading-tight truncate">Chatbot Redaksi</h2>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">Asisten Data &amp; Naskah</span>
+              <span className="text-xs text-slate-600 dark:text-slate-400 block truncate">Khusus Redaksi &amp; Data DPRD</span>
             </div>
           </div>
           <div className="flex items-center gap-1 shrink-0">
@@ -120,7 +157,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
                 setMessages([INITIAL_MSG]);
                 setAppliedLabels({});
               }}
-              className="p-1.5 rounded-md text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-600 dark:text-slate-300 hover:text-[#0F2942] dark:hover:text-white hover:bg-[#EEF3FA] dark:hover:bg-[#192844] transition-colors"
               title="Mulai Percakapan Baru"
               aria-label="Reset Percakapan"
             >
@@ -129,7 +166,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-md text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-600 dark:text-slate-300 hover:text-[#0F2942] dark:hover:text-white hover:bg-[#EEF3FA] dark:hover:bg-[#192844] transition-colors"
               title="Tutup (Esc)"
               aria-label="Tutup Chatbot"
             >
@@ -138,13 +175,13 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
           </div>
         </div>
 
-        <div ref={listRef} className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3 bg-[#F5F8FC] dark:bg-[#0B1120]">
+        <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 sm:p-4 space-y-3 bg-[#F5F8FC] dark:bg-[#0B1120]">
           {messages.map((m, idx) => {
             const isUser = m.role === "user";
             return (
               <div key={idx} className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
                 <div
-                  className={`max-w-[88%] rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                  className={`max-w-[90%] rounded-xl px-3.5 py-2.5 text-[13px] leading-relaxed break-words ${
                     isUser
                       ? "bg-[#0F2942] dark:bg-[#E5BE67] text-white dark:text-[#0B1120] font-medium"
                       : "bg-white dark:bg-[#111B2E] border border-[#DCE3EE] dark:border-[#22324F] text-[#0F1E33] dark:text-slate-100 shadow-panel"
@@ -152,7 +189,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
                 >
                   <div className="whitespace-pre-line">{m.text}</div>
                   {!isUser && m.actions?.length > 0 && (
-                    <div className="mt-2 pt-2 border-t border-zinc-200/80 dark:border-zinc-800 flex flex-wrap gap-1.5">
+                    <div className="mt-2.5 pt-2 border-t border-slate-200/80 dark:border-[#22324F] flex flex-wrap gap-1.5">
                       {m.actions.map((a, aIdx) => {
                         const k = `${idx}:${aIdx}`;
                         return (
@@ -160,7 +197,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
                             key={k}
                             type="button"
                             onClick={() => handleAction(k, a)}
-                            className="px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-900 dark:hover:bg-zinc-100 hover:text-white dark:hover:text-zinc-950 text-[11px] font-medium text-zinc-800 dark:text-zinc-100 transition-colors"
+                            className="px-2.5 py-1.5 rounded-md border border-[#D4DFEE] dark:border-[#2A3F63] bg-white dark:bg-[#152238] hover:bg-[#0F2942] dark:hover:bg-[#E5BE67] hover:text-white dark:hover:text-[#0B1120] text-xs font-medium text-[#0F2942] dark:text-slate-100 transition-colors"
                           >
                             {appliedLabels[k] || a.label}
                           </button>
@@ -174,18 +211,20 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
           })}
           {isSending && (
             <div className="flex justify-start">
-              <div className="rounded-lg px-3 py-2 text-xs bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400">Menyusun jawaban...</div>
+              <div className="rounded-xl px-3.5 py-2.5 text-xs bg-white dark:bg-[#111B2E] border border-[#DCE3EE] dark:border-[#22324F] text-slate-600 dark:text-slate-300">
+                Menyusun jawaban...
+              </div>
             </div>
           )}
         </div>
 
-        <div className="px-3.5 py-2 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+        <div className="px-3 py-2 border-t border-[#E4EAF3] dark:border-[#1E2E4A] bg-white dark:bg-[#0D1526] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
           {quickPrompts.map((p) => (
             <button
               key={p}
               type="button"
               onClick={() => sendMessage(p)}
-              className="px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 whitespace-nowrap transition-colors"
+              className="px-2.5 py-1.5 rounded-lg border border-[#D4DFEE] dark:border-[#243656] bg-[#F5F8FC] dark:bg-[#132038] hover:bg-[#EAF0F8] dark:hover:bg-[#1B2C4B] text-xs font-medium text-[#0F2942] dark:text-slate-100 whitespace-nowrap transition-colors shrink-0"
             >
               {p}
             </button>
@@ -197,7 +236,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
             e.preventDefault();
             sendMessage(input);
           }}
-          className="p-3 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex items-end gap-2 shrink-0"
+          className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-[#E4EAF3] dark:border-[#1E2E4A] bg-white dark:bg-[#0D1526] flex items-end gap-2 shrink-0"
         >
           <textarea
             ref={inputRef}
@@ -211,10 +250,10 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
                 sendMessage(input);
               }
             }}
-            placeholder="Tanyakan data DPRD, jadwal, kehadiran, atau minta susun berita..."
-            className="field-input min-h-[38px] max-h-[110px] py-2 text-xs resize-none flex-1"
+            placeholder="Tanyakan data DPRD, jadwal, atau minta susun berita..."
+            className="field-input min-h-[40px] max-h-[104px] py-2 text-[16px] sm:text-[13px] resize-none flex-1"
           />
-          <button type="submit" disabled={isSending} className="btn-primary h-[38px] w-[38px] p-0 shrink-0" aria-label="Kirim">
+          <button type="submit" disabled={isSending} className="btn-primary h-[40px] w-[40px] p-0 shrink-0" aria-label="Kirim">
             <Send className="w-4 h-4" />
           </button>
         </form>

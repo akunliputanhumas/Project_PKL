@@ -857,9 +857,9 @@ const DPRDCloud = {
       };
     }
 
-    async getOperatorAuthToken() {
+    async getOperatorAuthToken(forceRefresh = false) {
       if (!DPRDCloud?.firebase?.getCurrentIdToken) return "";
-      return DPRDCloud.firebase.getCurrentIdToken().catch(() => "");
+      return DPRDCloud.firebase.getCurrentIdToken(Boolean(forceRefresh)).catch(() => "");
     }
 
     async removeDewanPhoto(fotoPath) {

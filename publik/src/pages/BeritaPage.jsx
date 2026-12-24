@@ -12,6 +12,7 @@ import {
 import { ArrowLeft, ArrowRight, Search, X } from "../components/Icons.jsx";
 import SidebarWidgets from "../components/SidebarWidgets.jsx";
 import SearchSuggestPortal, { rankSuggestions } from "../components/SearchSuggestPortal.jsx";
+import ResponsiveSelect from "../components/ResponsiveSelect.jsx";
 import { scrollToTopSmooth } from "../motion.js";
 
 export default function BeritaPage({
@@ -197,7 +198,7 @@ export default function BeritaPage({
                 }}
                 onKeyDown={handleKeyDown}
                 placeholder="Cari berita..."
-                className="w-full h-9 rounded-md border border-zinc-200 bg-zinc-50 pl-8 pr-8 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:bg-white focus:border-zinc-900 transition-colors"
+                className="w-full h-9 rounded-md border border-zinc-200 dark:border-[#243656] bg-zinc-50 dark:bg-[#132038] pl-8 pr-8 text-[15px] sm:text-xs text-zinc-950 dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-[#15243E] focus:border-zinc-900 dark:focus:border-[#E5BE67] transition-colors"
               />
               {filterState.search.trim() && (
                 <button
@@ -212,25 +213,22 @@ export default function BeritaPage({
                     inputRef.current?.focus({ preventScroll: true });
                     suppressFocusRef.current = false;
                   }}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded text-zinc-400 hover:text-zinc-900"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded text-zinc-500 hover:text-zinc-900"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
-            <select
+            <ResponsiveSelect
               id="berita-month"
-              aria-label="Filter Bulan"
+              ariaLabel="Filter Bulan"
+              sheetTitle="Filter Bulan Publikasi"
               value={activeMonth}
-              onChange={(e) => onChangeFilter({ month: e.target.value, page: 1 })}
-              className="w-full min-[420px]:w-auto h-9 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 text-xs text-zinc-700 focus:outline-none focus:bg-white focus:border-zinc-900 transition-colors shrink-0"
-            >
-              {months.map((m) => (
-                <option key={m} value={m}>
-                  {formatMonthOpt(m)}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => onChangeFilter({ month: val, page: 1 })}
+              options={months.map((m) => ({ value: m, label: formatMonthOpt(m) }))}
+              className="w-full min-[420px]:w-[156px] shrink-0"
+              buttonClassName="h-9 rounded-md border border-zinc-200 dark:border-[#243656] bg-zinc-50 dark:bg-[#132038] px-2.5 text-xs font-medium text-zinc-800 dark:text-slate-100 hover:bg-white dark:hover:bg-[#182844] focus:outline-none focus:border-zinc-900 dark:focus:border-[#E5BE67]"
+            />
           </div>
         </div>
       </section>

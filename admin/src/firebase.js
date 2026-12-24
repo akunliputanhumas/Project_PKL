@@ -575,10 +575,10 @@ class FirebaseFirestoreClient {
     return this._auth?.currentUser?.email || "";
   }
 
-  async getCurrentIdToken() {
+  async getCurrentIdToken(forceRefresh = false) {
     const user = this._auth?.currentUser;
     if (!user || typeof user.getIdToken !== "function") return "";
-    return user.getIdToken();
+    return user.getIdToken(Boolean(forceRefresh));
   }
 
   async fetchAll(rawCfg) {

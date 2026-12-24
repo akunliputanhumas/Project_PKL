@@ -58,9 +58,9 @@ export default function Header({
         className="fixed top-0 inset-x-0 z-40 bg-white/95 dark:bg-[#0D1526]/95 backdrop-blur-md border-b border-[#DCE2EC] dark:border-[#1E2E4A] shadow-[0_1px_12px_-4px_rgba(15,41,66,0.08)] dark:shadow-[0_2px_16px_-4px_rgba(2,6,23,0.6)] transition-colors"
       >
         <div className="bg-gradient-to-r from-[#0B1F38] via-[#102A4B] to-[#0B1F38] text-slate-200 border-b border-[#C49A45]/40">
-          <div className="max-w-[1220px] mx-auto px-3 sm:px-6 lg:px-8 h-8 flex items-center justify-between gap-3 text-[11px]">
+          <div className="max-w-[1220px] mx-auto px-3 sm:px-6 lg:px-8 h-7 sm:h-8 flex items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2 min-w-0 flex-1">
-              <span className="px-2 py-0.5 rounded-[3px] bg-[#B91C1C] text-white font-semibold uppercase tracking-[0.06em] text-[10px] shrink-0 shadow-sm">
+              <span className="px-2 py-0.5 rounded-[3px] bg-[#B91C1C] text-white font-semibold uppercase tracking-[0.06em] text-[11px] leading-none shrink-0 shadow-sm">
                 Terkini
               </span>
               {latestNews ? (
@@ -105,7 +105,7 @@ export default function Header({
         </div>
 
         <div className="max-w-[1220px] mx-auto px-3 sm:px-6 lg:px-8">
-          <div className="h-[58px] md:h-[66px] flex items-center justify-between gap-2.5 sm:gap-4">
+          <div className="h-[52px] sm:h-[58px] md:h-[66px] flex items-center justify-between gap-2.5 sm:gap-4">
             <a
               href="#berita"
               onClick={(e) => {
@@ -119,16 +119,16 @@ export default function Header({
                 src={logoSrc}
                 alt="Lambang DPRD Kabupaten Brebes"
                 onError={() => setLogoError(true)}
-                className="w-9 h-9 sm:w-10 sm:h-10 object-contain shrink-0 drop-shadow-sm"
+                className="w-8 h-8 sm:w-10 sm:h-10 object-contain shrink-0 drop-shadow-sm"
               />
               <div className="min-w-0">
                 <span
                   id="public-brand-name"
-                  className="block font-serif text-[17px] sm:text-[21px] font-bold tracking-[-0.02em] text-[#0F2942] dark:text-slate-50 group-hover:text-[#1A436B] dark:group-hover:text-[#F0CF7F] transition-colors truncate leading-none"
+                  className="block font-serif text-[16px] sm:text-[21px] font-bold tracking-[-0.02em] text-[#0F2942] dark:text-slate-50 group-hover:text-[#1A436B] dark:group-hover:text-[#F0CF7F] transition-colors truncate leading-none"
                 >
                   DPRD Kabupaten Brebes
                 </span>
-                <span className="block text-[10px] sm:text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#64748B] dark:text-[#E5BE67] mt-1 truncate">
+                <span className="block text-[11px] sm:text-xs font-semibold uppercase tracking-[0.1em] text-[#64748B] dark:text-[#E5BE67] mt-0.5 sm:mt-1 truncate leading-tight">
                   Divisi Humas
                 </span>
               </div>
@@ -180,7 +180,7 @@ export default function Header({
         </div>
 
         <nav
-          className="md:hidden border-t border-[#E2E8F0] dark:border-[#1E2E4A] bg-[#F5F7FB]/95 dark:bg-[#0B1324]/95 px-2.5 py-1.5"
+          className="md:hidden border-t border-[#E2E8F0] dark:border-[#1E2E4A] bg-[#F5F7FB]/95 dark:bg-[#0B1324]/95 px-2.5 py-1"
           aria-label="Navigasi Mobile Portal Publik"
         >
           <div className={`grid ${tabs.length === 2 ? "grid-cols-2" : "grid-cols-3"} gap-1.5 max-w-[540px] mx-auto`}>

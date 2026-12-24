@@ -426,11 +426,15 @@ export function createDewanViews(ctx) {
               <div class="flex-1 min-w-0">
                 <label for="dewan-meeting-select" class="field-label">Pilih Agenda Rapat Aktif (${meetings.length})</label>
                 <select id="dewan-meeting-select" class="field-input">
-                  ${meetings.map((m) => `
+                  ${meetings.map((m) => {
+                    const cleanTitle = String(m.judul || "").trim();
+                    const shortTitle = cleanTitle.length > 52 ? `${cleanTitle.slice(0, 50).trimEnd()}…` : cleanTitle;
+                    return `
                     <option value="${esc(m.id)}" ${m.id === state.dewan.selectedJadwalId ? "selected" : ""}>
-                      [${esc(m.jenisRapat || "Rapat")}] ${esc(m.judul)} — ${esc(formatDateShort(m.tanggal))} (${esc(m.waktu)} WIB)
+                      ${esc(formatDateShort(m.tanggal))} · ${esc(shortTitle)}
                     </option>
-                  `).join("")}
+                  `;
+                  }).join("")}
                 </select>
               </div>
               ${activeMeeting ? `
