@@ -1,9 +1,7 @@
 import React from "react";
 import {
-  Archive,
   BarChart3,
   Calendar,
-  Kanban,
   LayoutDashboard,
   Settings,
   UserCheck,
@@ -14,14 +12,9 @@ import {
 const PRIMARY_ITEMS = [
   { key: "dashboard", label: "Dashboard", Icon: LayoutDashboard },
   { key: "jadwal", label: "Jadwal Liputan", Icon: Calendar, badgeKey: "jadwal" },
-  { key: "produksi", label: "Produksi Konten", Icon: Kanban, badgeKey: "produksi" },
-  { key: "arsip", label: "Berita & Publikasi", Icon: Archive, badgeKey: "arsip" },
-  { key: "laporan", label: "Analitik & Laporan", Icon: BarChart3 }
-];
-
-const SECONDARY_ITEMS = [
   { key: "dewan", label: "Kehadiran Dewan", Icon: UserCheck, badgeKey: "dewan" },
-  { key: "peliput", label: "Tim Peliput", Icon: Users, badgeKey: "peliput" }
+  { key: "peliput", label: "Tim Peliput", Icon: Users, badgeKey: "peliput" },
+  { key: "laporan", label: "Laporan PDF", Icon: BarChart3 }
 ];
 
 export default function Sidebar({
@@ -68,7 +61,7 @@ export default function Sidebar({
               <span className="block text-[13.5px] font-bold tracking-tight text-[#0F2942] dark:text-slate-50 truncate">
                 Divisi Humas
               </span>
-              <span className="block text-[10.5px] font-medium text-slate-500 dark:text-[#E5BE67] truncate">
+              <span className="block text-[11px] font-medium text-slate-600 dark:text-[#E5BE67] truncate">
                 DPRD Kab. Brebes
               </span>
             </div>
@@ -102,26 +95,6 @@ export default function Sidebar({
               </button>
             );
           })}
-
-          <div className="pt-3 mt-3 border-t border-[#E4EAF3] dark:border-[#1E2E4A] space-y-1">
-            {SECONDARY_ITEMS.map(({ key, label, Icon, badgeKey }) => {
-              const active = activeNav === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  data-nav={key}
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => onNavigate(key)}
-                  className={`nav-item ${active ? "is-active" : ""}`}
-                >
-                  <Icon className="nav-icon w-4 h-4 shrink-0" />
-                  <span className="flex-1 truncate">{label}</span>
-                  {badgeKey && <span className="nav-count">{badges?.[badgeKey] ?? 0}</span>}
-                </button>
-              );
-            })}
-          </div>
         </nav>
 
         <div className="p-2.5 border-t border-[#E4EAF3] dark:border-[#1E2E4A] space-y-2 shrink-0 bg-[#F9FBFE] dark:bg-[#0B1120]/60">

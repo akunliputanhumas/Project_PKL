@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { store } from "./store.js";
 import { initInspectProtection } from "./protect.js";
-import { getActiveComposerContext } from "./news-composer.js";
 import { mountAdminWorkspace } from "./adminController.js";
 import { lockScroll, unlockScroll } from "./scrollLock.js";
 import AuthLoginScreen from "./components/AuthLoginScreen.jsx";
@@ -26,10 +25,10 @@ export default function App() {
   const [operatorEmail, setOperatorEmail] = useState(() => store.getCloudStatus().operatorEmail || "");
   const [branding, setBranding] = useState(() => store.getBranding());
   const [activeNav, setActiveNav] = useState("dashboard");
-  const [badges, setBadges] = useState({ jadwal: 0, produksi: 0, arsip: 0, dewan: 0, peliput: 0 });
+  const [badges, setBadges] = useState({ jadwal: 0, dewan: 0, peliput: 0 });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [chatbotOpen, setChatbotOpen] = useState(false);
-  const [searchPlaceholder, setSearchPlaceholder] = useState("Cari jadwal, berita, lokasi, atau anggota dewan...");
+  const [searchPlaceholder, setSearchPlaceholder] = useState("Cari jadwal liputan, agenda, lokasi, atau anggota dewan...");
   const [notice, setNotice] = useState(null);
 
   const noticeTimerRef = useRef(null);
@@ -103,8 +102,6 @@ export default function App() {
       setSidebarOpen(false);
       setChatbotOpen(false);
       lockScroll("auth");
-      document.documentElement.classList.remove("editor-focus-locked", "editor-menu-locked");
-      document.body.classList.remove("editor-focus-locked", "editor-menu-locked");
       if (authState === "unauthenticated" && window.location.hash) {
         history.replaceState(null, "", window.location.pathname);
       }
@@ -199,7 +196,7 @@ export default function App() {
         </div>
       </div>
 
-      <input id="logo-file-input" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" class="hidden" aria-hidden="true" />
+      <input id="logo-file-input" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" className="hidden" aria-hidden="true" />
       <div id="search-suggest-backdrop" className="hidden fixed inset-0 z-[34] bg-zinc-950/15 backdrop-blur-[1px] transition-opacity touch-none" aria-hidden="true" />
       <div id="search-suggestion-portal" className="hidden fixed z-40 bg-white dark:bg-[#111B2E] border border-[#D4DFEE] dark:border-[#243656] rounded-xl shadow-elevated overflow-hidden overscroll-contain" role="listbox" aria-label="Saran pencarian" />
 
@@ -207,7 +204,6 @@ export default function App() {
         isOpen={chatbotOpen}
         onClose={() => setChatbotOpen(false)}
         store={store}
-        getComposerContext={() => getActiveComposerContext()}
       />
     </>
   );

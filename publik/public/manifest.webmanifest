@@ -1,11 +1,11 @@
 {
-  "name": "DPRD Kabupaten Brebes — Portal Berita & Informasi Publik",
+  "name": "DPRD Kabupaten Brebes — Daftar Hadir & Agenda Publik",
   "short_name": "DPRD Brebes",
-  "description": "Berita resmi kegiatan kedewanan, jadwal agenda, dan daftar hadir anggota DPRD Kabupaten Brebes.",
+  "description": "Daftar hadir anggota DPRD Kabupaten Brebes per agenda rapat dan jadwal kegiatan kedewanan.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#F5F3EE",
-  "theme_color": "#0B1F3A",
+  "background_color": "#F3F5F9",
+  "theme_color": "#0F2942",
   "lang": "id",
   "icons": [
     {

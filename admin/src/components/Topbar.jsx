@@ -38,7 +38,7 @@ export default function Topbar({
             id="global-search-input"
             type="text"
             autoComplete="off"
-            placeholder={searchPlaceholder || "Cari jadwal, berita, lokasi, atau anggota dewan..."}
+            placeholder={searchPlaceholder || "Cari jadwal liputan, agenda, lokasi, atau anggota dewan..."}
             className="w-full h-9 pl-9 pr-9 py-1.5 rounded-lg border border-[#D4DFEE] dark:border-[#243656] bg-[#F5F8FC] dark:bg-[#132038] focus:bg-white dark:focus:bg-[#15243E] text-[13px] text-[#0F1E33] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors focus:border-[#0F2942] dark:focus:border-[#E5BE67] focus:ring-2 focus:ring-[#0F2942]/15 dark:focus:ring-[#E5BE67]/20 focus:outline-none"
           />
           <span

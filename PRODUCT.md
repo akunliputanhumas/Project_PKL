@@ -8,34 +8,26 @@ web
 
 ## Stack
 
-Monorepo dua aplikasi produksi (`admin/` dan `publik/`) berbasis React 19, Vite 6, Tailwind CSS 3, Lucide Icons, Firebase Auth & Cloud Firestore (real-time sync), Supabase Storage (konversi otomatis JPG/PNG/WebP/HEIC → WebP), serta Cloudflare Workers (`worker.js` + `functions/api/*`) untuk API aman (`/api/chat` Gemini Free Tier, `/api/fonnte`, `/api/storage`, `/api/view`, dan SSR OG tag `/berita/:slug`).
+Monorepo dua aplikasi produksi (`admin/` dan `publik/`) berbasis React 19, Vite 6, Tailwind CSS 3, Lucide Icons, Firebase Auth & Cloud Firestore (real-time sync), Supabase Storage (konversi otomatis foto anggota & logo ke WebP), serta Cloudflare Workers (`worker.js` + `functions/api/*`) untuk API aman (`/api/chat` Gemini Free Tier, `/api/fonnte`, `/api/storage`).
 
 ## Users
 
-1. **Panel Admin (`admin/`)**: Tim Divisi Humas Sekretariat DPRD Kabupaten Brebes (koordinator liputan, peliput lapangan, editor berita, dan operator ruang sidang) pada desktop kantor maupun ponsel saat bertugas di lapangan.
-2. **Portal Publik (`publik/`)**: Masyarakat Kabupaten Brebes, jurnalis, serta tampilan **Layar Ruang Sidang (TV Signage)** di gedung DPRD.
+1. **Panel Admin (`admin/`)**: Tim Divisi Humas & Sekretariat DPRD Kabupaten Brebes (koordinator liputan, peliput lapangan, dan operator ruang sidang) pada desktop maupun ponsel.
+2. **Portal Publik (`publik/`)**: Masyarakat Kabupaten Brebes, peserta rapat, serta tampilan **Layar Ruang Sidang (TV Signage)** di gedung DPRD.
 
 ## Product Purpose
 
-Mengelola dan memublikasikan siklus kerja Humas DPRD Kabupaten Brebes secara terpadu dan real-time: penjadwalan liputan, notifikasi WhatsApp otomatis ke tim peliput/grup, penyuntingan & publikasi berita lengkap dengan foto WebP wajib, pencatatan daftar hadir 50 anggota DPRD per rapat, ekspor laporan PDF bersih, serta portal berita publik & layar kehadiran ruang sidang.
-
-## Positioning
-
-Platform redaksi dan transparansi publik resmi Divisi Humas Sekretariat DPRD Kabupaten Brebes yang ringan, cepat, aman (autentikasi operator Firebase, guardrail Chatbot khusus redaksi, validasi ketat & header keamanan penuh), serta adaptif penuh dari layar TV ruang sidang hingga ponsel 360px.
+Mengelola dan menampilkan dua layanan inti Sekretariat DPRD Kabupaten Brebes secara real-time tanpa duplikasi dengan situs berita pusat:
+1. **Jadwal Liputan & Agenda Kegiatan** (penjadwalan kegiatan, penugasan tim peliput, notifikasi & pengingat WhatsApp otomatis, serta ekspor rekap PDF).
+2. **Daftar Hadir Anggota DPRD** (pencatatan kehadiran 50 anggota per agenda rapat — terintegrasi langsung dari Jadwal Liputan maupun agenda rapat mandiri, tampilan sorotan publik & Layar Ruang Sidang, serta **unduh PDF daftar hadir per agenda**).
 
 ## Capabilities and Constraints
 
-- **Panel Admin (`admin/`)**:
-  - **Dashboard & Kalender Operasional**, **Jadwal Liputan** (grid 3 kolom + kirim WA otomatis via Fonnte), **Produksi Konten** (2 tahap: Terjadwal & Publikasi + Rich News Editor 21 font & konversi foto WebP wajib), **Berita & Publikasi**, **Analitik & Laporan PDF**, **Kehadiran Dewan** (50 anggota DPRD Brebes periode 2024–2029, urut per jabatan), **Tim Peliput**, **Pengaturan & Cadangan JSON**, serta **Chatbot Redaksi** (Gemini Free Tier backend-only dengan guardrail ketat khusus data & naskah DPRD).
-- **Portal Publik (`publik/`)**:
-  - **Berita Resmi** (indeks editorial, filter rubrik/bulan, pencarian fuzzy + suggest, halaman detail berita lengkap + progress baca + share WhatsApp & OG preview), **Daftar Hadir Anggota DPRD** (tampilan Hadir-only Spotlight interaktif, filter Komisi/Fraksi/Dapil, unduh PDF per rapat), **Agenda** (visibilitas diatur dari Admin + ekspor `.ics`), serta **Layar Ruang Sidang (`#signage`)**.
+- **Panel Admin (`admin/`)**: Dashboard & Kalender Mingguan, **Jadwal Liputan** (grid 3 kolom + centang aktivasi Daftar Hadir Dewan terintegrasi + kirim WA otomatis), **Kehadiran Dewan** (50 anggota DPRD Brebes periode 2024–2029, pencatatan lengkap Hadir/Izin/Sakit/Belum Hadir, master Dewan/Komisi/Fraksi/Dapil, dan unduh PDF lengkap per agenda), **Tim Peliput**, **Laporan PDF** (daftar hadir per agenda & rekap jadwal liputan), Pengaturan & Cadangan JSON, serta **Asisten Humas** (Chatbot Gemini Free Tier backend-only dengan guardrail ketat).
+- **Portal Publik (`publik/`)**: **Daftar Hadir Anggota DPRD** (halaman utama: pemilih agenda rapat bottom-sheet, tampilan sorotan foto anggota yang hadir saja, filter Komisi/Fraksi/Dapil, dan unduh PDF Hadir per agenda), **Agenda Kegiatan** (daftar agenda + simpan `.ics` + tautan langsung lihat & unduh PDF daftar hadir per agenda), dan **Layar Ruang Sidang (`#signage`)**.
 
 ## Brand Commitments
 
 - **Instansi**: DPRD Kabupaten Brebes — Divisi Humas
-- **Palet Resmi**: Navy institusional (`#0F2942`), emas aksen (`#C49A45` / `#E5BE67`), merah rubrik (`#B91C1C`), dengan dukungan penuh Light Mode dan Dark Mode yang konsisten.
-- **Bahasa Antarmuka**: Bahasa Indonesia formal, bersih, tanpa teks bantuan internal atau eksposur konfigurasi teknis pada UI.
-
-## Accessibility & Inclusion
-
-- Root tipografi `16px` dengan lantai keterbacaan teks fungsional `>= 11–12px`, kontras teks & placeholder memenuhi WCAG AA (`>= 4.5:1`), kontrol mobile adaptif berbasis bottom-sheet (`dvh` + `visualViewport`) tanpa overflow horizontal dan tanpa auto-zoom iOS.
+- **Palet Resmi**: Navy institusional (`#0F2942`), emas aksen (`#C49A45` / `#E5BE67`), merah aksen (`#B91C1C`), dengan dukungan Light Mode dan Dark Mode penuh.
+- **Bahasa Antarmuka**: Bahasa Indonesia formal-operasional, bersih, tanpa teks bantuan internal maupun eksposur teknis.

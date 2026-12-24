@@ -69,12 +69,12 @@ export const STAGE_STYLES = {
   Terjadwal: {
     dot: "#475569",
     badgeClass: "bg-slate-100 text-slate-700 border-slate-300",
-    hint: "Agenda terjadwal, siap dipublikasikan"
+    hint: "Agenda liputan terjadwal"
   },
   Publikasi: {
     dot: "#15803D",
     badgeClass: "bg-[#E6F7EC] text-[#14532D] border-[#A7DFB9]",
-    hint: "Tayang di portal publik & arsip"
+    hint: "Tercatat di jadwal liputan"
   }
 };
 

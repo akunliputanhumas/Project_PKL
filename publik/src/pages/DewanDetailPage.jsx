@@ -94,10 +94,6 @@ export default function DewanDetailPage({
     <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
         <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-          <a href="#berita" onClick={(e) => { e.preventDefault(); onNavigate("berita"); }} className="hover:text-parliament-900 font-medium">
-            Beranda
-          </a>
-          <span>/</span>
           <a href="#kehadiran" onClick={(e) => { e.preventDefault(); onNavigate("kehadiran"); }} className="hover:text-parliament-900 font-medium">
             Daftar Hadir Dewan
           </a>

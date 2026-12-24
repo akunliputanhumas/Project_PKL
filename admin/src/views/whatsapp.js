@@ -18,14 +18,11 @@ export function createWhatsAppView(ctx) {
   const requestLeaveForm = (...a) => ctx.requestLeaveForm(...a);
   const setInlineNotice = (...a) => ctx.setInlineNotice(...a);
   const flashButtonLabel = (...a) => ctx.flashButtonLabel(...a);
-  const openNewsComposer = (...a) => ctx.openNewsComposer(...a);
-  const handleMoveItemStage = (...a) => ctx.handleMoveItemStage(...a);
-  const copyPublicArticleLink = (...a) => ctx.copyPublicArticleLink(...a);
   const openOrgSettingsPage = (...a) => ctx.openOrgSettingsPage(...a);
 
   function openWhatsAppPage(id) {
     const item = store.getById(id);
-    if (!item || item.status !== "Terjadwal") return;
+    if (!item) return;
     state.wa = {
       itemId: id,
       returnView: state.view && state.view !== "wa" ? state.view : "jadwal"
@@ -35,7 +32,7 @@ export function createWhatsAppView(ctx) {
 
   function renderWhatsAppPageView() {
     const item = state.wa.itemId ? store.getById(state.wa.itemId) : null;
-    if (!item || item.status !== "Terjadwal") {
+    if (!item) {
       navigate(state.wa.returnView || "jadwal");
       return;
     }

@@ -6,11 +6,18 @@ import { lockScroll, unlockScroll } from "../scrollLock.js";
 
 const INITIAL_MSG = {
   role: "assistant",
-  text: "Halo. Saya Asisten Redaksi Divisi Humas DPRD Kabupaten Brebes. Ada yang bisa dibantu terkait berita, jadwal liputan, agenda rapat, atau data kehadiran dewan?",
+  text: "Halo. Saya Asisten Operasional Divisi Humas DPRD Kabupaten Brebes. Ada yang bisa dibantu terkait jadwal liputan, tim peliput, agenda rapat, atau daftar hadir anggota dewan?",
   actions: []
 };
 
-export default function ChatbotDrawer({ isOpen, onClose, store, getComposerContext }) {
+const QUICK_PROMPTS = [
+  "Jadwal liputan mendatang saat ini",
+  "Rekap kehadiran rapat terbaru",
+  "Siapa Pimpinan & Ketua Komisi DPRD?",
+  "Buatkan teks pengingat WA jadwal hari ini"
+];
+
+export default function ChatbotDrawer({ isOpen, onClose, store }) {
   const [messages, setMessages] = useState([INITIAL_MSG]);
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -72,11 +79,6 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
 
   if (!isOpen) return null;
 
-  const composerCtx = getComposerContext?.() || null;
-  const quickPrompts = composerCtx?.isOpen
-    ? ["Audit kelengkapan naskah berita ini", "Buatkan paragraf pembuka jurnalistik", "Ringkas berita ini jadi 2 kalimat", "Saran 3 judul berita resmi", "Buatkan teks share WA berita ini"]
-    : ["Jadwal liputan aktif saat ini", "Rekap kehadiran rapat terbaru", "Siapa Pimpinan & Ketua Komisi DPRD?", "Cek berita terbaru & status publikasi"];
-
   const sendMessage = async (rawText) => {
     const text = String(rawText || "").trim();
     if (!text || isSending) return;
@@ -88,8 +90,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
       const res = await askRedaksiChatbot({
         message: text,
         history: nextHistory,
-        store,
-        composerContext: getComposerContext?.() || null
+        store
       });
       setMessages((prev) => [...prev, { role: "assistant", text: res.text, actions: res.actions || [] }]);
     } catch (err) {
@@ -106,19 +107,9 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
   };
 
   const handleAction = async (key, action) => {
-    const ctx = getComposerContext?.();
     if (action.type === "copy") {
       try { await navigator.clipboard?.writeText(action.value); } catch {}
       setAppliedLabels((p) => ({ ...p, [key]: "Tersalin" }));
-    } else if (action.type === "insert-html" && ctx?.insertHtml) {
-      ctx.insertHtml(action.value);
-      setAppliedLabels((p) => ({ ...p, [key]: "Disisipkan" }));
-    } else if (action.type === "set-title" && ctx?.setTitle) {
-      ctx.setTitle(action.value);
-      setAppliedLabels((p) => ({ ...p, [key]: "Diterapkan" }));
-    } else if (action.type === "set-summary" && ctx?.setSummary) {
-      ctx.setSummary(action.value);
-      setAppliedLabels((p) => ({ ...p, [key]: "Diterapkan" }));
     }
   };
 
@@ -132,7 +123,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
       />
       <aside
         id="cb-drawer"
-        aria-label="Chatbot Redaksi"
+        aria-label="Asisten Humas DPRD"
         style={mobileSheetStyle}
         className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:left-auto sm:right-0 z-[56] w-full sm:w-[420px] h-[78dvh] max-h-[calc(100dvh-56px)] sm:h-[100dvh] sm:max-h-[100dvh] rounded-t-2xl sm:rounded-none bg-white dark:bg-[#0D1526] border-t border-x sm:border-t-0 sm:border-r-0 sm:border-l border-[#D4DFEE] dark:border-[#22324F] shadow-modal flex flex-col overflow-hidden"
       >
@@ -146,8 +137,8 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
               <MessageSquare className="w-4 h-4" />
             </span>
             <div className="min-w-0">
-              <h2 className="text-sm font-bold text-[#0F2942] dark:text-slate-50 leading-tight truncate">Chatbot Redaksi</h2>
-              <span className="text-xs text-slate-600 dark:text-slate-400 block truncate">Khusus Redaksi &amp; Data DPRD</span>
+              <h2 className="text-sm font-bold text-[#0F2942] dark:text-slate-50 leading-tight truncate">Asisten Humas</h2>
+              <span className="text-xs text-slate-600 dark:text-slate-400 block truncate">Jadwal Liputan &amp; Daftar Hadir</span>
             </div>
           </div>
           <div className="flex items-center gap-1 shrink-0">
@@ -168,7 +159,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
               onClick={onClose}
               className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-600 dark:text-slate-300 hover:text-[#0F2942] dark:hover:text-white hover:bg-[#EEF3FA] dark:hover:bg-[#192844] transition-colors"
               title="Tutup (Esc)"
-              aria-label="Tutup Chatbot"
+              aria-label="Tutup Asisten"
             >
               <X className="w-4 h-4" />
             </button>
@@ -219,7 +210,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
         </div>
 
         <div className="px-3 py-2 border-t border-[#E4EAF3] dark:border-[#1E2E4A] bg-white dark:bg-[#0D1526] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
-          {quickPrompts.map((p) => (
+          {QUICK_PROMPTS.map((p) => (
             <button
               key={p}
               type="button"
@@ -250,7 +241,7 @@ export default function ChatbotDrawer({ isOpen, onClose, store, getComposerConte
                 sendMessage(input);
               }
             }}
-            placeholder="Tanyakan data DPRD, jadwal, atau minta susun berita..."
+            placeholder="Tanyakan jadwal liputan, rapat, peliput, atau daftar hadir dewan..."
             className="field-input min-h-[40px] max-h-[104px] py-2 text-[16px] sm:text-[13px] resize-none flex-1"
           />
           <button type="submit" disabled={isSending} className="btn-primary h-[40px] w-[40px] p-0 shrink-0" aria-label="Kirim">

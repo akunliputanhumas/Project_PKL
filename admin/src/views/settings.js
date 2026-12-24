@@ -126,7 +126,7 @@ export function createSettingsView(ctx) {
 
           <dl data-motion-stagger class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
             <div class="rounded-md border border-slate-200 bg-slate-50 p-3">
-              <dt class="text-xs text-slate-500">Jadwal &amp; Berita</dt>
+              <dt class="text-xs text-slate-500">Jadwal Liputan</dt>
               <dd data-motion-count="${stats.total}" class="mt-1 text-lg font-bold text-slate-900 tabular-nums">${stats.total}</dd>
             </div>
             <div class="rounded-md border border-slate-200 bg-slate-50 p-3">
@@ -237,10 +237,6 @@ export function createSettingsView(ctx) {
                 <span>Grup WA default</span>
               </label>
             </div>
-            <label class="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
-              <input id="gowa-auto-publish" name="autoBroadcastOnPublish" type="checkbox" ${gowaCfg.autoBroadcastOnPublish ? "checked" : ""} class="rounded border-slate-300 text-parliament-900" />
-              <span>Siarkan otomatis ke Grup WA saat berita terbit</span>
-            </label>
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
@@ -386,7 +382,7 @@ export function createSettingsView(ctx) {
             <div class="text-xs text-parliament-900 space-y-1">
               <div class="font-bold">Konfirmasi Pemulihan: ${esc(file.name)}</div>
               <p class="text-slate-700">
-                ${parsed.counts.items} jadwal/berita, ${parsed.counts.peliput} peliput, ${parsed.counts.dewan} anggota dewan, ${parsed.counts.rapat} agenda rapat.
+                ${parsed.counts.items} jadwal liputan, ${parsed.counts.peliput} peliput, ${parsed.counts.dewan} anggota dewan, ${parsed.counts.rapat} agenda rapat.
               </p>
             </div>
             <div class="flex flex-wrap items-center justify-end gap-2">
@@ -412,7 +408,7 @@ export function createSettingsView(ctx) {
                 aksi: "restore_backup",
                 modul: "Cadangan Data",
                 targetLabel: file.name,
-                detail: `Pemulihan ${res.restored.items} berita/jadwal, ${res.restored.dewan} dewan, ${res.restored.rapat} rapat`
+                detail: `Pemulihan ${res.restored.items} jadwal liputan, ${res.restored.dewan} dewan, ${res.restored.rapat} rapat`
               });
               showBackupStatus("Pemulihan data selesai.", "success");
             } else {

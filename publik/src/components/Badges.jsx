@@ -60,13 +60,17 @@ export function CategoryPill({ category }) {
 }
 
 export function AgendaStatusPill({ status }) {
-  const isToday = String(status || "").trim() === "Hari Ini";
+  const clean = String(status || "").trim();
+  const isToday = clean === "Hari Ini";
+  const isPast = clean === "Selesai";
   const cls = isToday
     ? "bg-[#E6F7EC] text-[#14532D] border-[#A7DFBA] dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/35"
-    : "bg-[#E6EEF9] text-[#1B3B6F] border-[#B9CEE9] dark:bg-sky-500/15 dark:text-sky-200 dark:border-sky-400/30";
+    : isPast
+      ? "bg-[#F1F5F9] text-[#475569] border-[#CBD5E1] dark:bg-slate-700/40 dark:text-slate-300 dark:border-slate-600/50"
+      : "bg-[#E6EEF9] text-[#1B3B6F] border-[#B9CEE9] dark:bg-sky-500/15 dark:text-sky-200 dark:border-sky-400/30";
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${cls}`}>
-      {isToday ? "Hari Ini" : "Mendatang"}
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold border ${cls}`}>
+      {isToday ? "Hari Ini" : isPast ? "Selesai" : "Mendatang"}
     </span>
   );
 }

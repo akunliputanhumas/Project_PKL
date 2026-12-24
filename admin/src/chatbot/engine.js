@@ -1,5 +1,4 @@
 import { clearLegacyChatbotStorage } from "./config.js";
-import { htmlToPlainText, countWords } from "../editor/sanitize.js";
 
 const ID_DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 const ID_MONTHS = [
@@ -14,11 +13,7 @@ function fmtDate(iso) {
   return `${ID_DAYS[d.getDay()]}, ${d.getDate()} ${ID_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-function esc(s) {
-  return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-function buildLiveDatabaseSnapshot(store, composerCtx, userMessage = "") {
+function buildLiveDatabaseSnapshot(store, userMessage = "") {
   const now = new Date();
   const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const qLower = String(userMessage || "").toLowerCase();
@@ -29,12 +24,12 @@ function buildLiveDatabaseSnapshot(store, composerCtx, userMessage = "") {
   const peliput = store?.getPeliput?.() || [];
   const rapat = store?.getRapat?.() || [];
 
-  const published = items
-    .filter((i) => i.status === "Publikasi")
-    .sort((a, b) => String(b.publishedAt || b.tanggal || "").localeCompare(String(a.publishedAt || a.tanggal || "")));
-  const scheduled = items
-    .filter((i) => i.status !== "Publikasi")
+  const upcomingSchedules = items
+    .filter((i) => String(i.tanggal || "") >= todayIso)
     .sort((a, b) => `${a.tanggal || ""} ${a.waktu || ""}`.localeCompare(`${b.tanggal || ""} ${b.waktu || ""}`));
+  const recentPast = items
+    .filter((i) => String(i.tanggal || "") < todayIso)
+    .sort((a, b) => `${b.tanggal || ""} ${b.waktu || ""}`.localeCompare(`${a.tanggal || ""} ${a.waktu || ""}`));
 
   const pimpinan = dewan
     .filter((d) => /ketua dprd|wakil ketua dprd|ketua komisi/i.test(d.jabatan || ""))
@@ -54,22 +49,17 @@ function buildLiveDatabaseSnapshot(store, composerCtx, userMessage = "") {
     komisiLines.push(`[${komisi} (${members.length})]: ${members.join("; ")}`);
   }
 
-  const scheduledLines = scheduled.slice(0, 15).map((it) => {
+  const scheduleLines = [...upcomingSchedules.slice(0, 16), ...recentPast.slice(0, 6)].map((it) => {
     const st = it.peliputStatus ? ` | Lapangan: ${it.peliputStatus}` : "";
-    return `- ${it.tanggal || "-"} ${it.waktu || "-"} WIB | [${it.kategori || "-"}] ${it.judul} | Lokasi: ${it.lokasi || "-"} | PIC: ${it.pic || "-"}${st}`;
+    const dc = it.dresscode ? ` | Dresscode: ${it.dresscode}` : "";
+    return `- ${it.tanggal || "-"} ${it.waktu || "-"} WIB | [${it.kategori || "-"}] ${it.judul} | Lokasi: ${it.lokasi || "-"} | PIC: ${it.pic || "-"}${dc}${st}`;
   });
 
-  const publishedLines = published.slice(0, 12).map((it) => {
-    const sum = String(it.ringkasan || "").replace(/\s+/g, " ").trim().slice(0, 140);
-    const hasPhoto = it.thumbnailUrl ? "Foto: ada" : "Foto: belum ada";
-    return `- ${it.tanggal || "-"} | [${it.kategori || "-"}] ${it.judul} | Penulis: ${it.penulis || it.pic || "-"} | Editor: ${it.editor || "-"} | ${hasPhoto}${sum ? ` | Ringkas: ${sum}` : ""}`;
-  });
-
-  const peliputLines = peliput.slice(0, 20).map(
+  const peliputLines = peliput.slice(0, 25).map(
     (p) => `- ${p.nama} (${p.peran || "Peliput"}, WA: ${p.noWa ? "terisi" : "belum diisi"})`
   );
 
-  const rapatLines = rapat.slice(0, 5).map((r, idx) => {
+  const rapatLines = rapat.slice(0, 8).map((r, idx) => {
     const s = store?.getAttendanceSummary?.(r.id) || { total: 0, hadir: 0, izin: 0, sakit: 0, belumHadir: 0, quorumPct: 0 };
     let detailAbsent = "";
     if (idx === 0 && s.total > 0) {
@@ -88,33 +78,13 @@ function buildLiveDatabaseSnapshot(store, composerCtx, userMessage = "") {
     return `- ${r.tanggal || "-"} ${r.waktu || "-"} WIB | [${r.jenisRapat || "Rapat"}] ${r.judul} | Lokasi: ${r.lokasi || "-"} | Hadir ${s.hadir}/${s.total} (${s.quorumPct}%), Izin ${s.izin}, Sakit ${s.sakit}, Belum ${s.belumHadir}${detailAbsent}`;
   });
 
-  let draftBlock = "Status Editor Berita: Admin saat ini tidak sedang membuka editor berita.";
-  if (composerCtx?.isOpen) {
-    const d = composerCtx.getDraft();
-    const plain = htmlToPlainText(d.isiBeritaHtml || "");
-    draftBlock = [
-      "=== DRAF EDITOR BERITA YANG SEDANG DIBUKA ADMIN (SINKRON LIVE) ===",
-      `- Judul: ${d.judul || "(kosong)"}`,
-      `- Subjudul: ${d.subJudul || "(kosong)"}`,
-      `- Rubrik/Kategori: ${d.kategori || "-"}`,
-      `- Tanggal & Jam: ${d.tanggal || "-"} ${d.waktu || ""}`,
-      `- Lokasi: ${d.lokasi || "-"}`,
-      `- Penulis: ${d.penulis || "-"} | Editor: ${d.editor || "-"}`,
-      `- Foto Utama: ${d.thumbnailUrl ? "Sudah terpasang" : "BELUM terpasang (wajib sebelum publikasi)"}`,
-      `- Ringkasan: ${d.ringkasan || "(kosong)"}`,
-      `- Jumlah kata isi: ${countWords(d.isiBeritaHtml || "")} kata`,
-      plain ? `- Isi naskah lengkap:\n${plain.slice(0, 3800)}` : "- Isi naskah masih kosong."
-    ].join("\n");
-  }
-
   return [
     "Konteks Operasional Live Divisi Humas Sekretariat DPRD Kabupaten Brebes:",
     "- Seluruh data di bawah adalah DATA LIVE REAL-TIME langsung dari database operasional saat pesan ini dikirim.",
-    "- Gunakan hanya fakta dari data di bawah (jangan mengarang nama, angka, atau agenda).",
-    "- Saat membantu berita/publikasi, terapkan gaya jurnalistik resmi DPRD (piramida terbalik, dateline BREBES — ...) yang selaras dengan jadwal liputan dan draf editor aktif.",
+    "- Gunakan hanya fakta dari data di bawah (jangan mengarang nama, angka, atau jadwal).",
     "",
     `Waktu sistem sekarang: ${fmtDate(todayIso)} (${todayIso})`,
-    `Statistik Live: ${dewan.length} Anggota DPRD aktif | ${scheduled.length} Jadwal Liputan Terjadwal | ${published.length} Berita Terpublikasi | ${rapat.length} Agenda Rapat | ${peliput.length} Tim Peliput`,
+    `Statistik Live: ${dewan.length} Anggota DPRD aktif | ${upcomingSchedules.length} Jadwal Mendatang | ${items.length} Total Jadwal Liputan | ${rapat.length} Agenda Rapat & Absensi | ${peliput.length} Tim Peliput`,
     "",
     "=== PIMPINAN DPRD & KETUA KOMISI ===",
     pimpinan.length ? pimpinan.join("\n") : "(belum ada data pimpinan)",
@@ -122,19 +92,14 @@ function buildLiveDatabaseSnapshot(store, composerCtx, userMessage = "") {
       ? ["", "=== DAFTAR ANGGOTA DPRD KABUPATEN BREBES (PER KOMISI) ===", komisiLines.join("\n")]
       : []),
     "",
-    "=== JADWAL LIPUTAN AKTIF (TERJADWAL) ===",
-    scheduledLines.length ? scheduledLines.join("\n") : "(belum ada jadwal liputan terjadwal)",
-    "",
-    "=== BERITA TERPUBLIKASI TERBARU ===",
-    publishedLines.length ? publishedLines.join("\n") : "(belum ada berita terpublikasi)",
+    "=== JADWAL LIPUTAN & AGENDA KEGIATAN ===",
+    scheduleLines.length ? scheduleLines.join("\n") : "(belum ada jadwal liputan)",
     "",
     "=== TIM PELIPUT HUMAS ===",
     peliputLines.length ? peliputLines.join("\n") : "(daftar tim peliput saat ini kosong)",
     "",
     "=== AGENDA RAPAT & REKAP KEHADIRAN LIVE ===",
-    rapatLines.length ? rapatLines.join("\n") : "(belum ada agenda rapat)",
-    "",
-    draftBlock
+    rapatLines.length ? rapatLines.join("\n") : "(belum ada agenda rapat)"
   ].join("\n");
 }
 
@@ -176,19 +141,12 @@ async function callChatProxy({ message, history, systemPrompt, store }) {
   return data;
 }
 
-export async function askRedaksiChatbot({ message, history = [], store, composerContext = null }) {
+export async function askRedaksiChatbot({ message, history = [], store }) {
   clearLegacyChatbotStorage();
-  const systemPrompt = buildLiveDatabaseSnapshot(store, composerContext, message);
+  const systemPrompt = buildLiveDatabaseSnapshot(store, message);
   const res = await callChatProxy({ message, history, systemPrompt, store });
   const reply = res.text;
   const actions = [];
-  if (composerContext?.isOpen && !res.guarded && reply.length >= 25) {
-    const html = reply
-      .split(/\n{2,}/)
-      .map((p) => `<p>${esc(p.trim()).replace(/\n/g, "<br>")}</p>`)
-      .join("");
-    actions.push({ type: "insert-html", label: "Sisipkan ke Naskah", value: html });
-  }
   if (!res.guarded) {
     actions.push({ type: "copy", label: "Salin", value: reply });
   }

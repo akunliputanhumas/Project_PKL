@@ -1,6 +1,6 @@
 ---
-name: "DPRD Kabupaten Brebes — Enterprise Redaksi & Portal Berita"
-description: "Clean shadcn/ui neutral-zinc design system with crisp institutional slate-blue accents (#0F2942), Newsreader editorial headlines, IBM Plex Sans UI, IBM Plex Mono tabular metadata, Lucide icons, and a 21-font rich editorial catalog."
+name: "DPRD Kabupaten Brebes — Sistem Jadwal Liputan & Daftar Hadir Dewan"
+description: "Clean shadcn/ui neutral-zinc design system with crisp institutional slate-blue accents (#0F2942), Newsreader institutional headlines, IBM Plex Sans UI, IBM Plex Mono tabular metadata, and Lucide icons."
 colors:
   background: "#FFFFFF"
   canvas-admin: "#FAFAFA"
@@ -14,7 +14,7 @@ colors:
   action-primary: "#18181B"
   action-hover: "#27272A"
   brand-navy: "#0F2942"
-  editorial-red: "#991B1B"
+  accent-crimson: "#991B1B"
   status-success: "#15803D"
   status-warning: "#B45309"
   status-destructive: "#DC2626"
@@ -26,7 +26,7 @@ typography:
     lineHeight: 1.15
   body:
     fontFamily: "\"IBM Plex Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif"
-    fontSize: "0.875rem"
+    fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.55
   mono:
@@ -34,32 +34,11 @@ typography:
     fontSize: "0.75rem"
     fontWeight: 500
     fontFeature: "tnum"
-  editor-serif-merriweather:
-    fontFamily: "\"Merriweather\", Georgia, serif"
-  editor-serif-lora:
-    fontFamily: "\"Lora\", Georgia, serif"
-  editor-serif-source-serif:
-    fontFamily: "\"Source Serif 4\", Georgia, serif"
-  editor-serif-playfair:
-    fontFamily: "\"Playfair Display\", Georgia, serif"
-  editor-serif-pt-serif:
-    fontFamily: "\"PT Serif\", Georgia, serif"
-  editor-sans-jakarta:
-    fontFamily: "\"Plus Jakarta Sans\", system-ui, sans-serif"
-  editor-sans-inter:
-    fontFamily: "\"Inter\", system-ui, sans-serif"
-  editor-sans-roboto:
-    fontFamily: "\"Roboto\", Arial, sans-serif"
-  editor-sans-open-sans:
-    fontFamily: "\"Open Sans\", Arial, sans-serif"
-  editor-sans-poppins:
-    fontFamily: "\"Poppins\", system-ui, sans-serif"
-  editor-sans-montserrat:
-    fontFamily: "\"Montserrat\", system-ui, sans-serif"
 ---
 
 # Design System — DPRD Kabupaten Brebes
 
-- **Architecture:** Clean shadcn/ui neutral Zinc scale (`#FFFFFF`, `#FAFAFA`, `#F4F4F5`, `#E4E4E7`, `#09090B`) paired with restrained institutional slate-blue (`#0F2942`) and editorial red (`#991B1B`) for live/rubric accents.
-- **Iconography:** Official `lucide` icon library across both Admin and Portal Publik.
-- **Editor Typography:** 21 integrated web & office fonts (14 loaded via Google Fonts + 7 standard document fonts), synced identically between Admin Rich Editor and Portal Publik HTML sanitizer.
+- **Architecture:** Clean shadcn/ui neutral Zinc scale (`#FFFFFF`, `#FAFAFA`, `#F4F4F5`, `#E4E4E7`, `#09090B`) paired with restrained institutional slate-blue (`#0F2942`) and subtle crimson accents (`#991B1B`).
+- **Iconography:** Official `lucide` / `lucide-react` icon library across both Panel Admin and Portal Publik.
+- **Typography:** Lean 3-font stack (`Newsreader` display serif, `IBM Plex Sans` UI sans, `IBM Plex Mono` tabular numerals/dates) with 16px root baseline and WCAG AA contrast.
+- **Responsive Controls:** Touch-friendly `ResponsiveSelect` bottom-sheets on mobile, locked background scroll when sheets/search/chat are open, and high-visibility Spotlight + TV Signage (`#signage`) layouts for plenary rooms.

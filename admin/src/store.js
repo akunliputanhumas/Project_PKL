@@ -1611,8 +1611,8 @@ const DPRDCloud = {
       this._persistItems();
       this._fbSaveDoc("jadwal_liputan", item.id, item);
       this.logActivity({
-        aksi: status === "Publikasi" ? "publish" : "create",
-        modul: status === "Publikasi" ? "Berita & Publikasi" : "Jadwal Liputan",
+        aksi: "create",
+        modul: "Jadwal Liputan",
         targetId: item.id,
         targetLabel: item.judul,
         detail: `${item.kategori} · ${item.tanggal} ${item.waktu} WIB`
@@ -1664,14 +1664,12 @@ const DPRDCloud = {
       if (updates.thumbnailUrl !== undefined && prevThumb && prevThumb !== updated.thumbnailUrl) {
         this.removePhotoByUrl(prevThumb).catch(() => {});
       }
-      const isNowPub = nextStatus === "Publikasi" && current.status !== "Publikasi";
-      const isNowUnpub = nextStatus !== "Publikasi" && current.status === "Publikasi";
       this.logActivity({
-        aksi: isNowPub ? "publish" : isNowUnpub ? "unpublish" : "update",
-        modul: nextStatus === "Publikasi" ? "Berita & Publikasi" : "Jadwal Liputan",
+        aksi: "update",
+        modul: "Jadwal Liputan",
         targetId: updated.id,
         targetLabel: updated.judul,
-        detail: isNowPub ? "Berita dipublikasikan ke Portal Publik" : isNowUnpub ? "Berita ditarik ke Terjadwal" : "Pembaruan data kegiatan/berita"
+        detail: "Pembaruan jadwal liputan"
       });
       return { ...updated };
     }
@@ -1728,10 +1726,10 @@ const DPRDCloud = {
         }
         this.logActivity({
           aksi: "delete",
-          modul: target?.status === "Publikasi" ? "Berita & Publikasi" : "Jadwal Liputan",
+          modul: "Jadwal Liputan",
           targetId: id,
           targetLabel: target?.judul || id,
-          detail: "Menghapus data kegiatan/berita"
+          detail: "Menghapus jadwal liputan"
         });
         return true;
       }
@@ -1900,12 +1898,34 @@ const DPRDCloud = {
       return found ? { ...found } : null;
     }
 
+    findLinkedRapatForItem(item) {
+      if (!item) return null;
+      const byId = this.getRapatById(item.id);
+      if (byId) return byId;
+      const normTitle = String(item.judul || "").trim().toLowerCase();
+      const normDate = String(item.tanggal || "").trim();
+      if (!normTitle) return null;
+      const matched = this.rapat.find(
+        (r) =>
+          String(r.judul || "").trim().toLowerCase() === normTitle &&
+          (!normDate || String(r.tanggal || "").trim() === normDate)
+      );
+      return matched ? { ...matched } : null;
+    }
+
     addRapat(payload = {}) {
       const judul = String(payload.judul || "").trim();
       if (!judul) return null;
       const tanggal = String(payload.tanggal || toISODate(new Date())).trim();
-      const baseSlug = buildJadwalSlug(tanggal, judul);
-      const id = this._generateSlugId(baseSlug, this.rapat);
+      const requestedId = String(payload.id || "").trim();
+      if (requestedId) {
+        const existing = this.getRapatById(requestedId);
+        if (existing) return existing;
+      }
+      const baseSlug = requestedId || buildJadwalSlug(tanggal, judul);
+      const id = requestedId && !this.rapat.some((r) => r.id === requestedId)
+        ? requestedId
+        : this._generateSlugId(baseSlug, this.rapat);
       const now = new Date().toISOString();
       const created = this._normalizeRapat({
         ...payload,

@@ -440,96 +440,76 @@ function triggerPdfDownload(filename, bytes) {
   return safeName;
 }
 
-export function downloadPublicationPdfReport(filename, options = {}) {
+export function downloadSchedulePdfReport(filename, options = {}) {
   const {
     orgName = "DPRD Kabupaten Brebes",
-    roleLabel = "Admin Sekretariat",
+    roleLabel = "Divisi Humas",
     periodLabel = "Semua Periode",
     categoryLabel = "Semua",
     exportDateLabel = "-",
     rows = [],
     breakdown = [],
-    totalPublished = 0,
     totalAll = 0
   } = options;
 
-  const pubRate = totalAll > 0 ? Math.round((totalPublished / totalAll) * 100) : 0;
-  const inProgress = Math.max(0, totalAll - totalPublished);
-
   const pdf = new PdfDocumentBuilder({
-    title: `Laporan Rekapitulasi Publikasi - ${orgName}`
+    title: `Rekapitulasi Jadwal Liputan - ${orgName}`
   });
 
   pdf.drawHeader({
     orgName,
-    subtitle: "Sekretariat DPRD Kabupaten Brebes - Divisi Humas & Publikasi",
-    docTitle: "LAPORAN REKAPITULASI LIPUTAN & PUBLIKASI KEGIATAN DPRD",
+    subtitle: "Sekretariat DPRD Kabupaten Brebes - Divisi Humas",
+    docTitle: "REKAPITULASI JADWAL LIPUTAN KEGIATAN DPRD",
     metaRows: [
       ["Periode Laporan", periodLabel],
-      ["Rubrik / Kategori", categoryLabel],
+      ["Kategori Kegiatan", categoryLabel],
       ["Tanggal Cetak", exportDateLabel],
-      ["Jumlah Publikasi", `${rows.length} berita terpublikasi`]
+      ["Jumlah Kegiatan", `${rows.length} agenda liputan`]
     ]
   });
 
-  pdf.drawSummaryRow([
-    { label: "TERPUBLIKASI", value: String(totalPublished) },
-    { label: "DALAM PROSES", value: String(inProgress) },
-    { label: "RASIO PUBLIKASI", value: `${pubRate}%` },
-    { label: "TOTAL AGENDA", value: String(totalAll) }
-  ]);
-
-  pdf.drawSectionHeading("I. Ringkasan Capaian Publikasi per Kategori");
+  pdf.drawSectionHeading("I. Ringkasan Jadwal Liputan per Kategori");
   const breakdownRows = breakdown.map((b, i) => {
-    const pct = b.totalAll > 0 ? Math.round((b.count / b.totalAll) * 100) : 0;
-    return [
-      String(i + 1),
-      b.kategori,
-      String(b.count),
-      String(b.totalAll),
-      `${pct}%`
-    ];
+    const pct = totalAll > 0 ? Math.round((b.count / totalAll) * 100) : 0;
+    return [String(i + 1), b.kategori, String(b.count), `${pct}%`];
   });
   if (breakdownRows.length > 0) {
     breakdownRows.push({
       isTotal: true,
-      cells: ["", "Total Keseluruhan", String(totalPublished), String(totalAll), `${pubRate}%`]
+      cells: ["", "Total Keseluruhan", String(totalAll), "100%"]
     });
   }
 
   pdf.drawTable({
     columns: [
       { label: "No", width: 0.6, align: "center" },
-      { label: "Rubrik / Kategori", width: 3.4, align: "left" },
-      { label: "Terpublikasi", width: 1.4, align: "right" },
-      { label: "Total Agenda", width: 1.4, align: "right" },
-      { label: "Capaian", width: 1.2, align: "right" }
+      { label: "Kategori Kegiatan", width: 4.4, align: "left" },
+      { label: "Jumlah Agenda", width: 1.5, align: "right" },
+      { label: "Proporsi", width: 1.2, align: "right" }
     ],
     rows: breakdownRows,
     emptyText: "Belum ada data kategori pada periode ini."
   });
 
-  pdf.drawSectionHeading("II. Daftar Rekapitulasi Berita Terpublikasi");
-  const articleRows = rows.map((r, i) => [
+  pdf.drawSectionHeading("II. Daftar Jadwal Liputan Kegiatan");
+  const scheduleRows = rows.map((r, i) => [
     String(i + 1),
-    r.publishedLabel || r.tanggalLabel || "-",
+    r.tanggalLabel || "-",
     `${r.judul}${r.lokasi ? ` (${r.lokasi})` : ""}`,
     r.kategori || "Umum",
-    r.penulis || "-",
-    r.editor || "-"
+    r.pic || "-"
   ]);
 
   pdf.drawTable({
     columns: [
       { label: "No", width: 0.5, align: "center" },
-      { label: "Tgl Publikasi", width: 1.4, align: "left" },
-      { label: "Judul Berita & Lokasi", width: 3.5, align: "left" },
-      { label: "Rubrik", width: 1.1, align: "left" },
-      { label: "Penulis", width: 1.3, align: "left" },
-      { label: "Editor", width: 1.2, align: "left" }
+      { label: "Tanggal & Jam", width: 1.8, align: "left" },
+      { label: "Judul Kegiatan & Lokasi", width: 3.9, align: "left" },
+      { label: "Kategori", width: 1.2, align: "left" },
+      { label: "Tim Peliput", width: 1.6, align: "left" }
     ],
-    rows: articleRows,
-    emptyText: "Belum ada berita berstatus Publikasi pada filter ini."
+    rows: scheduleRows,
+    emptyText: "Belum ada jadwal kegiatan pada filter ini."
   });
 
   pdf.drawSignature({

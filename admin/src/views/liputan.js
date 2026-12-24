@@ -1,53 +1,20 @@
-import { renderNewsComposerPage } from "../news-composer.js";
 import { filterAndRankByQuery } from "../fuzzy.js";
 import {
-  CATEGORY_PALETTE,
-  STAGE_STYLES,
-  ABSENSI_BADGE_STYLES,
   getCategoryStyle,
   icon,
   esc,
-  safeUrl,
   DAYS_ID,
-  MONTHS_ID,
   MONTHS_SHORT_ID,
-  parseISODate,
   formatDateFull,
   formatDateShort,
-  formatPublishedDate,
   formatWeekRange,
-  formatMonthKey,
-  formatCheckInTime,
-  getAvailableMonths,
   renderCategoryBadge,
-  renderStageBadge,
   renderPeliputStatusBadge,
-  renderInfoHint,
   ensureValidCategoryFilter,
   paginateRows,
   renderPaginationFooter,
-  getInitials,
-  computeInitials,
-  normalizeIndoPhone,
-  buildWhatsAppMessage,
-  buildPublicArticleUrl,
-  copyTextToClipboard,
-  findScheduleConflicts
+  copyTextToClipboard
 } from "../utils.js";
-import {
-  bindLiveErrorClear,
-  clearFormErrors,
-  setFieldError,
-  applyValidationErrors,
-  validateEmail,
-  validatePassword,
-  validateMeaningfulText,
-  validateDateISO,
-  validateTime24h,
-  validateOptionalUrl,
-  validateOptionalIndoPhone,
-  validatePhotoFile
-} from "../validation.js";
 import { CONSTANTS } from "../store.js";
 import {
   getGowaConfig,
@@ -57,28 +24,27 @@ import {
   buildDailyScheduleDigest
 } from "../gowa.js";
 
-const { STAGES, toISODate, getMondayOfWeek, addDays } = CONSTANTS;
+const { toISODate, getMondayOfWeek, addDays } = CONSTANTS;
 
 export function createLiputanViews(ctx) {
   const { store, state, dom } = ctx;
   const navigate = (...a) => ctx.navigate(...a);
   const preserveScroll = (...a) => (ctx.preserveScroll ? ctx.preserveScroll(...a) : a[0]?.());
-  const requestLeaveForm = (...a) => ctx.requestLeaveForm(...a);
   const setInlineNotice = (...a) => ctx.setInlineNotice(...a);
   const bindCommonItemButtons = (...a) => ctx.bindCommonItemButtons(...a);
-  const openDetailPage = (...a) => ctx.openDetailPage(...a);
   const openScheduleFormPage = (...a) => ctx.openScheduleFormPage(...a);
-  const openWhatsAppPage = (...a) => ctx.openWhatsAppPage(...a);
   const openRapatFormPage = (...a) => ctx.openRapatFormPage(...a);
   const attachSearchSuggestions = (...a) => ctx.attachSearchSuggestions(...a);
   const buildJadwalSuggestions = (...a) => ctx.buildJadwalSuggestions(...a);
-  const renderArsipBodyOnly = (...a) => ctx.renderArsipBodyOnly(...a);
 
   function renderDashboard() {
     const items = store.getItems();
-    const stats = store.getStats();
+    const meetings = store.getRapat();
+    const dewanCount = store.getDewan().length;
+    const peliputCount = store.getPeliput().length;
     const today = new Date();
     const todayISO = toISODate(today);
+    const upcomingCount = items.filter((it) => (it.tanggal || "") >= todayISO).length;
     const currentMonday = addDays(getMondayOfWeek(today), state.weekOffset * 7);
 
     const days = Array.from({ length: 7 }, (_, i) => {
@@ -110,22 +76,27 @@ export function createLiputanViews(ctx) {
       ? weekCategories.slice(0, 5)
       : store.getCategories().slice(0, 5);
 
-    const recentPipeline = [...items]
-      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-      .slice(0, 5);
+    const upcomingItems = [...items]
+      .sort((a, b) => {
+        const aUp = (a.tanggal || "") >= todayISO ? 0 : 1;
+        const bUp = (b.tanggal || "") >= todayISO ? 0 : 1;
+        if (aUp !== bUp) return aUp - bUp;
+        if (aUp === 0) return `${a.tanggal} ${a.waktu}`.localeCompare(`${b.tanggal} ${b.waktu}`);
+        return `${b.tanggal} ${b.waktu}`.localeCompare(`${a.tanggal} ${a.waktu}`);
+      })
+      .slice(0, 6);
 
     dom.main.innerHTML = `
       <div class="space-y-6">
-        <!-- Page Title Bar -->
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 class="text-xl font-semibold tracking-tight text-slate-900">Dashboard</h1>
             <p class="mt-0.5 text-[13px] text-slate-500">${esc(formatDateFull(todayISO))}</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button type="button" id="dash-write-news-btn" class="btn-secondary">
-              ${icon("edit", "w-4 h-4")}
-              <span>Tulis Berita</span>
+            <button type="button" id="dash-add-rapat-btn" class="btn-secondary">
+              ${icon("userCheck", "w-4 h-4")}
+              <span>Buat Agenda Rapat</span>
             </button>
             <button type="button" id="dash-add-btn" class="btn-primary">
               ${icon("plus", "w-4 h-4")}
@@ -136,33 +107,32 @@ export function createLiputanViews(ctx) {
 
         <section aria-label="Statistik Operasional" class="border border-slate-200 rounded-lg overflow-hidden bg-white">
           <div class="grid grid-cols-2 xl:grid-cols-4" data-motion-stagger>
-            <button type="button" data-kpi-nav="jadwal" data-kpi-status="Terjadwal" class="px-5 py-4 text-left hover:bg-slate-50 transition-colors border-b border-r xl:border-b-0 border-slate-200">
-              <div class="text-xs font-medium text-slate-500">Terjadwal</div>
-              <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums" data-motion-count="${stats.terjadwal}">${stats.terjadwal}</div>
-              <p class="mt-1.5 text-xs text-slate-500">Menunggu publikasi</p>
+            <button type="button" data-kpi-nav="jadwal" data-kpi-scope="mendatang" class="px-5 py-4 text-left hover:bg-slate-50 transition-colors border-b border-r xl:border-b-0 border-slate-200">
+              <div class="text-xs font-medium text-slate-500">Jadwal Mendatang</div>
+              <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums" data-motion-count="${upcomingCount}">${upcomingCount}</div>
+              <p class="mt-1.5 text-xs text-slate-500">Agenda aktif &amp; hari ini</p>
             </button>
 
-            <button type="button" data-kpi-nav="arsip" class="px-5 py-4 text-left hover:bg-slate-50 transition-colors border-b xl:border-b-0 xl:border-r border-slate-200">
-              <div class="text-xs font-medium text-slate-500">Berita Terbit</div>
-              <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums" data-motion-count="${stats.publikasi}">${stats.publikasi}</div>
-              <p class="mt-1.5 text-xs text-slate-500">Tayang di portal</p>
+            <button type="button" data-kpi-nav="jadwal" class="px-5 py-4 text-left hover:bg-slate-50 transition-colors border-b xl:border-b-0 xl:border-r border-slate-200">
+              <div class="text-xs font-medium text-slate-500">Total Jadwal Liputan</div>
+              <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums" data-motion-count="${items.length}">${items.length}</div>
+              <p class="mt-1.5 text-xs text-slate-500">Tercatat di sistem</p>
             </button>
 
-            <button type="button" data-kpi-nav="produksi" class="px-5 py-4 text-left hover:bg-slate-50 transition-colors border-r border-slate-200">
-              <div class="text-xs font-medium text-slate-500">Total Agenda</div>
-              <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums" data-motion-count="${stats.total}">${stats.total}</div>
-              <p class="mt-1.5 text-xs text-slate-500 tabular-nums">${stats.total > 0 ? Math.round((stats.publikasi / stats.total) * 100) : 0}% terpublikasi</p>
+            <button type="button" data-kpi-nav="dewan" class="px-5 py-4 text-left hover:bg-slate-50 transition-colors border-r border-slate-200">
+              <div class="text-xs font-medium text-slate-500">Agenda Rapat &amp; Absensi</div>
+              <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums" data-motion-count="${meetings.length}">${meetings.length}</div>
+              <p class="mt-1.5 text-xs text-slate-500 tabular-nums">${dewanCount} anggota DPRD</p>
             </button>
 
-            <button type="button" data-kpi-nav="dewan" class="px-5 py-4 text-left hover:bg-slate-50 transition-colors">
-              <div class="text-xs font-medium text-slate-500">Agenda Rapat Dewan</div>
-              <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums" data-motion-count="${store.getRapat().length}">${store.getRapat().length}</div>
-              <p class="mt-1.5 text-xs text-slate-500 tabular-nums">${store.getDewan().length} anggota terdaftar</p>
+            <button type="button" data-kpi-nav="peliput" class="px-5 py-4 text-left hover:bg-slate-50 transition-colors">
+              <div class="text-xs font-medium text-slate-500">Tim Peliput Humas</div>
+              <div class="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em] text-slate-900 tabular-nums" data-motion-count="${peliputCount}">${peliputCount}</div>
+              <p class="mt-1.5 text-xs text-slate-500">Siap ditugaskan</p>
             </button>
           </div>
         </section>
 
-        <!-- Interactive Weekly Calendar (Senin - Minggu) -->
         <section aria-label="Kalender Mingguan Interaktif" class="bg-white border border-slate-300 rounded-lg shadow-panel overflow-hidden">
           <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -254,6 +224,7 @@ export function createLiputanViews(ctx) {
                     </div>
                   ` : day.items.map((item) => {
                     const cStyle = getCategoryStyle(item.kategori);
+                    const linked = store.findLinkedRapatForItem(item);
                     return `
                       <button
                         type="button"
@@ -265,7 +236,7 @@ export function createLiputanViews(ctx) {
                             <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color:${cStyle.dot}" aria-hidden="true"></span>
                             ${esc(item.waktu)}
                           </span>
-                          <span class="text-[11px] font-medium text-slate-500 shrink-0">${esc(item.status)}</span>
+                          ${linked ? `<span class="text-[10.5px] font-semibold text-emerald-800 shrink-0">Absensi</span>` : ""}
                         </div>
                         <div class="mt-1 text-xs font-medium leading-snug line-clamp-2 text-slate-900">${esc(item.judul)}</div>
                         <div class="mt-1.5 text-[11px] text-slate-500 truncate">${esc(item.pic)}</div>
@@ -278,32 +249,31 @@ export function createLiputanViews(ctx) {
           </div>
         </section>
 
-        <!-- Ringkasan Alur Produksi Terbaru -->
-        <section aria-label="Ringkasan Alur Produksi Terbaru" class="bg-white border border-slate-300 rounded-lg shadow-panel overflow-hidden">
+        <section aria-label="Agenda Liputan & Kehadiran Terdekat" class="bg-white border border-slate-300 rounded-lg shadow-panel overflow-hidden">
           <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <h2 class="text-sm font-semibold text-slate-900">Alur Produksi Terbaru</h2>
-            <button type="button" id="dash-to-produksi" class="btn-ghost text-xs self-start sm:self-auto">
-              <span>Lihat semua</span>
+            <h2 class="text-sm font-semibold text-slate-900">Agenda Liputan &amp; Daftar Hadir Terdekat</h2>
+            <button type="button" id="dash-to-jadwal" class="btn-ghost text-xs self-start sm:self-auto">
+              <span>Lihat semua jadwal</span>
               ${icon("arrowRight", "w-3.5 h-3.5")}
             </button>
           </div>
 
-          ${recentPipeline.length === 0 ? `
+          ${upcomingItems.length === 0 ? `
             <div class="p-8 text-center text-[13px] text-slate-500">
-              Belum ada kegiatan tercatat.
+              Belum ada jadwal liputan tercatat.
             </div>
           ` : `
             <div class="divide-y divide-slate-200">
-              ${recentPipeline.map((item) => {
-                const canAdvance = item.status !== "Publikasi";
-                const nextStage = canAdvance ? STAGES[STAGES.indexOf(item.status) + 1] : null;
+              ${upcomingItems.map((item) => {
+                const linked = store.findLinkedRapatForItem(item);
+                const attSum = linked ? store.getAttendanceSummary(linked.id) : null;
                 return `
                   <div class="px-4 sm:px-5 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors">
                     <div class="min-w-0 flex-1">
                       <div class="flex flex-wrap items-center gap-2">
                         ${renderCategoryBadge(item.kategori)}
-                        ${renderStageBadge(item.status)}
-                        ${item.status === "Terjadwal" ? renderPeliputStatusBadge(item.peliputStatus) : ""}
+                        ${renderPeliputStatusBadge(item.peliputStatus)}
+                        ${linked ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">Hadir ${attSum.hadir}/${attSum.total}</span>` : ""}
                         <span class="text-xs text-slate-500 tabular-nums">${esc(formatDateShort(item.tanggal))} · ${esc(item.waktu)} WIB</span>
                       </div>
                       <button type="button" data-open-detail="${esc(item.id)}" class="mt-1.5 block text-left text-[13.5px] font-medium text-slate-900 hover:underline transition-colors truncate max-w-full">
@@ -315,23 +285,24 @@ export function createLiputanViews(ctx) {
                       </div>
                     </div>
 
-                    <div class="flex items-center gap-1.5 shrink-0">
-                      ${item.status === "Terjadwal" ? `
-                        <button type="button" data-open-wa="${esc(item.id)}" class="btn-secondary text-xs py-1 px-2.5 min-h-[30px]" title="Kirim Info WhatsApp">
-                          ${icon("message", "w-3.5 h-3.5 text-emerald-700")}
-                          <span>Info WA</span>
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button type="button" data-open-wa="${esc(item.id)}" class="btn-secondary text-xs py-1 px-2.5 min-h-[30px]" title="Kirim Info WhatsApp">
+                        ${icon("message", "w-3.5 h-3.5 text-emerald-700")}
+                        <span>Info WA</span>
+                      </button>
+                      ${linked ? `
+                        <button type="button" data-open-attendance="${esc(linked.id)}" class="btn-primary text-xs py-1 px-2.5 min-h-[30px]">
+                          ${icon("userCheck", "w-3.5 h-3.5")}
+                          <span>Daftar Hadir</span>
                         </button>
-                        <button type="button" data-open-composer="${esc(item.id)}" class="btn-primary text-xs py-1 px-2.5 min-h-[30px]">
-                          ${icon("edit", "w-3.5 h-3.5")}
-                          <span>Tulis Berita</span>
+                        <button type="button" data-download-meeting-pdf="${esc(linked.id)}" class="btn-secondary text-xs py-1 px-2.5 min-h-[30px]" title="Unduh PDF Daftar Hadir">
+                          ${icon("fileText", "w-3.5 h-3.5")}
+                          <span>PDF</span>
                         </button>
                       ` : `
-                        <button type="button" data-open-composer="${esc(item.id)}" class="btn-secondary text-xs py-1 px-2.5 min-h-[30px]">
-                          ${icon("edit", "w-3.5 h-3.5")}
-                          <span>Sunting</span>
-                        </button>
-                        <button type="button" data-open-preview="${esc(item.id)}" class="btn-secondary text-xs py-1 px-2.5 min-h-[30px]">
-                          <span>Pratinjau</span>
+                        <button type="button" data-activate-attendance="${esc(item.id)}" class="btn-secondary text-xs py-1 px-2.5 min-h-[30px]">
+                          ${icon("userPlus", "w-3.5 h-3.5")}
+                          <span>Aktifkan Absensi</span>
                         </button>
                       `}
                     </div>
@@ -344,14 +315,14 @@ export function createLiputanViews(ctx) {
       </div>
     `;
 
-    dom.main.querySelector("#dash-write-news-btn")?.addEventListener("click", () => openNewsComposer(null));
+    dom.main.querySelector("#dash-add-rapat-btn")?.addEventListener("click", () => openRapatFormPage());
     dom.main.querySelector("#dash-add-btn")?.addEventListener("click", () => openScheduleFormPage());
-    dom.main.querySelector("#dash-to-produksi")?.addEventListener("click", () => navigate("produksi"));
+    dom.main.querySelector("#dash-to-jadwal")?.addEventListener("click", () => navigate("jadwal"));
     dom.main.querySelectorAll("[data-kpi-nav]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const target = btn.getAttribute("data-kpi-nav");
-        const st = btn.getAttribute("data-kpi-status");
-        navigate(target, st ? { status: st } : {});
+        const sc = btn.getAttribute("data-kpi-scope");
+        navigate(target, sc ? { scope: sc } : {});
       });
     });
     dom.main.querySelector("#cal-prev-week")?.addEventListener("click", () => {
@@ -438,7 +409,7 @@ export function createLiputanViews(ctx) {
       const btn = ev.currentTarget;
       const now = new Date();
       const nowMin = now.getHours() * 60 + now.getMinutes();
-      const todayScheduled = store.getItems().filter((it) => it.status === "Terjadwal" && it.tanggal === todayISO);
+      const todayScheduled = store.getItems().filter((it) => it.tanggal === todayISO);
       const parseMin = (w) => {
         const m = String(w || "").match(/^(\d{1,2}):(\d{2})/);
         return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
@@ -507,7 +478,7 @@ export function createLiputanViews(ctx) {
         } catch (err) {
           if (digestStatusEl) {
             digestStatusEl.className = "rounded-md border px-3 py-2 text-xs font-medium bg-red-50 border-red-300 text-red-900";
-            digestStatusEl.textContent = err?.message || "Gagal mengirim pengingat via GOWA.";
+            digestStatusEl.textContent = err?.message || "Gagal mengirim pengingat WA.";
           }
         } finally {
           btn.disabled = false;
@@ -520,7 +491,7 @@ export function createLiputanViews(ctx) {
         if (digestStatusEl) {
           digestStatusEl.className = "rounded-md border px-3 py-2 text-xs font-medium bg-emerald-50 border-emerald-200 text-emerald-900";
           digestStatusEl.textContent = copied
-            ? `Teks pengingat untuk ${due.length} jadwal hari ini disiapkan & disalin. Klik "Buka WA" atau aktifkan GOWA di Pengaturan.`
+            ? `Teks pengingat untuk ${due.length} jadwal hari ini disiapkan & disalin. Klik "Buka WA".`
             : `Teks pengingat untuk ${due.length} jadwal hari ini siap dikirim di kotak teks di atas.`;
         }
       }
@@ -529,21 +500,15 @@ export function createLiputanViews(ctx) {
     bindCommonItemButtons(dom.main);
   }
 
-  
   function getFilteredJadwalItems() {
     const q = state.jadwal.search.trim();
     const todayIso = toISODate(new Date());
     const scope = state.jadwal.scope || "semua";
     const base = store.getItems()
       .filter((item) => {
-        if (scope === "mendatang") {
-          if (item.status === "Publikasi") return false;
-          if ((item.tanggal || "") < todayIso) return false;
-        } else if (scope === "riwayat") {
-          if (item.status !== "Publikasi" && (item.tanggal || "") >= todayIso) return false;
-        }
+        if (scope === "mendatang" && (item.tanggal || "") < todayIso) return false;
+        if (scope === "riwayat" && (item.tanggal || "") >= todayIso) return false;
         if (state.jadwal.category !== "Semua" && item.kategori.toLowerCase() !== state.jadwal.category.toLowerCase()) return false;
-        if (state.jadwal.status !== "Semua" && item.status !== state.jadwal.status) return false;
         return true;
       })
       .sort((a, b) => {
@@ -559,14 +524,14 @@ export function createLiputanViews(ctx) {
     if (!q) return base;
     return filterAndRankByQuery(base, q, (item) => ({
       primary: item.judul,
-      secondary: `${item.kategori} ${item.lokasi} ${item.pic} ${item.penulis || ""} ${item.dresscode || ""} ${item.catatan}`
+      secondary: `${item.kategori} ${item.lokasi} ${item.pic} ${item.dresscode || ""} ${item.catatan}`
     }));
   }
 
   function renderJadwal() {
     const allItems = store.getItems();
     const todayIso = toISODate(new Date());
-    const upcomingCount = allItems.filter((it) => it.status !== "Publikasi" && (it.tanggal || "") >= todayIso).length;
+    const upcomingCount = allItems.filter((it) => (it.tanggal || "") >= todayIso).length;
     const historyCount = allItems.length - upcomingCount;
     const categories = store.getCategories();
     state.jadwal.category = ensureValidCategoryFilter(state.jadwal.category, categories);
@@ -575,12 +540,12 @@ export function createLiputanViews(ctx) {
       <div class="space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 class="text-xl font-semibold tracking-tight text-slate-900">Jadwal Liputan</h1>
+            <h1 class="text-xl font-semibold tracking-tight text-slate-900">Jadwal Liputan &amp; Agenda</h1>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button type="button" id="jadwal-to-publikasi" class="btn-secondary">
-              ${icon("archive", "w-4 h-4")}
-              <span>Lihat Semua Publikasi</span>
+            <button type="button" id="jadwal-to-dewan" class="btn-secondary">
+              ${icon("userCheck", "w-4 h-4")}
+              <span>Kehadiran Dewan</span>
             </button>
             <button type="button" id="jadwal-to-peliput" class="btn-secondary">
               ${icon("users", "w-4 h-4")}
@@ -601,12 +566,12 @@ export function createLiputanViews(ctx) {
             Mendatang (${upcomingCount})
           </button>
           <button type="button" data-jadwal-scope="riwayat" class="pill-chip ${state.jadwal.scope === "riwayat" ? "is-active" : ""}">
-            Riwayat / Terbit (${historyCount})
+            Riwayat (${historyCount})
           </button>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
-          <div class="relative md:col-span-6">
+          <div class="relative md:col-span-8">
             ${icon("search", "w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none")}
             <input
               id="jadwal-search-input"
@@ -616,18 +581,11 @@ export function createLiputanViews(ctx) {
               class="field-input pl-9"
             />
           </div>
-          <div class="md:col-span-3">
+          <div class="md:col-span-4">
             <label for="jadwal-category-filter" class="sr-only">Filter Kategori</label>
             <select id="jadwal-category-filter" class="field-input">
               <option value="Semua" ${state.jadwal.category === "Semua" ? "selected" : ""}>Semua Kategori</option>
               ${categories.map((cat) => `<option value="${esc(cat)}" ${state.jadwal.category === cat ? "selected" : ""}>${esc(cat)}</option>`).join("")}
-            </select>
-          </div>
-          <div class="md:col-span-3">
-            <label for="jadwal-status-filter" class="sr-only">Filter Tahap</label>
-            <select id="jadwal-status-filter" class="field-input">
-              <option value="Semua" ${state.jadwal.status === "Semua" ? "selected" : ""}>Semua Tahap</option>
-              ${STAGES.map((stg) => `<option value="${esc(stg)}" ${state.jadwal.status === stg ? "selected" : ""}>${esc(stg)}</option>`).join("")}
             </select>
           </div>
         </div>
@@ -637,11 +595,7 @@ export function createLiputanViews(ctx) {
     `;
 
     dom.main.querySelector("#jadwal-add-btn")?.addEventListener("click", () => openScheduleFormPage());
-    dom.main.querySelector("#jadwal-to-publikasi")?.addEventListener("click", () => {
-      state.arsip.statusFilter = "Publikasi";
-      state.arsip.page = 1;
-      navigate("arsip");
-    });
+    dom.main.querySelector("#jadwal-to-dewan")?.addEventListener("click", () => navigate("dewan"));
     dom.main.querySelector("#jadwal-to-peliput")?.addEventListener("click", () => navigate("peliput"));
     dom.main.querySelectorAll("[data-jadwal-scope]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -662,7 +616,7 @@ export function createLiputanViews(ctx) {
     if (jadwalSearchEl) {
       attachSearchSuggestions(jadwalSearchEl, {
         scopeLabel: "Saran Jadwal Liputan",
-        getSuggestions: (q) => buildJadwalSuggestions(q, { onlyPublished: false }),
+        getSuggestions: (q) => buildJadwalSuggestions(q),
         onSelect: (item) => {
           state.jadwal.search = item.value;
           state.jadwal.page = 1;
@@ -673,12 +627,6 @@ export function createLiputanViews(ctx) {
     }
     dom.main.querySelector("#jadwal-category-filter")?.addEventListener("change", (e) => {
       state.jadwal.category = e.target.value;
-      state.jadwal.page = 1;
-      state.jadwal.confirmDeleteId = null;
-      renderJadwalListOnly();
-    });
-    dom.main.querySelector("#jadwal-status-filter")?.addEventListener("change", (e) => {
-      state.jadwal.status = e.target.value;
       state.jadwal.page = 1;
       state.jadwal.confirmDeleteId = null;
       renderJadwalListOnly();
@@ -694,7 +642,7 @@ export function createLiputanViews(ctx) {
     const filtered = getFilteredJadwalItems();
 
     if (filtered.length === 0) {
-      const hasFilter = state.jadwal.search.trim() || state.jadwal.category !== "Semua" || state.jadwal.status !== "Semua";
+      const hasFilter = state.jadwal.search.trim() || state.jadwal.category !== "Semua";
       container.innerHTML = `
         <div class="border border-slate-300 rounded-lg bg-white shadow-panel px-6 py-12 text-center">
           <div class="w-9 h-9 rounded-md border border-slate-200 bg-slate-50 text-slate-500 mx-auto flex items-center justify-center">
@@ -711,7 +659,7 @@ export function createLiputanViews(ctx) {
         </div>
       `;
       container.querySelector("#jadwal-reset-filters")?.addEventListener("click", () => {
-        state.jadwal = { ...state.jadwal, search: "", category: "Semua", status: "Semua", page: 1, confirmDeleteId: null };
+        state.jadwal = { ...state.jadwal, search: "", category: "Semua", page: 1, confirmDeleteId: null };
         renderJadwal();
       });
       container.querySelector("#jadwal-empty-add")?.addEventListener("click", () => openScheduleFormPage());
@@ -721,7 +669,7 @@ export function createLiputanViews(ctx) {
     const pg = paginateRows(filtered, state.jadwal.page, state.jadwal.pageSize);
     state.jadwal.page = pg.page;
 
-    const renderCardFooter = (item) => {
+    const renderCardFooter = (item, linked) => {
       if (state.jadwal.confirmDeleteId === item.id) {
         return `
           <div class="w-full flex items-center justify-between gap-2">
@@ -736,22 +684,23 @@ export function createLiputanViews(ctx) {
 
       return `
         <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-          ${item.status === "Terjadwal" ? `
-            <button type="button" data-open-wa="${esc(item.id)}" class="inline-flex items-center gap-1 px-2.5 py-1 min-h-[30px] rounded-md text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition-colors" title="Kirim Info Penugasan WhatsApp">
-              ${icon("message", "w-3.5 h-3.5")}
-              <span>Info WA</span>
+          <button type="button" data-open-wa="${esc(item.id)}" class="inline-flex items-center gap-1 px-2.5 py-1 min-h-[30px] rounded-md text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition-colors" title="Kirim Info Penugasan WhatsApp">
+            ${icon("message", "w-3.5 h-3.5")}
+            <span>Info WA</span>
+          </button>
+          ${linked ? `
+            <button type="button" data-open-attendance="${esc(linked.id)}" class="btn-secondary text-xs py-1 px-2.5 min-h-[30px]">
+              ${icon("userCheck", "w-3.5 h-3.5")}
+              <span>Hadir</span>
             </button>
-            <button type="button" data-open-composer="${esc(item.id)}" class="btn-secondary text-xs py-1 px-2.5 min-h-[30px]">
-              ${icon("edit", "w-3.5 h-3.5")}
-              <span>Tulis Berita</span>
+            <button type="button" data-download-meeting-pdf="${esc(linked.id)}" class="btn-ghost text-xs py-1 px-2 min-h-[30px]" title="Unduh Daftar Hadir PDF">
+              ${icon("fileText", "w-3.5 h-3.5")}
+              <span>PDF</span>
             </button>
           ` : `
-            <button type="button" data-open-composer="${esc(item.id)}" class="btn-secondary text-xs py-1 px-2.5 min-h-[30px]">
-              ${icon("edit", "w-3.5 h-3.5")}
-              <span>Sunting</span>
-            </button>
-            <button type="button" data-open-preview="${esc(item.id)}" class="btn-ghost text-xs py-1 px-2 min-h-[30px]">
-              <span>Pratinjau</span>
+            <button type="button" data-activate-attendance="${esc(item.id)}" class="btn-secondary text-xs py-1 px-2.5 min-h-[30px]" title="Aktifkan daftar hadir anggota DPRD untuk agenda ini">
+              ${icon("userPlus", "w-3.5 h-3.5")}
+              <span>+ Absensi</span>
             </button>
           `}
         </div>
@@ -772,6 +721,8 @@ export function createLiputanViews(ctx) {
           ${pg.slice.map((item) => {
             const cStyle = getCategoryStyle(item.kategori);
             const isConfirmDel = state.jadwal.confirmDeleteId === item.id;
+            const linked = store.findLinkedRapatForItem(item);
+            const attSum = linked ? store.getAttendanceSummary(linked.id) : null;
             return `
               <article class="card-elevate rounded-xl border ${isConfirmDel ? "border-red-300 bg-red-50/40" : "border-slate-200 bg-white"} overflow-hidden flex flex-col justify-between transition-colors">
                 <div>
@@ -780,30 +731,28 @@ export function createLiputanViews(ctx) {
                     <div class="flex flex-wrap items-center justify-between gap-2">
                       <div class="flex flex-wrap items-center gap-1.5 min-w-0">
                         ${renderCategoryBadge(item.kategori)}
-                        ${item.status === "Terjadwal" ? renderPeliputStatusBadge(item.peliputStatus) : ""}
+                        ${renderPeliputStatusBadge(item.peliputStatus)}
                       </div>
-                      <div class="flex items-center gap-1.5 shrink-0">
-                        ${item.status === "Terjadwal" ? `
-                          <button
-                            type="button"
-                            data-toggle-publik="${esc(item.id)}"
-                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold border transition-colors ${
-                              item.tampilPublik !== false
-                                ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                                : "border-slate-300 bg-slate-100 text-slate-600 hover:bg-slate-200"
-                            }"
-                          >
-                            <span class="w-1.5 h-1.5 rounded-full ${item.tampilPublik !== false ? "bg-emerald-600" : "bg-slate-400"}"></span>
-                            <span>${item.tampilPublik !== false ? "Publik" : "Internal"}</span>
-                          </button>
-                        ` : ""}
-                        ${renderStageBadge(item.status)}
-                      </div>
+                      <button
+                        type="button"
+                        data-toggle-publik="${esc(item.id)}"
+                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border transition-colors shrink-0 ${
+                          item.tampilPublik !== false
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                            : "border-slate-300 bg-slate-100 text-slate-600 hover:bg-slate-200"
+                        }"
+                      >
+                        <span class="w-1.5 h-1.5 rounded-full ${item.tampilPublik !== false ? "bg-emerald-600" : "bg-slate-400"}"></span>
+                        <span>${item.tampilPublik !== false ? "Publik" : "Internal"}</span>
+                      </button>
                     </div>
 
-                    <div class="flex items-center gap-1.5 text-xs font-semibold text-parliament-900 tabular-nums">
-                      ${icon("clock", "w-3.5 h-3.5 text-slate-500 shrink-0")}
-                      <span>${esc(formatDateShort(item.tanggal))} · ${esc(item.waktu)} WIB</span>
+                    <div class="flex items-center justify-between gap-2 text-xs font-semibold text-parliament-900 tabular-nums">
+                      <span class="inline-flex items-center gap-1.5">
+                        ${icon("clock", "w-3.5 h-3.5 text-slate-500 shrink-0")}
+                        <span>${esc(formatDateShort(item.tanggal))} · ${esc(item.waktu)} WIB</span>
+                      </span>
+                      ${linked ? `<span class="text-[11px] font-semibold text-emerald-700 shrink-0">Hadir ${attSum.hadir}/${attSum.total}</span>` : ""}
                     </div>
 
                     <button type="button" data-open-detail="${esc(item.id)}" class="block w-full text-left text-[14.5px] font-bold text-parliament-900 hover:text-parliament-700 hover:underline leading-snug line-clamp-2">
@@ -830,7 +779,7 @@ export function createLiputanViews(ctx) {
                 </div>
 
                 <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
-                  ${renderCardFooter(item)}
+                  ${renderCardFooter(item, linked)}
                 </div>
               </article>
             `;
@@ -857,7 +806,6 @@ export function createLiputanViews(ctx) {
       });
     });
 
-    // Inline delete confirmation bindings (zero modal popup)
     container.querySelectorAll("[data-ask-delete-item]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.jadwal.confirmDeleteId = btn.getAttribute("data-ask-delete-item");
@@ -880,7 +828,6 @@ export function createLiputanViews(ctx) {
       });
     });
 
-    // Pagination bindings
     container.querySelector("#jadwal-prev-page")?.addEventListener("click", () => {
       state.jadwal.page = Math.max(1, state.jadwal.page - 1);
       renderJadwalListOnly();
@@ -890,427 +837,17 @@ export function createLiputanViews(ctx) {
       renderJadwalListOnly();
     });
     container.querySelector("#jadwal-page-size")?.addEventListener("change", (e) => {
-      state.jadwal.pageSize = Number(e.target.value) || 10;
+      state.jadwal.pageSize = Number(e.target.value) || 9;
       state.jadwal.page = 1;
       renderJadwalListOnly();
-    });
-
-    container.querySelectorAll("[data-unpublish-id]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const id = btn.getAttribute("data-unpublish-id");
-        if (!id) return;
-        store.moveStage(id, "Terjadwal");
-      });
-    });
-    container.querySelectorAll("[data-arsip-ask-del]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.arsip.confirmDeleteId = btn.getAttribute("data-arsip-ask-del");
-        renderArsipBodyOnly();
-      });
-    });
-    container.querySelectorAll("[data-arsip-cancel-del]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.arsip.confirmDeleteId = null;
-        renderArsipBodyOnly();
-      });
-    });
-    container.querySelectorAll("[data-arsip-confirm-del]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const id = btn.getAttribute("data-arsip-confirm-del");
-        state.arsip.confirmDeleteId = null;
-        store.deleteItem(id);
-      });
     });
 
     bindCommonItemButtons(container);
   }
 
-  
-  function renderProduksi() {
-    const allItems = store.getItems();
-    const categories = store.getCategories();
-    state.produksi.category = ensureValidCategoryFilter(state.produksi.category, categories);
-
-    dom.main.innerHTML = `
-      <div class="space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h1 class="text-xl font-semibold tracking-tight text-slate-900">Produksi Konten</h1>
-          </div>
-          <button type="button" id="kanban-add-btn" class="btn-primary shrink-0">
-            ${icon("plus", "w-4 h-4")}
-            <span>Tambah Jadwal</span>
-          </button>
-        </div>
-
-        <!-- Inline Filter Toolbar -->
-        <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
-          <div class="relative md:col-span-6">
-            ${icon("search", "w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none")}
-            <input
-              id="kanban-search-input"
-              type="text"
-              value="${esc(state.produksi.search)}"
-              placeholder="Cari kegiatan, peliput, atau lokasi..."
-              class="field-input pl-9"
-            />
-          </div>
-          <div class="md:col-span-4">
-            <label for="kanban-category-filter" class="sr-only">Filter Kategori</label>
-            <select id="kanban-category-filter" class="field-input">
-              <option value="Semua" ${state.produksi.category === "Semua" ? "selected" : ""}>Semua Kategori (${allItems.length})</option>
-              ${categories.map((cat) => {
-                const cnt = allItems.filter((i) => i.kategori.toLowerCase() === cat.toLowerCase()).length;
-                return `<option value="${esc(cat)}" ${state.produksi.category === cat ? "selected" : ""}>${esc(cat)} (${cnt})</option>`;
-              }).join("")}
-            </select>
-          </div>
-          <div id="kanban-active-count" class="md:col-span-2 text-xs text-slate-500 md:text-right tabular-nums"></div>
-        </div>
-
-        <!-- 2-Column Kanban Board -->
-        <div id="kanban-board-container"></div>
-      </div>
-    `;
-
-    dom.main.querySelector("#kanban-add-btn")?.addEventListener("click", () => openScheduleFormPage());
-    const searchInput = dom.main.querySelector("#kanban-search-input");
-    searchInput?.addEventListener("input", (e) => {
-      if (e.target.value.length > 120) e.target.value = e.target.value.slice(0, 120);
-      state.produksi.search = e.target.value;
-      renderProduksiBoardOnly();
-    });
-    if (searchInput) {
-      attachSearchSuggestions(searchInput, {
-        scopeLabel: "Saran Produksi & Jadwal Liputan",
-        getSuggestions: (q) => buildJadwalSuggestions(q, { onlyPublished: false }),
-        onSelect: (item) => {
-          state.produksi.search = item.value;
-          renderProduksiBoardOnly();
-        }
-      });
-    }
-    dom.main.querySelector("#kanban-category-filter")?.addEventListener("change", (e) => {
-      state.produksi.category = e.target.value;
-      renderProduksiBoardOnly();
-    });
-
-    renderProduksiBoardOnly();
-  }
-
-  function renderProduksiBoardOnly() {
-    const boardContainer = document.getElementById("kanban-board-container");
-    if (!boardContainer) return;
-
-    const allItems = store.getItems();
-    const q = state.produksi.search.trim();
-    const byCat = allItems.filter((item) =>
-      state.produksi.category === "Semua" || item.kategori.toLowerCase() === state.produksi.category.toLowerCase()
-    );
-    const filtered = q
-      ? filterAndRankByQuery(byCat, q, (item) => ({
-          primary: item.judul,
-          secondary: `${item.kategori} ${item.lokasi} ${item.pic} ${item.dresscode || ""}`
-        }))
-      : byCat;
-
-    const countEl = document.getElementById("kanban-active-count");
-    if (countEl) {
-      countEl.innerHTML = `<strong class="text-parliament-900">${filtered.length}</strong> kartu aktif`;
-    }
-
-    boardContainer.innerHTML = `
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-        ${STAGES.map((stage) => {
-          const stageItems = filtered
-            .filter((it) => it.status === stage)
-            .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-          const sStyle = STAGE_STYLES[stage];
-          const isPublikasi = stage === "Publikasi";
-
-          return `
-            <section
-              class="kanban-lane"
-              data-kanban-lane="${esc(stage)}"
-              aria-label="Kolom tahap ${esc(stage)}"
-            >
-              <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
-                <div class="flex items-center gap-2 min-w-0">
-                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${sStyle.dot}" aria-hidden="true"></span>
-                  <h2 class="text-sm font-semibold text-slate-900 truncate">${esc(stage)}</h2>
-                </div>
-                <span class="tabular-nums text-xs font-semibold text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-full shrink-0">
-                  ${stageItems.length}
-                </span>
-              </div>
-
-              <div class="kanban-lane-body">
-                ${stageItems.length === 0 ? `
-                  <div class="rounded-md border border-dashed border-slate-300/80 bg-white/50 p-6 text-center text-xs text-slate-500">
-                    Belum ada agenda pada tahap ${esc(stage)}.
-                  </div>
-                ` : stageItems.map((item) => {
-                  const pulseClass = state.produksi.justPublishedId === item.id ? "just-published" : "";
-                  return `
-                    <article
-                      class="kanban-card ${pulseClass} overflow-hidden"
-                      draggable="true"
-                      data-card-id="${esc(item.id)}"
-                    >
-                      ${item.thumbnailUrl ? `
-                        <button
-                          type="button"
-                          data-open-detail="${esc(item.id)}"
-                          class="mb-2.5 block w-full aspect-[16/9] rounded-md overflow-hidden border border-slate-200 bg-slate-100"
-                          title="Lihat detail kegiatan"
-                        >
-                          <img src="${esc(safeUrl(item.thumbnailUrl))}" alt="${esc(item.judul)}" loading="lazy" class="w-full h-full object-cover" />
-                        </button>
-                      ` : ""}
-
-                      <div class="flex items-center justify-between gap-2 min-w-0">
-                        <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-                          <div class="min-w-0 truncate">${renderCategoryBadge(item.kategori)}</div>
-                          ${!isPublikasi ? renderPeliputStatusBadge(item.peliputStatus) : ""}
-                          ${isPublikasi && !item.thumbnailUrl ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-300 shrink-0">Perlu Foto</span>` : ""}
-                        </div>
-                        <span class="text-[11px] text-slate-500 tabular-nums shrink-0">${esc(formatDateShort(item.tanggal))} · ${esc(item.waktu)} WIB</span>
-                      </div>
-
-                      <button
-                        type="button"
-                        data-open-detail="${esc(item.id)}"
-                        class="mt-2 block w-full text-left text-[14px] font-semibold text-slate-900 hover:text-parliament-900 hover:underline leading-snug line-clamp-2"
-                      >
-                        ${esc(item.judul)}
-                      </button>
-
-                      <div class="mt-2 space-y-1 text-xs text-slate-500">
-                        <div class="flex items-center gap-1.5 min-w-0">
-                          ${icon("users", "w-3.5 h-3.5 text-slate-400 shrink-0")}
-                          <span class="truncate">${esc(item.pic)}</span>
-                        </div>
-                        <div class="flex items-center gap-1.5 min-w-0">
-                          ${icon("mapPin", "w-3.5 h-3.5 text-slate-400 shrink-0")}
-                          <span class="truncate">${esc(item.lokasi)}</span>
-                        </div>
-                        ${item.dresscode ? `
-                          <div class="flex items-center gap-1.5 min-w-0 text-slate-700 font-medium">
-                            ${icon("shirt", "w-3.5 h-3.5 text-slate-500 shrink-0")}
-                            <span class="truncate">${esc(item.dresscode)}</span>
-                          </div>
-                        ` : ""}
-                      </div>
-
-                      <div class="mt-3 pt-2.5 border-t border-slate-100 space-y-2">
-                        <div class="flex items-center justify-between gap-1.5">
-                          <div class="flex items-center gap-1 min-w-0">
-                            ${!isPublikasi ? `
-                              <button
-                                type="button"
-                                data-open-wa="${esc(item.id)}"
-                                class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11.5px] font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors"
-                                title="Kirim Info Penugasan WhatsApp"
-                              >
-                                ${icon("message", "w-3.5 h-3.5 shrink-0")}
-                                <span>Info WA</span>
-                              </button>
-                            ` : `
-                              <button
-                                type="button"
-                                data-copy-public-link="${esc(item.id)}"
-                                class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11.5px] font-medium text-parliament-900 hover:bg-slate-100 transition-colors"
-                                title="Salin tautan Portal Publik"
-                              >
-                                ${icon("link", "w-3.5 h-3.5 shrink-0")}
-                                <span>Salin Link</span>
-                              </button>
-                            `}
-                          </div>
-                          <button
-                            type="button"
-                            data-open-detail="${esc(item.id)}"
-                            class="px-2 py-1 rounded-md text-[11.5px] font-medium text-slate-600 hover:text-parliament-900 hover:bg-slate-100 transition-colors shrink-0"
-                          >
-                            Detail
-                          </button>
-                        </div>
-
-                        ${isPublikasi ? `
-                          <div class="grid grid-cols-2 gap-1.5">
-                            <button
-                              type="button"
-                              data-open-composer="${esc(item.id)}"
-                              class="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-[11.5px] font-semibold text-parliament-900 bg-parliament-50 hover:bg-parliament-100 border border-[#C6D8EF] transition-colors"
-                            >
-                              ${icon("edit", "w-3.5 h-3.5 shrink-0")}
-                              <span class="truncate">Sunting</span>
-                            </button>
-                            <button
-                              type="button"
-                              data-open-preview="${esc(item.id)}"
-                              class="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-[11.5px] font-medium bg-[#F0FAF3] text-[#14532D] border border-[#C6E8D0] hover:bg-[#E2F5E8] transition-colors"
-                              title="Pratinjau Berita"
-                            >
-                              ${icon("eye", "w-3.5 h-3.5 shrink-0")}
-                              <span>Lihat</span>
-                            </button>
-                          </div>
-                        ` : `
-                          <div class="grid grid-cols-2 gap-1.5">
-                            <button
-                              type="button"
-                              data-open-composer="${esc(item.id)}"
-                              class="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-[11.5px] font-semibold text-parliament-900 bg-parliament-50 hover:bg-parliament-100 border border-[#C6D8EF] transition-colors"
-                            >
-                              ${icon("edit", "w-3.5 h-3.5 shrink-0")}
-                              <span class="truncate">Tulis Berita</span>
-                            </button>
-                            <button
-                              type="button"
-                              data-advance-id="${esc(item.id)}"
-                              class="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-[11.5px] font-semibold text-white bg-parliament-900 hover:bg-parliament-800 transition-colors"
-                              title="Pratinjau & Publikasikan"
-                            >
-                              <span class="truncate">Publikasikan</span>
-                              ${icon("arrowRight", "w-3.5 h-3.5 shrink-0")}
-                            </button>
-                          </div>
-                        `}
-                      </div>
-                    </article>
-                  `;
-                }).join("")}
-              </div>
-            </section>
-          `;
-        }).join("")}
-      </div>
-    `;
-
-    if (state.produksi.justPublishedId) {
-      setTimeout(() => {
-        state.produksi.justPublishedId = null;
-      }, 950);
-    }
-
-    // Drag & Drop Handlers
-    boardContainer.querySelectorAll("[data-card-id]").forEach((card) => {
-      card.addEventListener("dragstart", (e) => {
-        const id = card.getAttribute("data-card-id");
-        state.produksi.draggedId = id;
-        card.classList.add("is-dragging");
-        if (e.dataTransfer) {
-          e.dataTransfer.effectAllowed = "move";
-          e.dataTransfer.setData("text/plain", id);
-        }
-      });
-
-      card.addEventListener("dragend", () => {
-        card.classList.remove("is-dragging");
-        state.produksi.draggedId = null;
-        boardContainer.querySelectorAll(".kanban-lane").forEach((lane) => lane.classList.remove("is-drag-over"));
-      });
-    });
-
-    boardContainer.querySelectorAll("[data-kanban-lane]").forEach((lane) => {
-      lane.addEventListener("dragover", (e) => {
-        e.preventDefault();
-        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-        lane.classList.add("is-drag-over");
-      });
-
-      lane.addEventListener("dragleave", (e) => {
-        if (!lane.contains(e.relatedTarget)) lane.classList.remove("is-drag-over");
-      });
-
-      lane.addEventListener("drop", (e) => {
-        e.preventDefault();
-        lane.classList.remove("is-drag-over");
-        const targetStage = lane.getAttribute("data-kanban-lane");
-        const id = (e.dataTransfer && e.dataTransfer.getData("text/plain")) || state.produksi.draggedId;
-        if (!id || !targetStage || !STAGES.includes(targetStage)) return;
-
-        const current = store.getById(id);
-        if (!current || current.status === targetStage) return;
-        handleMoveItemStage(id, targetStage);
-      });
-    });
-
-    bindCommonItemButtons(boardContainer);
-  }
-
-  function handleMoveItemStage(id, targetStage) {
-    if (targetStage === "Publikasi") {
-      const current = store.getById(id);
-      if (current && current.status !== "Publikasi") {
-        openNewsComposer(id, { startInPreview: true });
-        return;
-      }
-    }
-    const res = store.moveStage(id, targetStage);
-    if (!res) return;
-
-    if (res.newlyPublished) {
-      state.produksi.justPublishedId = id;
-      setInlineNotice(`"${res.item.judul}" berhasil dipublikasikan ke Portal Publik.`, { tone: "success", autoHideMs: 3600 });
-    } else {
-      setInlineNotice(`Status "${res.item.judul}" diperbarui ke ${targetStage}.`, { tone: "info", autoHideMs: 3000 });
-    }
-  }
-
-  function openNewsComposer(itemId = null, opts = {}) {
-    state.editor = {
-      itemId: itemId || null,
-      startInPreview: Boolean(opts.startInPreview),
-      returnView: state.view && state.view !== "editor" ? state.view : "arsip"
-    };
-    navigate("editor");
-  }
-
-  function renderEditorBeritaView() {
-    const item = state.editor.itemId ? store.getById(state.editor.itemId) : null;
-    renderNewsComposerPage({
-      container: dom.main,
-      item,
-      store,
-      startInPreview: state.editor.startInPreview,
-      onDirtyChange: (dirty) => {
-        state.dirtyForm = Boolean(dirty);
-      },
-      onPublished: (savedItem, wasEdit) => {
-        state.produksi.justPublishedId = savedItem.id;
-        setInlineNotice(
-          wasEdit
-            ? `Pembaruan berita "${savedItem.judul}" berhasil dipublikasikan ke Portal Publik.`
-            : `Berita "${savedItem.judul}" berhasil dipublikasikan ke Portal Publik.`,
-          { tone: "success", autoHideMs: 4200 }
-        );
-      },
-      onDraftSaved: (savedItem) => {
-        setInlineNotice(`Draf berita "${savedItem.judul}" tersimpan sementara di tahap Terjadwal.`, { tone: "success", autoHideMs: 3200 });
-      },
-      onBack: (skipGuard = false) => {
-        const leave = () => navigate(state.editor.returnView || "arsip");
-        if (skipGuard) {
-          state.dirtyForm = false;
-          leave();
-        } else {
-          requestLeaveForm(leave);
-        }
-      }
-    });
-  }
-
-
   return {
     renderDashboard,
     renderJadwal,
-    renderJadwalListOnly,
-    renderProduksi,
-    renderProduksiBoardOnly,
-    handleMoveItemStage,
-    openNewsComposer,
-    renderEditorBeritaView
+    renderJadwalListOnly
   };
 }

@@ -2,7 +2,6 @@ import { onRequestGet as onGowaGet, onRequestPost as onGowaPost } from "./functi
 import { onRequestGet as onFonnteGet, onRequestPost as onFonntePost } from "./functions/api/fonnte.js";
 import { onRequestGet as onChatGet, onRequestPost as onChatPost } from "./functions/api/chat.js";
 import { onRequestPost as onWebhookPost } from "./functions/api/gowa-webhook.js";
-import { onRequestPost as onAiDraftPost } from "./functions/api/ai-draft.js";
 import { onRequestPost as onStoragePost, onRequestDelete as onStorageDelete } from "./functions/api/storage.js";
 
 function withApiSecurityHeaders(res) {
@@ -54,11 +53,6 @@ export default {
 
     if (pathname === "/api/gowa-webhook") {
       if (request.method === "POST") return withApiSecurityHeaders(await onWebhookPost({ request, env, ctx }));
-      return methodNotAllowed();
-    }
-
-    if (pathname === "/api/ai-draft") {
-      if (request.method === "POST") return withApiSecurityHeaders(await onAiDraftPost({ request, env, ctx }));
       return methodNotAllowed();
     }
 

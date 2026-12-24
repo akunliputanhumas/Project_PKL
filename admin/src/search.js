@@ -574,7 +574,7 @@ export function createSearchController(ctx) {
         if (dom.globalSearch) {
           dom.globalSearch.placeholder = state.globalScope === "dewan"
             ? "Cari anggota dewan, fraksi, komisi, atau dapil..."
-            : "Cari jadwal liputan, berita, lokasi, atau tim peliput...";
+            : "Cari jadwal liputan, agenda, lokasi, atau tim peliput...";
         }
         handleGlobalSearchInput(dom.globalSearch?.value || "", { forceOpen: true });
         dom.globalSearch?.focus({ preventScroll: true });

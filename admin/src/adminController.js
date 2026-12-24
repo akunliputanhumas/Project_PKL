@@ -1,5 +1,6 @@
 import { store, CONSTANTS } from "./store.js";
-import { icon, buildPublicArticleUrl, copyTextToClipboard } from "./utils.js";
+import { icon, formatDateFull, formatCheckInTime } from "./utils.js";
+import { downloadAttendancePdfReport } from "./pdf.js";
 import { validateLogoFile, validateOnlineForAction } from "./validation.js";
 import { createSearchController } from "./search.js";
 import { initAdminTooltips, animateAdminView } from "./motion.js";
@@ -10,27 +11,24 @@ import { createDewanViews } from "./views/dewan.js";
 import { createPagesViews } from "./views/pages.js";
 import { lockScroll, unlockScroll } from "./scrollLock.js";
 
-const { STAGES } = CONSTANTS;
+const { toISODate } = CONSTANTS;
 
 const VIEW_META = {
   dashboard: { title: "Dashboard", label: "Dashboard" },
   jadwal: { title: "Jadwal Liputan", label: "Jadwal Liputan" },
-  produksi: { title: "Produksi Konten", label: "Produksi Konten" },
-  arsip: { title: "Berita & Publikasi", label: "Berita & Publikasi" },
-  editor: { title: "Editor Berita", label: "Editor Berita" },
   detail: { title: "Detail Kegiatan", label: "Detail Kegiatan" },
   "jadwal-form": { title: "Form Jadwal Liputan", label: "Form Jadwal Liputan" },
   wa: { title: "Info Penugasan WhatsApp", label: "Info Penugasan WhatsApp" },
   "dewan-detail": { title: "Detail Anggota Dewan", label: "Detail Anggota Dewan" },
   "rapat-form": { title: "Form Agenda Rapat", label: "Form Agenda Rapat" },
-  pengaturan: { title: "Pengaturan & Cadangan", label: "Pengaturan & Cadangan" },
-  laporan: { title: "Analitik & Laporan", label: "Analitik & Laporan" },
+  pengaturan: { title: "Pengaturan & Integrasi", label: "Pengaturan & Integrasi" },
+  laporan: { title: "Laporan PDF", label: "Laporan PDF" },
   dewan: { title: "Kehadiran Dewan", label: "Kehadiran Dewan" },
   peliput: { title: "Tim Peliput", label: "Tim Peliput" }
 };
 
-const PRIMARY_VIEWS = new Set(["dashboard", "jadwal", "produksi", "arsip", "laporan", "dewan", "peliput"]);
-const FORM_VIEWS = new Set(["editor", "jadwal-form", "rapat-form", "wa", "pengaturan"]);
+const PRIMARY_VIEWS = new Set(["dashboard", "jadwal", "laporan", "dewan", "peliput"]);
+const FORM_VIEWS = new Set(["jadwal-form", "rapat-form", "wa", "pengaturan"]);
 
 const DEFAULT_CREST_SVG = `<img src="./logo-dprd-brebes.svg" alt="Lambang DPRD Kabupaten Brebes" class="w-full h-full object-contain p-0.5" />`;
 
@@ -50,29 +48,14 @@ export function mountAdminWorkspace(callbacks) {
     weekOffset: 0,
     globalQuery: "",
     globalScope: "jadwal",
-    jadwal: { scope: "semua", search: "", category: "Semua", status: "Semua", page: 1, pageSize: 9, confirmDeleteId: null },
-    produksi: { search: "", category: "Semua", draggedId: null, justPublishedId: null },
-    arsip: {
-      search: "",
-      category: "Semua",
-      month: "Semua",
-      statusFilter: "Publikasi",
-      layout: "table",
-      page: 1,
-      pageSize: 10,
-      confirmDeleteId: null,
-      showCategories: false,
-      editingCatId: null,
-      confirmDeleteCatId: null
-    },
-    editor: { itemId: null, startInPreview: false, returnView: "arsip" },
+    jadwal: { scope: "semua", search: "", category: "Semua", page: 1, pageSize: 9, confirmDeleteId: null },
     detail: { itemId: null, returnView: "jadwal" },
     jadwalForm: { editId: null, prefillDate: null, returnView: "jadwal" },
     wa: { itemId: null, returnView: "jadwal" },
     dewanDetail: { dewanId: null, activeMeetingId: null, returnView: "dewan" },
     rapatForm: { editId: null, returnView: "dewan" },
     pengaturan: { returnView: "dashboard" },
-    laporan: { category: "Semua", month: "Semua", auditFilter: "Semua" },
+    laporan: { category: "Semua", month: "Semua", auditFilter: "Semua", meetingSearch: "" },
     peliput: { search: "", editingId: null, confirmDeleteId: null },
     dewan: {
       tab: "absensi",
@@ -141,7 +124,6 @@ export function mountAdminWorkspace(callbacks) {
 
   const resolvePrimaryNav = (viewName, fallback = "dashboard") => {
     if (PRIMARY_VIEWS.has(viewName)) return viewName;
-    if (viewName === "editor") return "arsip";
     if (viewName === "dewan-detail" || viewName === "rapat-form") return "dewan";
     if (viewName === "detail") return PRIMARY_VIEWS.has(state.detail.returnView) ? state.detail.returnView : "jadwal";
     if (viewName === "jadwal-form") {
@@ -158,7 +140,6 @@ export function mountAdminWorkspace(callbacks) {
 
   const buildViewHash = (viewName = state.view) => {
     if (viewName === "detail" && state.detail.itemId) return `#detail/${encodeURIComponent(state.detail.itemId)}`;
-    if (viewName === "editor") return state.editor.itemId ? `#editor/${encodeURIComponent(state.editor.itemId)}` : "#editor/baru";
     if (viewName === "jadwal-form") return state.jadwalForm.editId ? `#jadwal-form/${encodeURIComponent(state.jadwalForm.editId)}` : "#jadwal-form/baru";
     if (viewName === "wa" && state.wa.itemId) return `#wa/${encodeURIComponent(state.wa.itemId)}`;
     if (viewName === "dewan-detail" && state.dewanDetail.dewanId) {
@@ -189,7 +170,6 @@ export function mountAdminWorkspace(callbacks) {
     const id2 = sanitizeRouteId(parts[2]);
 
     if (head === "detail" && id1) { state.detail.itemId = id1; state.view = "detail"; return; }
-    if (head === "editor") { state.editor.itemId = id1 && id1 !== "baru" ? id1 : null; state.editor.startInPreview = false; state.view = "editor"; return; }
     if (head === "jadwal-form") { state.jadwalForm.editId = id1 && id1 !== "baru" ? id1 : null; state.view = "jadwal-form"; return; }
     if (head === "wa" && id1) { state.wa.itemId = id1; state.view = "wa"; return; }
     if (head === "dewan-detail" && id1) { state.dewanDetail.dewanId = id1; state.dewanDetail.activeMeetingId = id2 || null; state.view = "dewan-detail"; return; }
@@ -228,26 +208,12 @@ export function mountAdminWorkspace(callbacks) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const copyPublicArticleLink = async (articleId, triggerBtn = null) => {
-    if (!articleId) return;
-    const url = buildPublicArticleUrl(articleId, store.getBranding().publicPortalUrl);
-    const ok = await copyTextToClipboard(url);
-    if (ok) {
-      if (triggerBtn) flashButtonLabel(triggerBtn, "Tersalin");
-      onNotice("Tautan berita Portal Publik berhasil disalin ke clipboard.", { tone: "success", autoHideMs: 2800 });
-    } else {
-      onNotice(`Salin tautan secara manual: ${url}`, { tone: "info", autoHideMs: 5000 });
-    }
-  };
-
   const updateNavUI = () => {
     const stats = store.getStats();
     onActiveNavChange(resolvePrimaryNav(state.view, "dashboard"));
     onBadgesChange({
       jadwal: stats.total,
-      produksi: stats.total - stats.publikasi,
-      arsip: stats.publikasi,
-      dewan: store.getDewan().length,
+      dewan: store.getRapat().length,
       peliput: store.getPeliput().length
     });
   };
@@ -277,13 +243,11 @@ export function mountAdminWorkspace(callbacks) {
     onSearchPlaceholderChange(
       isDewanContext
         ? "Cari anggota dewan, fraksi, komisi, atau dapil..."
-        : "Cari jadwal liputan, berita, lokasi, atau tim peliput..."
+        : "Cari jadwal liputan, agenda, lokasi, atau tim peliput..."
     );
-    document.documentElement.classList.remove("editor-focus-locked", "editor-menu-locked");
-    document.body.classList.remove("editor-focus-locked", "editor-menu-locked");
 
     if (extra.category && viewName === "jadwal") { state.jadwal.category = extra.category; state.jadwal.page = 1; }
-    if (extra.status && viewName === "jadwal") { state.jadwal.status = extra.status; state.jadwal.page = 1; }
+    if (extra.scope && viewName === "jadwal") { state.jadwal.scope = extra.scope; state.jadwal.page = 1; }
 
     const targetHash = buildViewHash(viewName);
     if (window.location.hash !== targetHash) {
@@ -299,15 +263,78 @@ export function mountAdminWorkspace(callbacks) {
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 
+  const openDewanAttendance = (meetingId) => {
+    if (meetingId) {
+      state.dewan.selectedJadwalId = meetingId;
+      state.dewan.tab = "absensi";
+    }
+    navigate("dewan");
+  };
+
+  const activateAttendanceForItem = async (itemId, { openAfter = true } = {}) => {
+    const item = store.getById(itemId);
+    if (!item) return null;
+    const existing = store.findLinkedRapatForItem(item);
+    if (existing) {
+      if (openAfter) openDewanAttendance(existing.id);
+      return existing;
+    }
+    const created = store.addRapat({
+      id: item.id,
+      judul: item.judul,
+      jenisRapat: item.kategori || "Rapat Paripurna",
+      tanggal: item.tanggal,
+      waktu: item.waktu,
+      lokasi: item.lokasi,
+      autoPopulate: true
+    });
+    await store.waitForLastSync();
+    if (created) {
+      onNotice(
+        `Daftar hadir untuk "${item.judul}" aktif (${created.populatedCount || 0} anggota DPRD dimuat).`,
+        { tone: "success", autoHideMs: 3600 }
+      );
+      if (openAfter) openDewanAttendance(created.id);
+    }
+    return created;
+  };
+
+  const downloadMeetingPdfById = (meetingId) => {
+    const meeting = store.getRapatById(meetingId);
+    if (!meeting) {
+      onNotice("Agenda rapat tidak ditemukan.", { tone: "warning", autoHideMs: 3200 });
+      return false;
+    }
+    const rows = store.getAbsensiByJadwal(meeting.id).map((r) => ({
+      ...r,
+      checkedInLabel: formatCheckInTime(r.checkedInAt)
+    }));
+    const summary = store.getAttendanceSummary(meeting.id);
+    const branding = store.getBranding();
+    const todayISO = toISODate(new Date());
+    const safeSlug = String(meeting.id || meeting.judul || "rapat")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 50);
+
+    downloadAttendancePdfReport(`daftar-hadir-${safeSlug || "dprd-brebes"}-${meeting.tanggal || todayISO}.pdf`, {
+      orgName: branding.orgName || "DPRD Kabupaten Brebes",
+      verifierName: branding.roleLabel || "Divisi Humas",
+      meetingType: meeting.jenisRapat || "Rapat Paripurna",
+      meetingTitle: meeting.judul,
+      meetingDateLabel: `${formatDateFull(meeting.tanggal)}, ${meeting.waktu || "09:00"} WIB`,
+      meetingLocation: meeting.lokasi || "Gedung DPRD Kabupaten Brebes",
+      rows,
+      summary,
+      exportDateLabel: formatDateFull(todayISO)
+    });
+    return true;
+  };
+
   const bindCommonItemButtons = (root) => {
     root.querySelectorAll("[data-open-detail]").forEach((btn) => {
       btn.addEventListener("click", () => pagesViews.openDetailPage(btn.getAttribute("data-open-detail")));
-    });
-    root.querySelectorAll("[data-open-composer]").forEach((btn) => {
-      btn.addEventListener("click", () => liputanViews.openNewsComposer(btn.getAttribute("data-open-composer")));
-    });
-    root.querySelectorAll("[data-open-preview]").forEach((btn) => {
-      btn.addEventListener("click", () => liputanViews.openNewsComposer(btn.getAttribute("data-open-preview"), { startInPreview: true }));
     });
     root.querySelectorAll("[data-open-wa]").forEach((btn) => {
       btn.addEventListener("click", () => pagesViews.openWhatsAppPage(btn.getAttribute("data-open-wa")));
@@ -315,35 +342,29 @@ export function mountAdminWorkspace(callbacks) {
     root.querySelectorAll("[data-edit-id]").forEach((btn) => {
       btn.addEventListener("click", () => pagesViews.openScheduleFormPage(btn.getAttribute("data-edit-id")));
     });
-    root.querySelectorAll("[data-advance-id]").forEach((btn) => {
+    root.querySelectorAll("[data-open-attendance]").forEach((btn) => {
+      btn.addEventListener("click", () => openDewanAttendance(btn.getAttribute("data-open-attendance")));
+    });
+    root.querySelectorAll("[data-activate-attendance]").forEach((btn) => {
+      btn.addEventListener("click", () => activateAttendanceForItem(btn.getAttribute("data-activate-attendance"), { openAfter: true }));
+    });
+    root.querySelectorAll("[data-download-meeting-pdf]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const id = btn.getAttribute("data-advance-id");
-        const item = store.getById(id);
-        if (!item) return;
-        const idx = STAGES.indexOf(item.status);
-        if (idx === -1 || idx >= STAGES.length - 1) return;
-        liputanViews.handleMoveItemStage(id, STAGES[idx + 1]);
+        if (downloadMeetingPdfById(btn.getAttribute("data-download-meeting-pdf"))) {
+          flashButtonLabel(btn, "Terunduh");
+        }
       });
-    });
-    root.querySelectorAll("[data-copy-public-link]").forEach((btn) => {
-      btn.addEventListener("click", () => copyPublicArticleLink(btn.getAttribute("data-copy-public-link"), btn));
-    });
-    root.querySelectorAll("[data-jump-arsip]").forEach((btn) => {
-      btn.addEventListener("click", () => navigate("arsip"));
     });
   };
 
   function renderCurrentView() {
     if (!dom.main) return;
     updateNavUI();
-    const viewKey = `${state.view}:${state.detail.itemId || ""}:${state.editor.itemId || ""}:${state.jadwalForm.editId || ""}:${state.dewanDetail.dewanId || ""}:${state.rapatForm.editId || ""}`;
+    const viewKey = `${state.view}:${state.detail.itemId || ""}:${state.jadwalForm.editId || ""}:${state.dewanDetail.dewanId || ""}:${state.rapatForm.editId || ""}`;
     const isRouteChange = viewKey !== lastRenderedViewKey;
     lastRenderedViewKey = viewKey;
     switch (state.view) {
       case "jadwal": liputanViews.renderJadwal(); break;
-      case "produksi": liputanViews.renderProduksi(); break;
-      case "arsip": arsipLaporanViews.renderArsip(); break;
-      case "editor": liputanViews.renderEditorBeritaView(); break;
       case "detail": pagesViews.renderDetailPageView(); break;
       case "jadwal-form": pagesViews.renderScheduleFormPageView(); break;
       case "wa": pagesViews.renderWhatsAppPageView(); break;
@@ -378,9 +399,11 @@ export function mountAdminWorkspace(callbacks) {
     unlockBodyScroll,
     preserveScroll,
     navigate,
+    openDewanAttendance,
+    activateAttendanceForItem,
+    downloadMeetingPdfById,
     updateNavUI,
     requestLeaveForm,
-    copyPublicArticleLink,
     bindCommonItemButtons,
     renderCurrentView
   };
@@ -400,7 +423,6 @@ export function mountAdminWorkspace(callbacks) {
 
   initAdminTooltips();
 
-  // Bind Topbar Global Search & Logo File Input & Global Keyboard Shortcuts
   const toggleSearchHint = () => {
     if (!dom.globalSearchShortcut || !dom.globalSearch) return;
     dom.globalSearchShortcut.classList.toggle("hidden", dom.globalSearch.value.trim().length > 0);
@@ -521,18 +543,17 @@ export function mountAdminWorkspace(callbacks) {
   window.addEventListener("scroll", onScroll, true);
 
   const INLINE_SEARCH_IDS = new Set([
-    "jadwal-search-input", "kanban-search-input", "arsip-search-input",
+    "jadwal-search-input", "laporan-meeting-search",
     "peliput-search-input", "dewan-absensi-search", "dewan-master-search", "dewan-ref-search"
   ]);
   const isInlineFormActive = () => {
     const active = document.activeElement;
-    if (active?.closest?.("#peliput-page-form, #dewan-master-form, [data-meta-add-form], [data-meta-edit-form], [data-absen-note-form], #arsip-add-cat-form, [data-cat-edit-form]")) {
+    if (active?.closest?.("#peliput-page-form, #dewan-master-form, [data-meta-add-form], [data-meta-edit-form], [data-absen-note-form]")) {
       return true;
     }
     if (state.view === "peliput" && state.peliput.editingId) return true;
     if (state.view === "dewan" && state.dewan.tab === "master" && state.dewan.editingId) return true;
     if (state.view === "dewan" && state.dewan.tab === "referensi" && state.dewan.refEditing) return true;
-    if (state.view === "arsip" && state.arsip.editingCatId) return true;
     return false;
   };
 
@@ -548,8 +569,7 @@ export function mountAdminWorkspace(callbacks) {
     if (INLINE_SEARCH_IDS.has(activeId) || isInlineFormActive()) {
       updateNavUI();
       if (state.view === "jadwal") liputanViews.renderJadwalListOnly?.();
-      else if (state.view === "produksi") liputanViews.renderProduksiBoardOnly?.();
-      else if (state.view === "arsip") arsipLaporanViews.renderArsipBodyOnly?.();
+      else if (state.view === "laporan") arsipLaporanViews.renderLaporanMeetingsOnly?.();
       else if (state.view === "peliput") peliputViews.renderPeliputListOnly?.();
       else if (state.view === "dewan" && state.dewan.tab === "master") dewanViews.renderDewanMasterListOnly?.();
       else if (state.view === "dewan" && state.dewan.tab === "referensi") dewanViews.renderDewanReferensiCardsOnly?.();
@@ -564,7 +584,7 @@ export function mountAdminWorkspace(callbacks) {
     onSearchPlaceholderChange(
       isDewanContext
         ? "Cari anggota dewan, fraksi, komisi, atau dapil..."
-        : "Cari jadwal liputan, berita, lokasi, atau tim peliput..."
+        : "Cari jadwal liputan, agenda, lokasi, atau tim peliput..."
     );
   };
 

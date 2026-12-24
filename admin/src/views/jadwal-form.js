@@ -2,26 +2,22 @@ import {
   icon, esc, formatDateShort, buildWhatsAppMessage, findScheduleConflicts
 } from "../utils.js";
 import {
-  bindLiveErrorClear, clearFieldError, clearFormErrors, setFieldError, applyValidationErrors,
+  bindLiveErrorClear, clearFieldError, setFieldError, applyValidationErrors,
   sanitizePlainInput, validateMeaningfulText, validateOptionalText, validateOptionalIndoPhone,
   validateDateISO, validateTime24h, validateOnlineForAction
 } from "../validation.js";
 import { CONSTANTS } from "../store.js";
 import { getGowaConfig, isGowaReady, getWaProviderLabel, sendGowaText } from "../gowa.js";
 
-const { STAGES, toISODate } = CONSTANTS;
+const { toISODate } = CONSTANTS;
 
 export function createJadwalFormView(ctx) {
-  const { store, state, dom, DEFAULT_CREST_SVG } = ctx;
+  const { store, state, dom } = ctx;
   const navigate = (...a) => ctx.navigate(...a);
-  const preserveScroll = (...a) => (ctx.preserveScroll ? ctx.preserveScroll(...a) : a[0]?.());
   const requestLeaveForm = (...a) => ctx.requestLeaveForm(...a);
   const setInlineNotice = (...a) => ctx.setInlineNotice(...a);
-  const flashButtonLabel = (...a) => ctx.flashButtonLabel(...a);
-  const openNewsComposer = (...a) => ctx.openNewsComposer(...a);
-  const handleMoveItemStage = (...a) => ctx.handleMoveItemStage(...a);
-  const copyPublicArticleLink = (...a) => ctx.copyPublicArticleLink(...a);
   const openOrgSettingsPage = (...a) => ctx.openOrgSettingsPage(...a);
+  const openDewanAttendance = (...a) => ctx.openDewanAttendance?.(...a);
 
   function openScheduleFormPage(editId = null, prefillDate = null) {
     state.jadwalForm = {
@@ -35,10 +31,12 @@ export function createJadwalFormView(ctx) {
   function renderScheduleFormPageView() {
     const existing = state.jadwalForm.editId ? store.getById(state.jadwalForm.editId) : null;
     const isEdit = Boolean(existing);
+    const linkedRapat = existing ? store.findLinkedRapatForItem(existing) : null;
     const todayISO = toISODate(new Date());
     const peliputList = store.getPeliput();
     const categorySuggestions = store.getCategorySuggestions();
     const dresscodeSuggestions = store.getDresscodeSuggestions();
+    const jenisRapatOptions = store.getJenisRapatOptions();
 
     const formValues = existing || {
       judul: "",
@@ -52,6 +50,9 @@ export function createJadwalFormView(ctx) {
       tampilPublik: true,
       status: "Terjadwal"
     };
+
+    const initialEnableAttendance = isEdit ? Boolean(linkedRapat) : true;
+    const initialJenisRapat = linkedRapat?.jenisRapat || formValues.kategori || jenisRapatOptions[0] || "Rapat Paripurna";
 
     const buildPicOptionsHtml = (selectedName) => {
       const list = store.getPeliput();
@@ -79,12 +80,18 @@ export function createJadwalFormView(ctx) {
               <h1 class="text-xl font-semibold tracking-tight text-slate-900 truncate">${isEdit ? "Edit Jadwal Liputan" : "Tambah Jadwal Liputan"}</h1>
             </div>
           </div>
+          ${linkedRapat ? `
+            <button type="button" id="schedule-open-attendance-btn" class="btn-secondary text-xs py-1.5 px-3 min-h-[36px]">
+              ${icon("userCheck", "w-3.5 h-3.5")}
+              <span>Buka Daftar Hadir</span>
+            </button>
+          ` : ""}
         </div>
 
         <form id="schedule-page-form" novalidate class="bg-white border border-slate-300 rounded-lg shadow-panel overflow-hidden">
           <div class="p-5 sm:p-6 space-y-4">
             <div data-field-group>
-              <label for="fld-judul" class="field-label">Judul Kegiatan <span class="text-red-600">*</span></label>
+              <label for="fld-judul" class="field-label">Judul Kegiatan / Agenda <span class="text-red-600">*</span></label>
               <input id="fld-judul" name="judul" class="field-input" value="${esc(formValues.judul)}" placeholder="Rapat Paripurna Pengesahan Raperda APBD" />
             </div>
 
@@ -105,18 +112,8 @@ export function createJadwalFormView(ctx) {
                 </datalist>
               </div>
               <div data-field-group>
-                <label class="field-label">Tahap</label>
-                ${formValues.status === "Publikasi" ? `
-                  <div class="flex items-center gap-2">
-                    <input type="text" readonly value="Publikasi (Kelola di Editor Berita)" class="field-input bg-slate-100 text-slate-600 cursor-not-allowed flex-1" />
-                    <button type="button" id="schedule-open-editor-btn" class="btn-secondary text-xs py-2 px-3 shrink-0">Editor Berita</button>
-                  </div>
-                ` : `
-                  <div class="flex items-center gap-2">
-                    <input type="text" readonly value="Terjadwal" class="field-input bg-slate-100 text-slate-700 font-medium cursor-not-allowed flex-1" />
-                    ${isEdit ? `<button type="button" id="schedule-open-editor-btn" class="btn-secondary text-xs py-2 px-3 shrink-0">Tulis Berita</button>` : ""}
-                  </div>
-                `}
+                <label for="fld-lokasi" class="field-label">Lokasi Kegiatan <span class="text-red-600">*</span></label>
+                <input id="fld-lokasi" name="lokasi" class="field-input" value="${esc(formValues.lokasi)}" placeholder="Ruang Rapat Paripurna Lt. 2" />
               </div>
             </div>
 
@@ -134,10 +131,6 @@ export function createJadwalFormView(ctx) {
             <div id="schedule-conflict-alert" class="hidden rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 flex items-start gap-2" role="status"></div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div data-field-group>
-                <label for="fld-lokasi" class="field-label">Lokasi Kegiatan <span class="text-red-600">*</span></label>
-                <input id="fld-lokasi" name="lokasi" class="field-input" value="${esc(formValues.lokasi)}" placeholder="Ruang Rapat Paripurna Lt. 2" />
-              </div>
               <div data-field-group>
                 <div class="flex items-center justify-between gap-2 mb-1.5">
                   <label for="fld-pic" class="text-xs font-semibold text-slate-700">Tim Peliput (PIC) <span class="text-red-600">*</span></label>
@@ -157,57 +150,79 @@ export function createJadwalFormView(ctx) {
                   </div>
                 </div>
               </div>
-            </div>
 
-            <div>
-              <div class="flex items-center justify-between gap-2 mb-1.5">
-                <label for="fld-dresscode" class="text-xs font-semibold text-slate-700">Dresscode / Pakaian</label>
-                <button type="button" id="toggle-quick-dresscode" class="text-xs font-semibold text-parliament-700 hover:underline">
-                  + Tambah Pilihan
-                </button>
-              </div>
-              <input
-                id="fld-dresscode"
-                name="dresscode"
-                type="text"
-                maxlength="200"
-                list="dresscode-datalist"
-                class="field-input"
-                value="${esc(formValues.dresscode || "")}"
-                placeholder="Batik Lengan Panjang, PSL, PDH..."
-              />
-              <datalist id="dresscode-datalist">
-                ${dresscodeSuggestions.map((dc) => `<option value="${esc(dc)}"></option>`).join("")}
-              </datalist>
-
-              <div id="quick-dresscode-box" class="hidden mt-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
-                <div class="flex items-center gap-2">
-                  <input id="quick-dresscode-input" type="text" maxlength="120" class="field-input min-h-[34px] py-1 text-xs" placeholder="Nama dresscode..." />
-                  <button type="button" id="quick-dresscode-save" class="btn-primary text-xs py-1.5 px-3 min-h-[34px] shrink-0">Simpan</button>
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <label for="fld-dresscode" class="text-xs font-semibold text-slate-700">Dresscode / Pakaian</label>
+                  <button type="button" id="toggle-quick-dresscode" class="text-xs font-semibold text-parliament-700 hover:underline">
+                    + Tambah Pilihan
+                  </button>
                 </div>
-                <div id="quick-dresscode-chips" class="flex flex-wrap gap-1.5"></div>
+                <input
+                  id="fld-dresscode"
+                  name="dresscode"
+                  type="text"
+                  maxlength="200"
+                  list="dresscode-datalist"
+                  class="field-input"
+                  value="${esc(formValues.dresscode || "")}"
+                  placeholder="Batik Lengan Panjang, PSL, PDH..."
+                />
+                <datalist id="dresscode-datalist">
+                  ${dresscodeSuggestions.map((dc) => `<option value="${esc(dc)}"></option>`).join("")}
+                </datalist>
+
+                <div id="quick-dresscode-box" class="hidden mt-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+                  <div class="flex items-center gap-2">
+                    <input id="quick-dresscode-input" type="text" maxlength="120" class="field-input min-h-[34px] py-1 text-xs" placeholder="Nama dresscode..." />
+                    <button type="button" id="quick-dresscode-save" class="btn-primary text-xs py-1.5 px-3 min-h-[34px] shrink-0">Simpan</button>
+                  </div>
+                  <div id="quick-dresscode-chips" class="flex flex-wrap gap-1.5"></div>
+                </div>
               </div>
             </div>
 
             <div>
               <label for="fld-catatan" class="field-label">Catatan Penugasan</label>
-              <textarea id="fld-catatan" name="catatan" rows="4" class="field-input" placeholder="Catatan lapangan atau keterangan tambahan...">${esc(formValues.catatan)}</textarea>
+              <textarea id="fld-catatan" name="catatan" rows="3" class="field-input" placeholder="Catatan lapangan atau keterangan tambahan...">${esc(formValues.catatan)}</textarea>
             </div>
 
-            ${formValues.status !== "Publikasi" ? `
-              <div class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 flex items-center justify-between gap-3">
-                <label for="fld-tampil-publik" class="text-xs font-semibold text-slate-900 cursor-pointer">
-                  Tampilkan di Portal Publik
+            <div class="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-3">
+              <div class="flex items-center justify-between gap-3">
+                <label for="fld-enable-attendance" class="text-xs font-semibold text-slate-900 cursor-pointer">
+                  Aktifkan Daftar Hadir Dewan untuk agenda ini
                 </label>
                 <input
-                  id="fld-tampil-publik"
-                  name="tampilPublik"
+                  id="fld-enable-attendance"
+                  name="enableAttendance"
                   type="checkbox"
-                  ${formValues.tampilPublik !== false ? "checked" : ""}
+                  ${initialEnableAttendance ? "checked" : ""}
                   class="h-4 w-4 rounded border-slate-300 text-[#0F2942] focus:ring-[#0F2942] shrink-0 cursor-pointer"
                 />
               </div>
-            ` : ""}
+
+              <div id="fld-jenis-rapat-wrap" class="${initialEnableAttendance ? "" : "hidden "}pt-2 border-t border-slate-200">
+                <label for="fld-jenis-rapat" class="field-label">Jenis Rapat (Daftar Hadir)</label>
+                <select id="fld-jenis-rapat" name="jenisRapat" class="field-input">
+                  ${jenisRapatOptions.map((opt) => `<option value="${esc(opt)}" ${opt === initialJenisRapat ? "selected" : ""}>${esc(opt)}</option>`).join("")}
+                  ${!jenisRapatOptions.includes(initialJenisRapat) ? `<option value="${esc(initialJenisRapat)}" selected>${esc(initialJenisRapat)}</option>` : ""}
+                </select>
+              </div>
+            </div>
+
+            <div class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 flex items-center justify-between gap-3">
+              <label for="fld-tampil-publik" class="text-xs font-semibold text-slate-900 cursor-pointer">
+                Tampilkan di Portal Publik
+              </label>
+              <input
+                id="fld-tampil-publik"
+                name="tampilPublik"
+                type="checkbox"
+                ${formValues.tampilPublik !== false ? "checked" : ""}
+                class="h-4 w-4 rounded border-slate-300 text-[#0F2942] focus:ring-[#0F2942] shrink-0 cursor-pointer"
+              />
+            </div>
+
             ${!isEdit ? (() => {
               const waCfg = getGowaConfig();
               const waReady = isGowaReady(waCfg);
@@ -255,11 +270,13 @@ export function createJadwalFormView(ctx) {
     };
     dom.main.querySelector("#schedule-form-back")?.addEventListener("click", () => goBack(false));
     dom.main.querySelector("#schedule-form-cancel")?.addEventListener("click", () => goBack(false));
-    dom.main.querySelector("#schedule-open-editor-btn")?.addEventListener("click", () => {
-      if (existing) requestLeaveForm(() => openNewsComposer(existing.id));
+    dom.main.querySelector("#schedule-open-attendance-btn")?.addEventListener("click", () => {
+      if (linkedRapat) requestLeaveForm(() => openDewanAttendance(linkedRapat.id));
     });
 
     const formEl = dom.main.querySelector("#schedule-page-form");
+    const enableAttCheck = dom.main.querySelector("#fld-enable-attendance");
+    const jenisRapatWrap = dom.main.querySelector("#fld-jenis-rapat-wrap");
     const picSelect = dom.main.querySelector("#fld-pic");
     const tanggalInput = dom.main.querySelector("#fld-tanggal");
     const waktuInput = dom.main.querySelector("#fld-waktu");
@@ -268,6 +285,10 @@ export function createJadwalFormView(ctx) {
     const quickInput = dom.main.querySelector("#quick-peliput-nama");
     const quickWaInput = dom.main.querySelector("#quick-peliput-nowa");
     const quickSaveBtn = dom.main.querySelector("#quick-peliput-save");
+
+    enableAttCheck?.addEventListener("change", () => {
+      jenisRapatWrap?.classList.toggle("hidden", !enableAttCheck.checked);
+    });
 
     const checkScheduleConflict = () => {
       if (!conflictAlertEl) return;
@@ -474,11 +495,10 @@ export function createJadwalFormView(ctx) {
         return;
       }
       const fd = new FormData(e.currentTarget);
-      const safeStatus = existing?.status === "Publikasi" ? "Publikasi" : "Terjadwal";
       const payload = {
         judul: sanitizePlainInput(fd.get("judul")),
         kategori: sanitizePlainInput(fd.get("kategori")),
-        status: safeStatus,
+        status: "Terjadwal",
         tanggal: sanitizePlainInput(fd.get("tanggal")),
         waktu: sanitizePlainInput(fd.get("waktu")),
         lokasi: sanitizePlainInput(fd.get("lokasi")),
@@ -486,8 +506,11 @@ export function createJadwalFormView(ctx) {
         dresscode: sanitizePlainInput(fd.get("dresscode")),
         driveLink: "",
         catatan: sanitizePlainInput(fd.get("catatan")),
-        tampilPublik: safeStatus === "Publikasi" ? true : Boolean(formEl.querySelector("#fld-tampil-publik")?.checked)
+        tampilPublik: Boolean(formEl.querySelector("#fld-tampil-publik")?.checked)
       };
+
+      const wantsAttendance = Boolean(enableAttCheck?.checked);
+      const jenisRapatVal = sanitizePlainInput(fd.get("jenisRapat")) || payload.kategori || "Rapat Paripurna";
 
       const dupSchedule = store.getItems().find(
         (it) =>
@@ -519,12 +542,54 @@ export function createJadwalFormView(ctx) {
           store.updateItem(existing.id, payload);
           const syncRes = await store.waitForLastSync();
           if (!syncRes.ok) return;
+
+          if (wantsAttendance) {
+            if (linkedRapat) {
+              store.updateRapat(linkedRapat.id, {
+                judul: payload.judul,
+                jenisRapat: jenisRapatVal,
+                tanggal: payload.tanggal,
+                waktu: payload.waktu,
+                lokasi: payload.lokasi
+              });
+            } else {
+              store.addRapat({
+                id: existing.id,
+                judul: payload.judul,
+                jenisRapat: jenisRapatVal,
+                tanggal: payload.tanggal,
+                waktu: payload.waktu,
+                lokasi: payload.lokasi,
+                autoPopulate: true
+              });
+            }
+            await store.waitForLastSync();
+          }
+
           setInlineNotice(`Perubahan jadwal "${payload.judul}" berhasil disimpan.`, { tone: "success", autoHideMs: 3200 });
           goBack(true);
         } else {
           const added = store.addItem(payload);
           const syncRes = await store.waitForLastSync();
           if (!syncRes.ok) return;
+
+          let attNote = "";
+          if (wantsAttendance && added) {
+            const createdRapat = store.addRapat({
+              id: added.id,
+              judul: payload.judul,
+              jenisRapat: jenisRapatVal,
+              tanggal: payload.tanggal,
+              waktu: payload.waktu,
+              lokasi: payload.lokasi,
+              autoPopulate: true
+            });
+            await store.waitForLastSync();
+            if (createdRapat) {
+              attNote = ` & daftar hadir dewan aktif (${createdRapat.populatedCount || 0} anggota)`;
+            }
+          }
+
           const wantsPersonal = Boolean(formEl.querySelector("#fld-wa-send-personal")?.checked);
           const wantsGroup = Boolean(formEl.querySelector("#fld-wa-send-group")?.checked);
           let sentWaFeedback = false;
@@ -559,21 +624,21 @@ export function createJadwalFormView(ctx) {
               const firstErr = sent.find((r) => r.status === "rejected")?.reason?.message || "";
               setInlineNotice(
                 okCount > 0
-                  ? `Jadwal tersimpan & notifikasi WA terkirim otomatis via ${providerName} (${okLabels.join(" & ")}).`
-                  : `Jadwal tersimpan, tetapi WA otomatis gagal: ${firstErr || `periksa koneksi ${providerName} di Pengaturan.`}`,
+                  ? `Jadwal tersimpan${attNote} & WA terkirim otomatis (${okLabels.join(" & ")}).`
+                  : `Jadwal tersimpan${attNote}, tetapi WA otomatis gagal: ${firstErr || `periksa koneksi ${providerName} di Pengaturan.`}`,
                 { tone: okCount > 0 ? "success" : "warning", autoHideMs: 6500 }
               );
               sentWaFeedback = true;
             } else if (wantsPersonal && !matchedPic?.noWa) {
               setInlineNotice(
-                `Jadwal tersimpan. Nomor WA untuk peliput "${added.pic}" belum diisi di menu Tim Peliput sehingga pesan pribadi belum dikirim.`,
+                `Jadwal tersimpan${attNote}. Nomor WA untuk "${added.pic}" belum diisi di Tim Peliput.`,
                 { tone: "warning", autoHideMs: 5200 }
               );
               sentWaFeedback = true;
             }
           }
           if (!sentWaFeedback) {
-            setInlineNotice(`Jadwal "${payload.judul}" berhasil ditambahkan.`, { tone: "success", autoHideMs: 3200 });
+            setInlineNotice(`Jadwal "${payload.judul}" berhasil ditambahkan${attNote}.`, { tone: "success", autoHideMs: 3600 });
           }
           goBack(true);
         }
@@ -583,7 +648,6 @@ export function createJadwalFormView(ctx) {
       }
     });
   }
-
 
   return { openScheduleFormPage, renderScheduleFormPageView };
 }

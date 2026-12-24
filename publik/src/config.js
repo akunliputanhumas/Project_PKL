@@ -1,7 +1,7 @@
 export const APP_CONFIG = {
   APP: {
     orgName: "DPRD Kabupaten Brebes",
-    subtitle: "Portal Berita & Informasi Publik",
+    subtitle: "Daftar Hadir & Agenda Publik",
     address: "Jl. Gajah Mada No. 5, Brebes, Jawa Tengah",
     defaultPublisher: "Humas Sekretariat DPRD Kabupaten Brebes"
   },
