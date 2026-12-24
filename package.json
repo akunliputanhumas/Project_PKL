@@ -13,6 +13,7 @@
     "build:publik": "npm --workspace=publik run build",
     "build": "npm run build:admin && npm run build:publik",
     "preview:admin": "npm --workspace=admin run preview",
-    "preview:publik": "npm --workspace=publik run preview"
+    "preview:publik": "npm --workspace=publik run preview",
+    "test": "node --test tests/*.test.mjs"
   }
 }

@@ -1,3 +1,5 @@
+const DEFAULT_FIREBASE_API_KEY = "AIzaSyASkBQ-QIko0gVFhMq2NwgKKP7VV9O1Z1k";
+const DEFAULT_SUPABASE_URL = "https://cjneihxnqxfjsqhfghkw.supabase.co";
 const ALLOWED_UPLOAD_PATH_RE = /^dewan\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+\.webp$/;
 const ALLOWED_DELETE_PATH_RE = /^dewan\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+\.(jpg|jpeg|png|webp)$/;
 const ALLOWED_TYPES = new Set(["image/webp"]);
@@ -12,6 +14,10 @@ function isWebpMagic(buf) {
   );
 }
 
+function cleanSecret(raw) {
+  return String(raw || "").trim().replace(/^['"]|['"]$/g, "").trim();
+}
+
 function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -23,27 +29,40 @@ function jsonResponse(body, status = 200) {
 }
 
 async function verifyFirebaseOperator(idToken, firebaseApiKey) {
-  if (!idToken || !firebaseApiKey) return null;
-  const res = await fetch(
-    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebaseApiKey)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idToken })
+  if (!idToken) return null;
+  const keysToTry = [firebaseApiKey, DEFAULT_FIREBASE_API_KEY]
+    .map((k) => cleanSecret(k))
+    .filter((k, i, arr) => k && arr.indexOf(k) === i);
+
+  for (const apiKey of keysToTry) {
+    try {
+      const res = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ idToken }),
+          signal: AbortSignal.timeout(10000)
+        }
+      );
+      if (!res.ok) continue;
+      const data = await res.json().catch(() => null);
+      const user = Array.isArray(data?.users) ? data.users[0] : null;
+      if (user && user.email && !user.disabled) {
+        return { uid: user.localId, email: user.email };
+      }
+    } catch {
+      // Try next key or fail closed
     }
-  );
-  if (!res.ok) return null;
-  const data = await res.json().catch(() => null);
-  const user = Array.isArray(data?.users) ? data.users[0] : null;
-  if (!user || !user.email || user.disabled) return null;
-  return { uid: user.localId, email: user.email };
+  }
+  return null;
 }
 
-function getStorageEnv(env) {
-  const supabaseUrl = String(env.SUPABASE_URL || "").trim().replace(/\/+$/g, "");
-  const serviceKey = String(env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
-  const bucket = String(env.SUPABASE_BUCKET || "foto-dewan").trim();
-  const firebaseApiKey = String(env.FIREBASE_WEB_API_KEY || "").trim();
+function getStorageEnv(env = {}) {
+  const supabaseUrl = cleanSecret(env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/g, "");
+  const serviceKey = cleanSecret(env.SUPABASE_SERVICE_ROLE_KEY);
+  const bucket = cleanSecret(env.SUPABASE_BUCKET || "foto-dewan") || "foto-dewan";
+  const firebaseApiKey = cleanSecret(env.FIREBASE_WEB_API_KEY || DEFAULT_FIREBASE_API_KEY);
   return { supabaseUrl, serviceKey, bucket, firebaseApiKey };
 }
 
@@ -54,10 +73,22 @@ function parseAuthorizedRequest(request, url) {
   return { token, objectPath };
 }
 
-export async function onRequestPost(context) {
-  const { request, env } = context;
+export async function onRequestGet(context) {
+  const { request, env = {} } = context;
   const cfg = getStorageEnv(env);
-  if (!cfg.supabaseUrl || !cfg.serviceKey || !cfg.firebaseApiKey) {
+  const url = new URL(request.url);
+  const { token } = parseAuthorizedRequest(request, url);
+  const operator = await verifyFirebaseOperator(token, cfg.firebaseApiKey);
+  if (!operator) {
+    return jsonResponse({ error: "Sesi operator tidak valid atau telah berakhir." }, 401);
+  }
+  return jsonResponse({ ok: true, configured: Boolean(cfg.supabaseUrl && cfg.serviceKey) }, 200);
+}
+
+export async function onRequestPost(context) {
+  const { request, env = {} } = context;
+  const cfg = getStorageEnv(env);
+  if (!cfg.supabaseUrl || !cfg.serviceKey) {
     return jsonResponse({ error: "Konfigurasi penyimpanan server belum lengkap." }, 503);
   }
 
@@ -89,17 +120,23 @@ export async function onRequestPost(context) {
   const encodedPath = objectPath.split("/").map(encodeURIComponent).join("/");
   const endpoint = `${cfg.supabaseUrl}/storage/v1/object/${encodeURIComponent(cfg.bucket)}/${encodedPath}`;
 
-  const upstream = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      apikey: cfg.serviceKey,
-      Authorization: `Bearer ${cfg.serviceKey}`,
-      "Content-Type": contentType,
-      "x-upsert": "true",
-      "cache-control": "3600"
-    },
-    body: bytes
-  });
+  let upstream;
+  try {
+    upstream = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        apikey: cfg.serviceKey,
+        Authorization: `Bearer ${cfg.serviceKey}`,
+        "Content-Type": contentType,
+        "x-upsert": "true",
+        "cache-control": "3600"
+      },
+      body: bytes,
+      signal: AbortSignal.timeout(20000)
+    });
+  } catch {
+    return jsonResponse({ error: "Koneksi ke server penyimpanan foto melebihi batas waktu." }, 504);
+  }
 
   if (!upstream.ok) {
     return jsonResponse({ error: "Gagal mengunggah foto ke server." }, 502);
@@ -110,9 +147,9 @@ export async function onRequestPost(context) {
 }
 
 export async function onRequestDelete(context) {
-  const { request, env } = context;
+  const { request, env = {} } = context;
   const cfg = getStorageEnv(env);
-  if (!cfg.supabaseUrl || !cfg.serviceKey || !cfg.firebaseApiKey) {
+  if (!cfg.supabaseUrl || !cfg.serviceKey) {
     return jsonResponse({ error: "Konfigurasi penyimpanan server belum lengkap." }, 503);
   }
 
@@ -130,13 +167,20 @@ export async function onRequestDelete(context) {
 
   const encodedPath = objectPath.split("/").map(encodeURIComponent).join("/");
   const endpoint = `${cfg.supabaseUrl}/storage/v1/object/${encodeURIComponent(cfg.bucket)}/${encodedPath}`;
-  const upstream = await fetch(endpoint, {
-    method: "DELETE",
-    headers: {
-      apikey: cfg.serviceKey,
-      Authorization: `Bearer ${cfg.serviceKey}`
-    }
-  });
+
+  let upstream;
+  try {
+    upstream = await fetch(endpoint, {
+      method: "DELETE",
+      headers: {
+        apikey: cfg.serviceKey,
+        Authorization: `Bearer ${cfg.serviceKey}`
+      },
+      signal: AbortSignal.timeout(15000)
+    });
+  } catch {
+    return jsonResponse({ error: "Koneksi ke server penyimpanan foto melebihi batas waktu." }, 504);
+  }
 
   if (!upstream.ok && upstream.status !== 404) {
     return jsonResponse({ error: `Gagal menghapus file (${upstream.status}).` }, 502);

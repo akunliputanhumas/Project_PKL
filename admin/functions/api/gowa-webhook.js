@@ -47,18 +47,33 @@ async function getGoogleAccessToken(clientEmail, privateKeyPem) {
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: `grant_type=${encodeURIComponent("urn:ietf:params:oauth:grant-type:jwt-bearer")}&assertion=${encodeURIComponent(jwt)}`
+    body: `grant_type=${encodeURIComponent("urn:ietf:params:oauth:grant-type:jwt-bearer")}&assertion=${encodeURIComponent(jwt)}`,
+    signal: AbortSignal.timeout(12000)
   });
   if (!res.ok) throw new Error(`OAuth token gagal (${res.status})`);
   const data = await res.json();
   return data.access_token;
 }
 
+function timingSafeEqualStr(a, b) {
+  const sa = String(a || "");
+  const sb = String(b || "");
+  const enc = new TextEncoder();
+  const ba = enc.encode(sa);
+  const bb = enc.encode(sb);
+  const len = Math.max(ba.length, bb.length);
+  let diff = ba.length ^ bb.length;
+  for (let i = 0; i < len; i += 1) {
+    diff |= (ba[i] || 0) ^ (bb[i] || 0);
+  }
+  return diff === 0;
+}
+
 async function verifyWebhookSignature(rawBody, request, secret) {
   if (!secret) return false;
   const bearer = String(request.headers.get("Authorization") || "");
-  if (bearer === `Bearer ${secret}`) return true;
-  const sigHeader = String(request.headers.get("X-Hub-Signature-256") || "").trim();
+  if (timingSafeEqualStr(bearer, `Bearer ${secret}`)) return true;
+  const sigHeader = String(request.headers.get("X-Hub-Signature-256") || "").trim().toLowerCase();
   if (!sigHeader.startsWith("sha256=")) return false;
   const key = await crypto.subtle.importKey(
     "raw",
@@ -69,7 +84,7 @@ async function verifyWebhookSignature(rawBody, request, secret) {
   );
   const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(rawBody));
   const expected = `sha256=${Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("")}`;
-  return expected.toLowerCase() === sigHeader.toLowerCase();
+  return timingSafeEqualStr(expected, sigHeader);
 }
 
 function normalizeDigits(raw) {
@@ -103,7 +118,8 @@ async function replyViaGowa(env, phone, message) {
   await fetch(`${baseUrl}/send/message`, {
     method: "POST",
     headers,
-    body: JSON.stringify({ phone, message })
+    body: JSON.stringify({ phone, message }),
+    signal: AbortSignal.timeout(10000)
   }).catch(() => {});
 }
 

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { subscribePublicData } from "./firebase.js";
 import { initInspectProtection } from "./protect.js";
 import {
@@ -20,9 +20,10 @@ import ErrorBanner from "./components/ErrorBanner.jsx";
 import PublicSkeleton from "./components/PublicSkeleton.jsx";
 import KehadiranPage from "./pages/KehadiranPage.jsx";
 import AgendaPage from "./pages/AgendaPage.jsx";
-import DewanDetailPage from "./pages/DewanDetailPage.jsx";
-import AgendaDetailPage from "./pages/AgendaDetailPage.jsx";
-import SignagePage from "./pages/SignagePage.jsx";
+
+const DewanDetailPage = lazy(() => import("./pages/DewanDetailPage.jsx"));
+const AgendaDetailPage = lazy(() => import("./pages/AgendaDetailPage.jsx"));
+const SignagePage = lazy(() => import("./pages/SignagePage.jsx"));
 
 function sanitizeRouteSlug(raw) {
   let decoded = String(raw || "").trim();
@@ -419,22 +420,30 @@ export default function App() {
   if (isSignage) {
     return (
       <div id="public-app">
-        <SignagePage
-          upcoming={upcoming}
-          meetings={meetings}
-          dewan={dewan}
-          lastUpdated={lastUpdated}
-          isOffline={isOffline}
-          syncStatus={syncStatus}
-          brandingLogoUrl={brandingLogoUrl}
-          showAgendaNav={showAgendaPublik}
-          signageState={signageState}
-          absensiSelectedMeetingId={absensiState.selectedMeetingId}
-          buildMeetingAttendanceRows={buildMeetingAttendanceRows}
-          theme={theme}
-          onChangeSignage={(patch) => setSignageState((p) => ({ ...p, ...patch }))}
-          onExit={() => navigate("kehadiran")}
-        />
+        <Suspense
+          fallback={
+            <div className="min-h-[100dvh] bg-[#0B1120] text-slate-200 flex items-center justify-center text-sm font-medium">
+              Memuat Layar Ruang Sidang…
+            </div>
+          }
+        >
+          <SignagePage
+            upcoming={upcoming}
+            meetings={meetings}
+            dewan={dewan}
+            lastUpdated={lastUpdated}
+            isOffline={isOffline}
+            syncStatus={syncStatus}
+            brandingLogoUrl={brandingLogoUrl}
+            showAgendaNav={showAgendaPublik}
+            signageState={signageState}
+            absensiSelectedMeetingId={absensiState.selectedMeetingId}
+            buildMeetingAttendanceRows={buildMeetingAttendanceRows}
+            theme={theme}
+            onChangeSignage={(patch) => setSignageState((p) => ({ ...p, ...patch }))}
+            onExit={() => navigate("kehadiran")}
+          />
+        </Suspense>
       </div>
     );
   }
@@ -475,28 +484,32 @@ export default function App() {
             <ErrorBanner isOffline={isOffline} syncStatus={syncStatus} syncError={syncError} />
 
             {route.view === "dewan-detail" ? (
-              <DewanDetailPage
-                dewanId={route.dewanDetailId}
-                meetings={meetings}
-                dewan={dewan}
-                selectedMeetingId={absensiState.selectedMeetingId}
-                loadedDewan={loaded.dewan}
-                syncStatus={syncStatus}
-                buildMeetingAttendanceRows={buildMeetingAttendanceRows}
-                onNavigate={navigate}
-              />
+              <Suspense fallback={<PublicSkeleton />}>
+                <DewanDetailPage
+                  dewanId={route.dewanDetailId}
+                  meetings={meetings}
+                  dewan={dewan}
+                  selectedMeetingId={absensiState.selectedMeetingId}
+                  loadedDewan={loaded.dewan}
+                  syncStatus={syncStatus}
+                  buildMeetingAttendanceRows={buildMeetingAttendanceRows}
+                  onNavigate={navigate}
+                />
+              </Suspense>
             ) : route.view === "agenda-detail" ? (
-              <AgendaDetailPage
-                agendaId={route.agendaDetailId}
-                agendas={publicAgendas}
-                loadedJadwal={loaded.jadwal || loaded.kehadiran}
-                syncStatus={syncStatus}
-                showAgendaNav={showAgendaPublik}
-                buildMeetingAttendanceRows={buildMeetingAttendanceRows}
-                onOpenAttendance={openAttendanceForMeeting}
-                onOpenAgenda={openAgendaDetailPage}
-                onNavigate={navigate}
-              />
+              <Suspense fallback={<PublicSkeleton />}>
+                <AgendaDetailPage
+                  agendaId={route.agendaDetailId}
+                  agendas={publicAgendas}
+                  loadedJadwal={loaded.jadwal || loaded.kehadiran}
+                  syncStatus={syncStatus}
+                  showAgendaNav={showAgendaPublik}
+                  buildMeetingAttendanceRows={buildMeetingAttendanceRows}
+                  onOpenAttendance={openAttendanceForMeeting}
+                  onOpenAgenda={openAgendaDetailPage}
+                  onNavigate={navigate}
+                />
+              </Suspense>
             ) : route.view === "agenda" ? (
               showAgendaPublik ? (
                 <AgendaPage

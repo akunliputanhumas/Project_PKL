@@ -11,21 +11,36 @@ function jsonResponse(body, status = 200) {
   });
 }
 
+function cleanSecret(raw) {
+  return String(raw || "").trim().replace(/^['"]|['"]$/g, "").trim();
+}
+
 async function verifyFirebaseOperator(idToken, firebaseApiKey) {
-  if (!idToken || !firebaseApiKey) return null;
-  const res = await fetch(
-    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebaseApiKey)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idToken })
-    }
-  );
-  if (!res.ok) return null;
-  const data = await res.json().catch(() => null);
-  const user = Array.isArray(data?.users) ? data.users[0] : null;
-  if (!user || !user.email || user.disabled) return null;
-  return { uid: user.localId, email: user.email };
+  if (!idToken) return null;
+  const keysToTry = [firebaseApiKey, DEFAULT_FIREBASE_API_KEY]
+    .map((k) => cleanSecret(k))
+    .filter((k, i, arr) => k && arr.indexOf(k) === i);
+
+  for (const apiKey of keysToTry) {
+    try {
+      const res = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ idToken }),
+          signal: AbortSignal.timeout(10000)
+        }
+      );
+      if (!res.ok) continue;
+      const data = await res.json().catch(() => null);
+      const user = Array.isArray(data?.users) ? data.users[0] : null;
+      if (user && user.email && !user.disabled) {
+        return { uid: user.localId, email: user.email };
+      }
+    } catch {}
+  }
+  return null;
 }
 
 function extractBearer(request) {
@@ -87,19 +102,25 @@ export async function onRequestPost(context) {
   }
 
   const action = String(body.action || "device").trim().toLowerCase();
-  const fonnteToken = String(body.token || env.FONNTE_TOKEN || "").trim();
-  if (fonnteToken.length < 8 || fonnteToken.length > 200) {
+  const fonnteToken = cleanSecret(body.token || env.FONNTE_TOKEN || "");
+  if (fonnteToken.length < 8 || fonnteToken.length > 200 || /\s/.test(fonnteToken)) {
     return jsonResponse(
-      { error: "Token perangkat WhatsApp belum diatur." },
+      { error: "Token perangkat WhatsApp belum diatur atau tidak valid." },
       400
     );
   }
 
   if (action === "device") {
-    const upstream = await fetch(`${FONNTE_BASE}/device`, {
-      method: "POST",
-      headers: { Authorization: fonnteToken }
-    });
+    let upstream;
+    try {
+      upstream = await fetch(`${FONNTE_BASE}/device`, {
+        method: "POST",
+        headers: { Authorization: fonnteToken },
+        signal: AbortSignal.timeout(15000)
+      });
+    } catch {
+      return jsonResponse({ error: "Layanan WhatsApp tidak merespons (timeout)." }, 504);
+    }
     const data = await upstream.json().catch(() => null);
     if (!upstream.ok || data?.status === false) {
       return jsonResponse(
@@ -128,13 +149,20 @@ export async function onRequestPost(context) {
   if (action === "groups") {
     await fetch(`${FONNTE_BASE}/fetch-group`, {
       method: "POST",
-      headers: { Authorization: fonnteToken }
+      headers: { Authorization: fonnteToken },
+      signal: AbortSignal.timeout(10000)
     }).catch(() => null);
 
-    const upstream = await fetch(`${FONNTE_BASE}/get-whatsapp-group`, {
-      method: "POST",
-      headers: { Authorization: fonnteToken }
-    });
+    let upstream;
+    try {
+      upstream = await fetch(`${FONNTE_BASE}/get-whatsapp-group`, {
+        method: "POST",
+        headers: { Authorization: fonnteToken },
+        signal: AbortSignal.timeout(15000)
+      });
+    } catch {
+      return jsonResponse({ error: "Gagal memuat grup WhatsApp (timeout)." }, 504);
+    }
     const data = await upstream.json().catch(() => null);
     if (!upstream.ok || data?.status === false) {
       return jsonResponse(
@@ -171,14 +199,20 @@ export async function onRequestPost(context) {
       form.set("url", imageUrl);
     }
 
-    const upstream = await fetch(`${FONNTE_BASE}/send`, {
-      method: "POST",
-      headers: {
-        Authorization: fonnteToken,
-        "Content-Type": "application/x-www-form-urlencoded"
-      },
-      body: form.toString()
-    });
+    let upstream;
+    try {
+      upstream = await fetch(`${FONNTE_BASE}/send`, {
+        method: "POST",
+        headers: {
+          Authorization: fonnteToken,
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        body: form.toString(),
+        signal: AbortSignal.timeout(15000)
+      });
+    } catch {
+      return jsonResponse({ error: "Pengiriman WhatsApp melebihi batas waktu." }, 504);
+    }
     const data = await upstream.json().catch(() => null);
     if (!upstream.ok || data?.status === false) {
       return jsonResponse(

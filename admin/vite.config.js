@@ -4,6 +4,7 @@ import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { onRequestGet as onFonnteGet, onRequestPost as onFonntePost } from "./functions/api/fonnte.js";
 import { onRequestGet as onChatGet, onRequestPost as onChatPost } from "./functions/api/chat.js";
+import { onRequestGet as onStorageGet, onRequestPost as onStoragePost, onRequestDelete as onStorageDelete } from "./functions/api/storage.js";
 
 const ADMIN_DIR = path.dirname(fileURLToPath(import.meta.url));
 const SKIP_HEADERS = new Set(["host", "connection", "keep-alive", "transfer-encoding", "upgrade", "content-length"]);
@@ -13,6 +14,7 @@ function localApiProxyPlugin(localEnv) {
   const chatConfigured = String(runtimeEnv.GEMINI_API_KEY || "").trim().length >= 10;
   const chatModel = String(runtimeEnv.GEMINI_MODEL || "gemini-3.5-flash-lite").trim();
   const waConfigured = String(runtimeEnv.FONNTE_TOKEN || "").trim().length >= 8;
+  const storageConfigured = String(runtimeEnv.SUPABASE_SERVICE_ROLE_KEY || "").trim().length >= 20;
 
   const forwardToWorker = (handler, urlPath) => async (req, res, next) => {
     try {
@@ -27,7 +29,9 @@ function localApiProxyPlugin(localEnv) {
         if (typeof v === "string") headers.set(k, v);
         else if (Array.isArray(v)) headers.set(k, v.join(", "));
       }
-      const webReq = new Request(`http://127.0.0.1${urlPath}`, {
+      const parsedReqUrl = new URL(req.url || "/", "http://127.0.0.1");
+      const fullPath = `${urlPath}${parsedReqUrl.search || ""}`;
+      const webReq = new Request(`http://127.0.0.1${fullPath}`, {
         method,
         headers,
         body: method !== "GET" && method !== "HEAD" ? Buffer.concat(chunks) : undefined
@@ -35,14 +39,15 @@ function localApiProxyPlugin(localEnv) {
       const webRes = await handler({ request: webReq, env: runtimeEnv });
       res.statusCode = webRes.status;
       webRes.headers.forEach((value, key) => res.setHeader(key, value));
-      res.end(await webRes.text());
+      const outBuf = Buffer.from(await webRes.arrayBuffer());
+      res.end(outBuf);
     } catch (err) {
       next(err);
     }
   };
 
   const attach = (middlewares) => {
-    console.info(`[admin-backend] /api/chat configured=${chatConfigured} (model=${chatModel}) | /api/fonnte configured=${waConfigured}`);
+    console.info(`[admin-backend] /api/chat configured=${chatConfigured} (model=${chatModel}) | /api/fonnte configured=${waConfigured} | /api/storage configured=${storageConfigured}`);
     middlewares.use("/api/fonnte", (req, res, next) => {
       if (req.method === "GET") return forwardToWorker(onFonnteGet, "/api/fonnte")(req, res, next);
       if (req.method === "POST") return forwardToWorker(onFonntePost, "/api/fonnte")(req, res, next);
@@ -54,6 +59,15 @@ function localApiProxyPlugin(localEnv) {
     middlewares.use("/api/chat", (req, res, next) => {
       if (req.method === "GET") return forwardToWorker(onChatGet, "/api/chat")(req, res, next);
       if (req.method === "POST") return forwardToWorker(onChatPost, "/api/chat")(req, res, next);
+      res.statusCode = 405;
+      res.setHeader("Content-Type", "application/json; charset=UTF-8");
+      res.end(JSON.stringify({ error: "Method not allowed" }));
+    });
+
+    middlewares.use("/api/storage", (req, res, next) => {
+      if (req.method === "GET") return forwardToWorker(onStorageGet, "/api/storage")(req, res, next);
+      if (req.method === "POST") return forwardToWorker(onStoragePost, "/api/storage")(req, res, next);
+      if (req.method === "DELETE") return forwardToWorker(onStorageDelete, "/api/storage")(req, res, next);
       res.statusCode = 405;
       res.setHeader("Content-Type", "application/json; charset=UTF-8");
       res.end(JSON.stringify({ error: "Method not allowed" }));

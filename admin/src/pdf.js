@@ -537,7 +537,7 @@ export function downloadSchedulePdfReport(filename, options = {}) {
   return triggerPdfDownload(filename, pdf.buildBytes());
 }
 
-export function downloadAttendancePdfReport(filename, options = {}) {
+export function buildAttendancePdfBytes(options = {}) {
   const {
     orgName = "DPRD Kabupaten Brebes",
     verifierName = "Admin Sekretariat",
@@ -661,5 +661,9 @@ export function downloadAttendancePdfReport(filename, options = {}) {
     rightTitle: "Petugas Pencatat Daftar Hadir"
   });
 
-  return triggerPdfDownload(filename, pdf.buildBytes());
+  return pdf.buildBytes();
+}
+
+export function downloadAttendancePdfReport(filename, options = {}) {
+  return triggerPdfDownload(filename, buildAttendancePdfBytes(options));
 }

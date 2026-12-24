@@ -25,7 +25,7 @@ export default function Topbar({
           id="sidebar-open-btn"
           type="button"
           onClick={onOpenSidebar}
-          className="lg:hidden p-1.5 -ml-1 rounded-lg text-[#0F2942] dark:text-slate-200 hover:bg-[#EEF3F9] dark:hover:bg-[#192844] min-w-[36px] min-h-[36px] flex items-center justify-center shrink-0"
+          className="lg:hidden p-1.5 -ml-1 rounded-lg text-[#0F2942] dark:text-slate-200 hover:bg-[#EEF3F9] dark:hover:bg-[#192844] min-w-[40px] min-h-[40px] flex items-center justify-center shrink-0"
           aria-label="Buka menu navigasi"
         >
           <Menu className="w-5 h-5" />
@@ -70,7 +70,7 @@ export default function Topbar({
           id="admin-theme-toggle"
           type="button"
           onClick={onToggleTheme}
-          className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-[#D4DFEE] dark:border-[#243656] bg-white dark:bg-[#152238] hover:bg-[#EEF3F9] dark:hover:bg-[#1D2F4E] text-[#0F2942] dark:text-[#E5BE67] transition-colors"
+          className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:h-9 sm:w-9 rounded-lg border border-[#D4DFEE] dark:border-[#243656] bg-white dark:bg-[#152238] hover:bg-[#EEF3F9] dark:hover:bg-[#1D2F4E] text-[#0F2942] dark:text-[#E5BE67] transition-colors"
           aria-label={isDark ? "Aktifkan Mode Terang" : "Aktifkan Mode Gelap"}
           title={isDark ? "Mode Terang" : "Mode Gelap"}
         >
@@ -81,10 +81,11 @@ export default function Topbar({
           id="topbar-chatbot-btn"
           type="button"
           onClick={onToggleChatbot}
-          className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-[#D4DFEE] dark:border-[#243656] bg-white dark:bg-[#152238] hover:bg-[#EEF3F9] dark:hover:bg-[#1D2F4E] text-xs font-semibold text-[#0F2942] dark:text-slate-100 transition-colors"
-          title="Buka Chatbot Redaksi"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:h-9 px-2.5 rounded-lg border border-[#D4DFEE] dark:border-[#243656] bg-white dark:bg-[#152238] hover:bg-[#EEF3F9] dark:hover:bg-[#1D2F4E] text-xs font-semibold text-[#0F2942] dark:text-slate-100 transition-colors"
+          aria-label="Buka Asisten Humas"
+          title="Buka Asisten Humas"
         >
-          <MessageSquare className="w-3.5 h-3.5 text-[#0F2942] dark:text-[#E5BE67]" />
+          <MessageSquare className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#0F2942] dark:text-[#E5BE67]" />
           <span className="hidden sm:inline">Chatbot</span>
         </button>
 
@@ -92,7 +93,8 @@ export default function Topbar({
           id="btn-org-settings"
           type="button"
           onClick={onOpenSettings}
-          className="flex items-center gap-2 px-1.5 sm:px-2 py-1 rounded-lg hover:bg-[#EEF3F9] dark:hover:bg-[#152238] transition-colors text-left"
+          className="flex items-center gap-2 min-h-[40px] sm:min-h-0 px-1.5 sm:px-2 py-1 rounded-lg hover:bg-[#EEF3F9] dark:hover:bg-[#152238] transition-colors text-left"
+          aria-label="Pengaturan Instansi"
         >
           <div className="w-7 h-7 rounded-lg bg-[#F4F7FC] dark:bg-[#152238] border border-[#D4DFEE] dark:border-[#263858] p-0.5 flex items-center justify-center overflow-hidden shrink-0" aria-hidden="true">
             <img src={logoSrc} alt="Logo" className="w-full h-full object-contain" />
@@ -106,7 +108,7 @@ export default function Topbar({
           id="topbar-logout-btn"
           type="button"
           onClick={onLogout}
-          className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/60 transition-colors"
+          className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:h-9 sm:w-9 rounded-lg text-slate-500 dark:text-slate-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/60 transition-colors"
           aria-label="Keluar dari akun admin"
           title="Keluar"
         >

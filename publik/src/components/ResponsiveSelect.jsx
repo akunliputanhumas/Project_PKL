@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, X } from "./Icons.jsx";
 import { stopSmoothScroll, startSmoothScroll } from "../motion.js";
@@ -16,22 +16,28 @@ export default function ResponsiveSelect({
   forceDark = false
 }) {
   const [open, setOpen] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(-1);
   const [desktopPos, setDesktopPos] = useState(null);
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
+  const listboxId = useId();
 
   const normalized = useMemo(
     () =>
-      (options || []).map((opt) =>
-        typeof opt === "string" ? { value: opt, label: opt } : opt
+      (options || []).map((opt, idx) =>
+        typeof opt === "string"
+          ? { value: opt, label: opt, _flatIdx: idx }
+          : { ...opt, _flatIdx: idx }
       ),
     [options]
   );
 
-  const selected = useMemo(
-    () => normalized.find((o) => String(o.value) === String(value)) || normalized[0] || null,
+  const selectedIdx = useMemo(
+    () => normalized.findIndex((o) => String(o.value) === String(value)),
     [normalized, value]
   );
+
+  const selected = selectedIdx >= 0 ? normalized[selectedIdx] : (normalized[0] || null);
 
   const grouped = useMemo(() => {
     const groups = [];
@@ -46,6 +52,30 @@ export default function ResponsiveSelect({
     }
     return groups;
   }, [normalized]);
+
+  const handleSelect = useCallback(
+    (nextVal) => {
+      setOpen(false);
+      if (String(nextVal) !== String(value)) {
+        onChange?.(nextVal);
+      }
+      triggerRef.current?.focus({ preventScroll: true });
+    },
+    [onChange, value]
+  );
+
+  const openMenu = useCallback(
+    (initialIndex) => {
+      const fallback = selectedIdx >= 0 ? selectedIdx : 0;
+      const target =
+        typeof initialIndex === "number" && initialIndex >= 0 && initialIndex < normalized.length
+          ? initialIndex
+          : fallback;
+      setActiveIdx(normalized.length > 0 ? target : -1);
+      setOpen(true);
+    },
+    [normalized.length, selectedIdx]
+  );
 
   useEffect(() => {
     if (!open) return undefined;
@@ -88,12 +118,59 @@ export default function ResponsiveSelect({
     };
 
     updateDesktopPos();
+
+    const focusRaf = requestAnimationFrame(() => {
+      const targetIdx = selectedIdx >= 0 ? selectedIdx : 0;
+      const btn = menuRef.current?.querySelector(`[data-opt-idx="${targetIdx}"]`);
+      if (btn) {
+        btn.focus({ preventScroll: true });
+        btn.scrollIntoView({ block: "nearest" });
+      }
+    });
+
     const onKey = (e) => {
+      const total = normalized.length;
       if (e.key === "Escape") {
+        e.preventDefault();
         setOpen(false);
-        triggerRef.current?.focus();
+        triggerRef.current?.focus({ preventScroll: true });
+        return;
+      }
+      if (total === 0) return;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setActiveIdx((prev) => {
+          const next = prev < 0 ? 0 : (prev + 1) % total;
+          const el = menuRef.current?.querySelector(`[data-opt-idx="${next}"]`);
+          el?.focus({ preventScroll: true });
+          el?.scrollIntoView({ block: "nearest" });
+          return next;
+        });
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setActiveIdx((prev) => {
+          const next = prev <= 0 ? total - 1 : prev - 1;
+          const el = menuRef.current?.querySelector(`[data-opt-idx="${next}"]`);
+          el?.focus({ preventScroll: true });
+          el?.scrollIntoView({ block: "nearest" });
+          return next;
+        });
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        setActiveIdx(0);
+        const el = menuRef.current?.querySelector('[data-opt-idx="0"]');
+        el?.focus({ preventScroll: true });
+        el?.scrollIntoView({ block: "nearest" });
+      } else if (e.key === "End") {
+        e.preventDefault();
+        const last = total - 1;
+        setActiveIdx(last);
+        const el = menuRef.current?.querySelector(`[data-opt-idx="${last}"]`);
+        el?.focus({ preventScroll: true });
+        el?.scrollIntoView({ block: "nearest" });
       }
     };
+
     const onDocPointer = (e) => {
       if (
         menuRef.current &&
@@ -111,6 +188,7 @@ export default function ResponsiveSelect({
     document.addEventListener("mousedown", onDocPointer);
 
     return () => {
+      cancelAnimationFrame(focusRaf);
       document.documentElement.classList.remove("scroll-locked");
       document.body.classList.remove("scroll-locked");
       startSmoothScroll();
@@ -119,14 +197,23 @@ export default function ResponsiveSelect({
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("mousedown", onDocPointer);
     };
-  }, [open]);
+  }, [open, normalized.length, selectedIdx]);
 
-  const handleSelect = (nextVal) => {
-    setOpen(false);
-    if (String(nextVal) !== String(value)) {
-      onChange?.(nextVal);
+  const handleTriggerKeyDown = (e) => {
+    if (open) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      openMenu(selectedIdx >= 0 ? selectedIdx : 0);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      openMenu(selectedIdx >= 0 ? selectedIdx : Math.max(0, normalized.length - 1));
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      openMenu(0);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      openMenu(Math.max(0, normalized.length - 1));
     }
-    triggerRef.current?.focus({ preventScroll: true });
   };
 
   const title = sheetTitle || ariaLabel || "Pilih Opsi";
@@ -150,14 +237,18 @@ export default function ResponsiveSelect({
           )}
           {g.items.map((opt) => {
             const active = String(opt.value) === String(value);
+            const focused = opt._flatIdx === activeIdx;
             return (
               <button
                 key={String(opt.value)}
+                id={`${listboxId}-opt-${opt._flatIdx}`}
+                data-opt-idx={opt._flatIdx}
                 type="button"
                 role="option"
                 aria-selected={active ? "true" : "false"}
+                onMouseEnter={() => setActiveIdx(opt._flatIdx)}
                 onClick={() => handleSelect(opt.value)}
-                className={`w-full text-left px-3.5 py-2.5 min-h-[44px] sm:min-h-[38px] flex items-center justify-between gap-3 transition-colors ${
+                className={`w-full text-left px-3.5 py-2.5 min-h-[44px] sm:min-h-[38px] flex items-center justify-between gap-3 transition-colors focus:outline-none ${
                   active
                     ? forceDark
                       ? "bg-[#1A2B49] text-[#F0CF7F] font-semibold"
@@ -165,6 +256,12 @@ export default function ResponsiveSelect({
                     : forceDark
                       ? "text-slate-100 hover:bg-[#16233B]"
                       : "text-[#0F1E33] dark:text-slate-100 hover:bg-[#F5F8FC] dark:hover:bg-[#152238]"
+                } ${
+                  focused
+                    ? forceDark
+                      ? "ring-2 ring-inset ring-[#E5BE67]/60"
+                      : "ring-2 ring-inset ring-[#0F2942]/35 dark:ring-[#E5BE67]/60"
+                    : ""
                 }`}
               >
                 <div className="min-w-0 flex-1">
@@ -202,9 +299,12 @@ export default function ResponsiveSelect({
         type="button"
         role="combobox"
         aria-haspopup="listbox"
+        aria-controls={open ? listboxId : undefined}
+        aria-activedescendant={open && activeIdx >= 0 ? `${listboxId}-opt-${activeIdx}` : undefined}
         aria-expanded={open ? "true" : "false"}
         aria-label={ariaLabel || title}
-        onClick={() => setOpen((v) => !v)}
+        onKeyDown={handleTriggerKeyDown}
+        onClick={() => (open ? setOpen(false) : openMenu())}
         className={`w-full max-w-full min-w-0 flex items-center justify-between gap-2 text-left transition-colors ${
           buttonClassName || "field-input h-[38px] sm:h-[36px] font-medium"
         }`}
@@ -232,6 +332,7 @@ export default function ResponsiveSelect({
             {desktopPos ? (
               <div
                 ref={menuRef}
+                id={listboxId}
                 role="listbox"
                 aria-label={title}
                 style={{
@@ -267,7 +368,7 @@ export default function ResponsiveSelect({
                     type="button"
                     onClick={() => setOpen(false)}
                     aria-label="Tutup daftar pilihan"
-                    className={`w-9 h-9 inline-flex items-center justify-center rounded-lg transition-colors ${
+                    className={`w-10 h-10 inline-flex items-center justify-center rounded-lg transition-colors ${
                       forceDark
                         ? "text-slate-300 hover:bg-[#192844]"
                         : "text-slate-600 dark:text-slate-300 hover:bg-[#EEF3FA] dark:hover:bg-[#192844]"
@@ -276,7 +377,7 @@ export default function ResponsiveSelect({
                     <X className="w-4 h-4" />
                   </button>
                 </div>
-                <div role="listbox" aria-label={title} className="flex-1 min-h-0 flex flex-col">
+                <div id={listboxId} role="listbox" aria-label={title} className="flex-1 min-h-0 flex flex-col">
                   {optionList}
                 </div>
               </div>

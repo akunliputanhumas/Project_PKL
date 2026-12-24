@@ -59,26 +59,15 @@ export function subscribePublicData({ onJadwal, onDewan, onKehadiran, onBranding
       const rows = snap.docs.map((d) => {
         const data = d.data() || {};
         const status = String(data.status || "").trim();
-        const isPub = status === "Publikasi";
         return {
           id: d.id,
           judul: String(data.judul || "").trim(),
-          subJudul: isPub ? String(data.subJudul || "").trim() : "",
           kategori: String(data.kategori || "").trim(),
           tanggal: String(data.tanggal || "").trim(),
           waktu: String(data.waktu || "").trim(),
           lokasi: String(data.lokasi || "").trim(),
-          penulis: isPub ? String(data.penulis || "").trim() : "",
-          editor: isPub ? String(data.editor || "").trim() : "",
-          publisher: isPub ? String(data.publisher || "").trim() : "",
-          ringkasan: isPub ? String(data.ringkasan || "").trim() : "",
-          isiBeritaHtml: isPub ? String(data.isiBeritaHtml || "").trim() : "",
-          thumbnailUrl: isPub ? String(data.thumbnailUrl || "").trim() : "",
-          thumbnailCaption: isPub ? String(data.thumbnailCaption || "").trim() : "",
           tampilPublik: data.tampilPublik !== false,
           status,
-          publishedAt: isPub ? (data.publishedAt || null) : null,
-          viewCount: isPub ? (Number(data.viewCount) || 0) : 0,
           updatedAt: String(data.updatedAt || "").trim()
         };
       });

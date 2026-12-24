@@ -1,3 +1,9 @@
+const DEFAULT_FIREBASE_API_KEY = "AIzaSyASkBQ-QIko0gVFhMq2NwgKKP7VV9O1Z1k";
+
+function cleanSecret(raw) {
+  return String(raw || "").trim().replace(/^['"]|['"]$/g, "").trim();
+}
+
 function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -9,27 +15,38 @@ function jsonResponse(body, status = 200) {
 }
 
 async function verifyFirebaseOperator(idToken, firebaseApiKey) {
-  if (!idToken || !firebaseApiKey) return null;
-  const res = await fetch(
-    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebaseApiKey)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idToken })
-    }
-  );
-  if (!res.ok) return null;
-  const data = await res.json().catch(() => null);
-  const user = Array.isArray(data?.users) ? data.users[0] : null;
-  if (!user || !user.email || user.disabled) return null;
-  return { uid: user.localId, email: user.email };
+  if (!idToken) return null;
+  const keysToTry = [firebaseApiKey, DEFAULT_FIREBASE_API_KEY]
+    .map((k) => cleanSecret(k))
+    .filter((k, i, arr) => k && arr.indexOf(k) === i);
+
+  for (const apiKey of keysToTry) {
+    try {
+      const res = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ idToken }),
+          signal: AbortSignal.timeout(10000)
+        }
+      );
+      if (!res.ok) continue;
+      const data = await res.json().catch(() => null);
+      const user = Array.isArray(data?.users) ? data.users[0] : null;
+      if (user && user.email && !user.disabled) {
+        return { uid: user.localId, email: user.email };
+      }
+    } catch {}
+  }
+  return null;
 }
 
-function getGowaEnv(env) {
-  const baseUrl = String(env.GOWA_BASE_URL || "").trim().replace(/\/+$/g, "");
-  const basicAuth = String(env.GOWA_BASIC_AUTH || "").trim();
-  const deviceId = String(env.GOWA_DEVICE_ID || "").trim();
-  const firebaseApiKey = String(env.FIREBASE_WEB_API_KEY || "").trim();
+function getGowaEnv(env = {}) {
+  const baseUrl = cleanSecret(env.GOWA_BASE_URL).replace(/\/+$/g, "");
+  const basicAuth = cleanSecret(env.GOWA_BASIC_AUTH);
+  const deviceId = cleanSecret(env.GOWA_DEVICE_ID);
+  const firebaseApiKey = cleanSecret(env.FIREBASE_WEB_API_KEY || DEFAULT_FIREBASE_API_KEY);
   return { baseUrl, basicAuth, deviceId, firebaseApiKey };
 }
 
@@ -77,10 +94,16 @@ export async function onRequestGet(context) {
   const action = String(url.searchParams.get("action") || "status").trim();
 
   if (action === "groups") {
-    const upstream = await fetch(`${cfg.baseUrl}/user/my/groups`, {
-      method: "GET",
-      headers: buildGowaHeaders(cfg)
-    });
+    let upstream;
+    try {
+      upstream = await fetch(`${cfg.baseUrl}/user/my/groups`, {
+        method: "GET",
+        headers: buildGowaHeaders(cfg),
+        signal: AbortSignal.timeout(15000)
+      });
+    } catch {
+      return jsonResponse({ error: "Server gateway WA melebihi batas waktu." }, 504);
+    }
     const data = await upstream.json().catch(() => null);
     if (!upstream.ok) {
       return jsonResponse({ error: data?.message || `Gagal memuat grup WA (HTTP ${upstream.status}).` }, 502);
@@ -102,10 +125,16 @@ export async function onRequestGet(context) {
     return jsonResponse({ ok: true, groups }, 200);
   }
 
-  const upstream = await fetch(`${cfg.baseUrl}/app/devices`, {
-    method: "GET",
-    headers: buildGowaHeaders(cfg)
-  });
+  let upstream;
+  try {
+    upstream = await fetch(`${cfg.baseUrl}/app/devices`, {
+      method: "GET",
+      headers: buildGowaHeaders(cfg),
+      signal: AbortSignal.timeout(15000)
+    });
+  } catch {
+    return jsonResponse({ error: "Server gateway WA melebihi batas waktu." }, 504);
+  }
   const data = await upstream.json().catch(() => null);
   if (!upstream.ok) {
     return jsonResponse({ error: data?.message || `Server GOWA tidak merespons (HTTP ${upstream.status}).` }, 502);
@@ -149,16 +178,22 @@ export async function onRequestPost(context) {
       return jsonResponse({ error: "URL foto berita harus diawali https://." }, 400);
     }
 
-    const upstream = await fetch(`${cfg.baseUrl}/send/image`, {
-      method: "POST",
-      headers: buildGowaHeaders(cfg, { "Content-Type": "application/json" }),
-      body: JSON.stringify({
-        phone,
-        image_url: imageUrl,
-        caption,
-        compress: true
-      })
-    });
+    let upstream;
+    try {
+      upstream = await fetch(`${cfg.baseUrl}/send/image`, {
+        method: "POST",
+        headers: buildGowaHeaders(cfg, { "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          phone,
+          image_url: imageUrl,
+          caption,
+          compress: true
+        }),
+        signal: AbortSignal.timeout(15000)
+      });
+    } catch {
+      return jsonResponse({ error: "Pengiriman gambar via gateway WA melebihi batas waktu." }, 504);
+    }
     const data = await upstream.json().catch(() => null);
     if (!upstream.ok) {
       return jsonResponse({ error: data?.message || `Gagal mengirim gambar via GOWA (HTTP ${upstream.status}).` }, 502);
@@ -171,11 +206,17 @@ export async function onRequestPost(context) {
     return jsonResponse({ error: "Isi pesan WhatsApp minimal 3 karakter." }, 400);
   }
 
-  const upstream = await fetch(`${cfg.baseUrl}/send/message`, {
-    method: "POST",
-    headers: buildGowaHeaders(cfg, { "Content-Type": "application/json" }),
-    body: JSON.stringify({ phone, message })
-  });
+  let upstream;
+  try {
+    upstream = await fetch(`${cfg.baseUrl}/send/message`, {
+      method: "POST",
+      headers: buildGowaHeaders(cfg, { "Content-Type": "application/json" }),
+      body: JSON.stringify({ phone, message }),
+      signal: AbortSignal.timeout(15000)
+    });
+  } catch {
+    return jsonResponse({ error: "Pengiriman pesan via gateway WA melebihi batas waktu." }, 504);
+  }
   const data = await upstream.json().catch(() => null);
   if (!upstream.ok) {
     return jsonResponse({ error: data?.message || `Gagal mengirim pesan via GOWA (HTTP ${upstream.status}).` }, 502);

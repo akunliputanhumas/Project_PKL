@@ -460,24 +460,3 @@ export function buildDailyScheduleDigest(items, dateIso) {
     "Sekretariat DPRD Kabupaten Brebes"
   ].join("\n");
 }
-
-export function buildPublishedNewsWhatsApp(item, publicUrl) {
-  const lines = [
-    `*BERITA RESMI DPRD KABUPATEN BREBES*`,
-    `[${item.kategori || "Berita DPRD"}]`,
-    "",
-    `*${item.judul}*`
-  ];
-  if (item.ringkasan) {
-    lines.push("", item.ringkasan.slice(0, 320));
-  }
-  lines.push(
-    "",
-    `Penulis : ${item.penulis || item.pic || "Tim Redaksi Humas"}`,
-    `Editor  : ${item.editor || "Redaksi Humas"}`
-  );
-  if (publicUrl) {
-    lines.push("", `Baca selengkapnya:`, publicUrl);
-  }
-  return lines.join("\n");
-}

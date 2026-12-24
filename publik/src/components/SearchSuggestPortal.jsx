@@ -1,7 +1,26 @@
 import React, { useEffect, useState, useRef } from "react";
-import { scoreSmartMatch, highlightSmartMatch } from "../fuzzy.js";
+import { scoreSmartMatch, getSmartHighlightSegments } from "../fuzzy.js";
 import { stopSmoothScroll, startSmoothScroll } from "../motion.js";
-import { esc } from "../utils.js";
+
+function HighlightedText({ text, query }) {
+  const segments = getSmartHighlightSegments(text, query);
+  return (
+    <>
+      {segments.map((seg, idx) =>
+        seg.match ? (
+          <mark
+            key={idx}
+            className="bg-amber-100 text-[#0B1F3A] rounded px-0.5 font-semibold"
+          >
+            {seg.text}
+          </mark>
+        ) : (
+          <React.Fragment key={idx}>{seg.text}</React.Fragment>
+        )
+      )}
+    </>
+  );
+}
 
 export function rankSuggestions(candidates, query, limit = 7) {
   const q = String(query || "").trim();
@@ -156,15 +175,13 @@ export default function SearchSuggestPortal({
                   }`}
                 >
                   <div className="min-w-0">
-                    <div
-                      className="text-sm font-medium text-zinc-950 dark:text-zinc-50 truncate"
-                      dangerouslySetInnerHTML={{ __html: highlightSmartMatch(item.title, query, esc) }}
-                    />
+                    <div className="text-sm font-medium text-zinc-950 dark:text-zinc-50 truncate">
+                      <HighlightedText text={item.title} query={query} />
+                    </div>
                     {item.subtitle && (
-                      <div
-                        className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400 truncate"
-                        dangerouslySetInnerHTML={{ __html: highlightSmartMatch(item.subtitle, query, esc) }}
-                      />
+                      <div className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400 truncate">
+                        <HighlightedText text={item.subtitle} query={query} />
+                      </div>
                     )}
                   </div>
                   {item.badge && (

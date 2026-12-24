@@ -2,7 +2,7 @@ import { onRequestGet as onGowaGet, onRequestPost as onGowaPost } from "./functi
 import { onRequestGet as onFonnteGet, onRequestPost as onFonntePost } from "./functions/api/fonnte.js";
 import { onRequestGet as onChatGet, onRequestPost as onChatPost } from "./functions/api/chat.js";
 import { onRequestPost as onWebhookPost } from "./functions/api/gowa-webhook.js";
-import { onRequestPost as onStoragePost, onRequestDelete as onStorageDelete } from "./functions/api/storage.js";
+import { onRequestGet as onStorageGet, onRequestPost as onStoragePost, onRequestDelete as onStorageDelete } from "./functions/api/storage.js";
 
 function withApiSecurityHeaders(res) {
   const headers = new Headers(res.headers);
@@ -57,6 +57,7 @@ export default {
     }
 
     if (pathname === "/api/storage") {
+      if (request.method === "GET") return withApiSecurityHeaders(await onStorageGet({ request, env, ctx }));
       if (request.method === "POST") return withApiSecurityHeaders(await onStoragePost({ request, env, ctx }));
       if (request.method === "DELETE") return withApiSecurityHeaders(await onStorageDelete({ request, env, ctx }));
       return methodNotAllowed();

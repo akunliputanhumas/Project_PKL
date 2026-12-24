@@ -18,8 +18,8 @@ export const APP_CONFIG = {
   },
   SUPABASE: {
     url: "https://cjneihxnqxfjsqhfghkw.supabase.co",
-    anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNqbmVpaHhucXhmanNxaGZnaGt3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MTg2MjksImV4cCI6MjExMjM5NDYyOX0.h33Dvt8xdANtSdtXIbUUIXAdSq8tRnVaI4hx6wV-wIs",
+    anonKey: "",
     bucket: "foto-dewan",
-    storageProxyUrl: String(import.meta.env?.VITE_STORAGE_PROXY_URL || "").trim()
+    storageProxyUrl: String(import.meta.env?.VITE_STORAGE_PROXY_URL || "/api/storage").trim()
   }
 };
